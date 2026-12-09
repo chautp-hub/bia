@@ -25,7 +25,16 @@ service cloud.firestore {
           && d.members is list && d.members.size() <= 60
           && d.admins is list && d.admins.size() >= 1 && d.admins.size() <= 10
           && d.uids is list && d.uids.size() <= 300
-          && (!('ownerName' in d) || (d.ownerName is string && d.ownerName.size() <= 100));
+          && (!('ownerName' in d) || (d.ownerName is string && d.ownerName.size() <= 100))
+          && (!('defaults' in d) || validDefaults(d.defaults));
+      }
+      // Luật mặc định của nhóm: buổi mới lấy theo.
+      function validDefaults(x) {
+        return x.rules.cards is int && x.rules.cards >= 1 && x.rules.cards <= 20
+          && x.rules.momFirst is bool && x.rules.momDouble is bool
+          && (!('rate' in x) || (x.rate is int && x.rate >= 0 && x.rate <= 100000000))
+          && (!('split' in x) || x.split in ['equal', 'games'])
+          && (!('mode' in x) || x.mode in ['cash', 'la']);
       }
 
       allow get: if signedIn();

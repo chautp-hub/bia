@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { accountantMoves, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { accountantMoves, clubStats, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -182,6 +182,35 @@ describe('nhóm chơi', () => {
     expect(s.m).toEqual({ balance: 1, wins: 1, moms: 0, sessions: 2 })
     expect(s.h).toEqual({ balance: -3, wins: 0, moms: 0, sessions: 1 })
     expect(Object.values(s).reduce((x, y) => x + y.balance, 0)).toBe(0)
+  })
+})
+describe('clubStats', () => {
+  const base = { club: '123456', title: 's', place: '', rules: RULES, ended: true, createdBy: 'u', updatedAt: 0 }
+  let a = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')])
+  a = finishGame(a, { t: R(0), h: R(2, false, 1), m: R(5, true) }, RULES)
+  a = finishGame(a, { t: R(0), h: R(1), m: R(3, false, 0, 1) }, RULES)
+  let b = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
+  b = finishGame(b, { t: R(4), h: R(0) }, RULES)
+  const s1: Session = { ...base, id: '1', date: '2026-11-20', groups: [a], fee: { amount: 100000, payer: null, split: 'equal' } }
+  const s2: Session = { ...base, id: '2', date: '2026-12-02', groups: [b], fee: { amount: 50000, payer: null, split: 'equal' } }
+
+  it('cộng buổi, ván, tiền bàn, thắng, móm, lỗ 10, lá; tổng lá bằng 0', () => {
+    const st = clubStats([s1, s2])
+    expect(st.sessions).toBe(2)
+    expect(st.games).toBe(3)
+    expect(st.fee).toBe(150000)
+    expect(st.people.t).toMatchObject({ games: 3, wins: 2, moms: 0 })
+    expect(st.people.m).toMatchObject({ games: 2, wins: 0, moms: 1, tens: 1 })
+    expect(st.people.h).toMatchObject({ games: 3, wins: 1, tens: 1 })
+    expect(Object.values(st.people).reduce((x, p) => x + p.balance, 0)).toBe(0)
+    expect(st.best?.date).toBe('2026-11-20')
+  })
+  it('chỉ tính buổi từ ngày chọn', () => {
+    const st = clubStats([s1, s2], '2026-12-01')
+    expect(st.sessions).toBe(1)
+    expect(st.games).toBe(1)
+    expect(st.people.m).toBeUndefined()
+    expect(st.best).toEqual({ id: 'h', la: 4, date: '2026-12-02' })
   })
 })
 describe('thanh toán sau buổi', () => {

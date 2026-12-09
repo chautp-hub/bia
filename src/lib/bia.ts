@@ -215,6 +215,58 @@ export function clubTotals(sessions: Session[]): Record<string, MemberStat> {
   return out
 }
 
+export interface PersonStat {
+  /** Số ván có chơi. */
+  games: number
+  wins: number
+  moms: number
+  /** Số lỗ 10 ăn được (chung và riêng). */
+  tens: number
+  /** Tổng lá thắng thua qua các ván. */
+  balance: number
+}
+
+export interface ClubStats {
+  sessions: number
+  games: number
+  /** Tổng tiền bàn (đồng). */
+  fee: number
+  people: Record<string, PersonStat>
+  /** Buổi một người thắng nhiều lá nhất. */
+  best: { id: string; la: number; date: string } | null
+}
+
+/** Thống kê các buổi của nhóm, chỉ tính buổi từ ngày `since` (yyyy-mm-dd) trở đi nếu có. */
+export function clubStats(sessions: Session[], since = ''): ClubStats {
+  const out: ClubStats = { sessions: 0, games: 0, fee: 0, people: {}, best: null }
+  for (const s of sessions) {
+    if (s.date < since) continue
+    out.sessions++
+    out.fee += s.fee?.amount ?? 0
+    for (const g of s.groups) {
+      const t = totals(g, s.rules)
+      out.games += t.played
+      for (const x of g.games) {
+        if (!x.res) continue
+        for (const id in x.res) {
+          const p = (out.people[id] ??= { games: 0, wins: 0, moms: 0, tens: 0, balance: 0 })
+          p.tens += x.res[id].c + x.res[id].r
+        }
+      }
+      for (const id in t.games) {
+        if (!t.games[id]) continue
+        const p = (out.people[id] ??= { games: 0, wins: 0, moms: 0, tens: 0, balance: 0 })
+        p.games += t.games[id]
+        p.wins += t.wins[id] ?? 0
+        p.moms += t.moms[id] ?? 0
+        p.balance += t.balance[id] ?? 0
+        if (t.balance[id] > 0 && (!out.best || t.balance[id] > out.best.la)) out.best = { id, la: t.balance[id], date: s.date }
+      }
+    }
+  }
+  return out
+}
+
 export function totals(group: Group, rules: Rules) {
   const balance: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
   const wins: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))

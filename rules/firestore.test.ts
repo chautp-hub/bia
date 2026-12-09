@@ -64,6 +64,14 @@ describe('nhóm chơi', () => {
     await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), add))
     await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), { members: [], uids: arrayUnion('khach') }))
   })
+  it('luật mặc định của nhóm: chỉ quản trị sửa, giá trị phải hợp lệ', async () => {
+    const ok = { defaults: { rules: { cards: 9, momFirst: true, momDouble: false }, rate: 10000, split: 'games', mode: 'la' } }
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), ok))
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { cards: 50, momFirst: true, momDouble: false } } }))
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, split: 'abc' } }))
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), ok))
+  })
 })
 
 describe('buổi chơi', () => {
