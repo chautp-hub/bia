@@ -61,13 +61,16 @@ export function victimOf(order: string[], p: string): string {
 }
 
 /**
- * Số lá người thua mất cho người thắng. Người thắng dọn bàn (`clear`): số lá còn nhân hệ số dọn bàn,
- * người móm cũng chỉ nhân hệ số dọn bàn (bỏ qua hệ số móm).
+ * Số lá người thua mất cho người thắng. Người móm: số lá ở ô (ít nhất số lá chia, được tăng thêm) nhân hệ số móm.
+ * Người thắng dọn bàn (`clear`): số lá của mọi người nhân hệ số dọn bàn, người móm cũng chỉ nhân hệ số dọn bàn.
  */
 export function lossOf(r: Result, rules: Rules, clear = false): number {
-  if (clear) return (r.m ? rules.cards : r.n) * (rules.clearMul ?? 1)
-  return r.m ? rules.cards * momMul(rules) : r.n
+  if (clear) return r.n * (rules.clearMul ?? 1)
+  return r.m ? r.n * momMul(rules) : r.n
 }
+
+/** Số lá lớn nhất nhập được cho người móm (cả bộ bài). */
+export const MAX_MOM_CARDS = 52
 
 /** Số lá âm dương của từng người trong một ván. Tổng luôn bằng 0. */
 export function scoreGame(order: string[], res: Record<string, Result>, rules: Rules): Record<string, number> {
@@ -100,9 +103,13 @@ export function emptyDraft(order: string[]): Record<string, DraftResult> {
   return Object.fromEntries(order.map((id) => [id, { n: null, m: false, c: 0, r: 0 }]))
 }
 
-/** Nhập số lá: còn nguyên số lá chia thì tự đánh dấu móm. */
+/**
+ * Nhập số lá: còn nguyên số lá chia thì tự đánh dấu móm. Người đã móm thì được tăng thêm lá
+ * nhưng không giảm dưới số lá chia (muốn ít hơn thì bỏ móm trước).
+ */
 export function setCards(r: DraftResult, n: number | null, rules: Rules): DraftResult {
   const { d: _d, ...rest } = r
+  if (r.m) return { ...rest, n: n == null ? null : Math.min(MAX_MOM_CARDS, Math.max(rules.cards, n)), m: true }
   // Chỉ người thắng (0 lá) mới dọn bàn.
   return n === 0 ? { ...r, n, m: false } : { ...rest, n, m: n === rules.cards }
 }
@@ -113,16 +120,17 @@ export function toggleClear(r: DraftResult): DraftResult {
   return r.d ? rest : { ...r, d: true }
 }
 
-/** Bật móm thì số lá còn = số lá chia. */
+/** Bật móm thì số lá còn = số lá chia (sửa tăng thêm được). Bỏ móm thì xoá số lá để nhập lại. */
 export function toggleMom(r: DraftResult, rules: Rules): DraftResult {
-  return r.m ? { ...r, m: false, n: r.n === rules.cards ? null : r.n } : { ...r, m: true, n: rules.cards }
+  const { d: _d, ...rest } = r
+  return r.m ? { ...rest, m: false, n: r.n != null && r.n < rules.cards ? r.n : null } : { ...rest, m: true, n: rules.cards }
 }
 
 /** Lỗi đầu tiên khiến chưa lưu được ván, hoặc null nếu hợp lệ. */
 export function checkDraft(order: string[], draft: Record<string, DraftResult>, rules: Rules, nameOf: (id: string) => string): string | null {
   const missing = order.filter((id) => draft[id]?.n == null)
   if (missing.length) return `Chưa nhập số lá của ${missing.map(nameOf).join(', ')}.`
-  const over = order.filter((id) => (draft[id].n ?? 0) > rules.cards)
+  const over = order.filter((id) => !draft[id].m && (draft[id].n ?? 0) > rules.cards)
   if (over.length) return `${over.map(nameOf).join(', ')} còn nhiều hơn ${rules.cards} lá chia.`
   const winners = order.filter((id) => draft[id].n === 0)
   if (winners.length === 0) return 'Cần đúng một người thắng (0 lá).'
