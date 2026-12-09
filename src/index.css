@@ -1,0 +1,99 @@
+@import 'tailwindcss';
+
+/*
+ * Bộ "Bàn bi-a": cùng khung kích thước, bo góc, cỡ chữ với Cung đường, đổi màu và biểu tượng sang bi-a, bài lá.
+ * felt = nỉ xanh mặt bàn (đầu trang, nút chính), rail = gỗ thành bàn có chấm ngà (dải dưới đầu trang),
+ * suit = đỏ chất cơ/rô (dấu hiệu của app, gạch tab đang chọn), chalk = xanh lơ phấn đánh bi (link, chú thích),
+ * go = xanh lá cho lá dương, amber = lá âm, danger = xoá/lỗi. Chữ Barlow, Barlow Condensed cho tiêu đề, con số.
+ */
+@theme {
+  --spacing: calc(4rem / 17);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --container-md: 448px;
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+
+  --color-paper: #edf0ee;
+  --color-card: #ffffff;
+  --color-ink: #17201b;
+  --color-muted: #5d6a63;
+  --color-edge: #d3ddd7;
+  --color-edge-strong: #b9c8bf;
+  --color-field: #85958c;
+  --color-hairline: #e5ebe7;
+
+  --color-felt: #0f5236;
+  --color-felt-2: #1a6a49;
+  --color-felt-soft: #dfece5;
+
+  --color-rail: #6b3f1f;
+  --color-ivory: #f3e6c4;
+  --color-suit: #c8202f;
+  --color-chalk: #2a6fb8;
+
+  --color-go: #13714a;
+  --color-go-soft: #e2f1e9;
+
+  --color-amber: #e39a3b;
+  --color-amber-ink: #9a4a0b;
+  --color-amber-soft: #fbeedb;
+
+  --color-danger: #b3261e;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-feature-settings: 'tnum' 1;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@supports (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-sans);
+    font-feature-settings: 'tnum' 1;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+@layer components {
+  .btn-primary {
+    @apply flex h-[3.0588rem] w-full items-center justify-center rounded-lg border-0 bg-felt text-[1rem] font-semibold text-white disabled:opacity-45;
+  }
+  /* Mặt nỉ: sáng ở giữa như dưới đèn bàn, tối dần ra mép. */
+  .felt {
+    background: radial-gradient(120% 140% at 50% 0%, var(--color-felt-2) 0%, var(--color-felt) 55%, #0b3f29 100%);
+  }
+  .btn-secondary {
+    @apply flex h-[3.0588rem] w-full items-center justify-center rounded-lg border border-edge-strong bg-card text-[1rem] font-semibold text-ink disabled:opacity-45;
+  }
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: 0.005em;
+  }
+  /* Thành bàn gỗ với các chấm ngà (diamond) để ngắm, ngay dưới đầu trang. */
+  .rail {
+    height: 10px;
+    background:
+      radial-gradient(circle at 50% 50%, var(--color-ivory) 0 2px, transparent 2.5px) 0 0 / 48px 10px repeat-x,
+      linear-gradient(180deg, #8a5530 0%, var(--color-rail) 60%, #4e2c14 100%);
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.18);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-chalk);
+    outline-offset: 2px;
+  }
+}

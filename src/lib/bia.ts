@@ -1,0 +1,219 @@
+import type { DraftResult, Group, Player, Result, Rules } from '../data/types'
+
+/**
+ * Luật bi-a bài của nhóm. Mọi hàm ở đây là hàm thuần, có test trong bia.test.ts.
+ *
+ * Luật đặt trước buổi (Rules): số lá chia mỗi người, móm đánh ngay sau người thắng hay đánh cuối, móm có nhân 2.
+ *
+ * Thứ tự ván sau: người thắng (0 lá) đánh đầu; người không móm theo số lá tăng dần; người móm đứng ngay sau
+ * người thắng hoặc đứng cuối tuỳ luật. Bằng nhau thì giữ thứ tự ván trước, người chơi tự thỏa thuận rồi đổi tay.
+ *
+ * Tính lá (đơn vị là lá, không quy ra tiền), N = số người của ván:
+ * - người thua mất số lá còn lại; người móm mất số lá chia (×2 nếu bật nhân 2); người thắng cộng tổng số đó;
+ * - mỗi lỗ 10 chung ăn 1 lá của từng người còn lại;
+ * - mỗi lỗ 10 riêng (đền) ăn N lá của người đánh ngay trước; người đánh số 1 thì người bị ăn là người đánh cuối.
+ */
+
+export const MAX_PLAYERS = 6
+export const MIN_PLAYERS = 2
+export const MAX_GROUPS = 2
+export const DEFAULT_RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
+
+export const COLORS = ['#1a5da8', '#c8241f', '#13714a', '#9a4a0b', '#6b4fa0', '#0e6b66', '#3b4148']
+
+export function winnerOf(order: string[], res: Record<string, Result>): string {
+  const w = order.find((id) => res[id]?.n === 0)
+  if (!w) throw new Error('Ván chưa có người thắng')
+  return w
+}
+
+export function nextOrder(prev: string[], res: Record<string, Result>, rules: Rules): string[] {
+  const w = winnerOf(prev, res)
+  const others = prev.filter((id) => id !== w)
+  const mom = others.filter((id) => res[id].m)
+  // Array.prototype.sort ổn định: bằng lá thì giữ thứ tự ván trước.
+  const rest = others.filter((id) => !res[id].m).sort((a, b) => res[a].n - res[b].n)
+  return rules.momFirst ? [w, ...mom, ...rest] : [w, ...rest, ...mom]
+}
+
+/** Nhóm người bằng nhau ở ván trước (cùng móm hoặc cùng số lá), theo thứ tự đang đánh. */
+export function tieGroups(order: string[], prevRes: Record<string, Result> | null): string[][] {
+  if (!prevRes) return []
+  const by = new Map<string, string[]>()
+  for (const id of order) {
+    const r = prevRes[id]
+    if (!r || r.n === 0) continue
+    const k = r.m ? 'mom' : `n${r.n}`
+    by.set(k, [...(by.get(k) ?? []), id])
+  }
+  return [...by.values()].filter((g) => g.length > 1)
+}
+
+/** Người bị ăn lỗ 10 riêng của `p`: người đánh ngay trước, vòng về cuối nếu `p` đánh đầu. */
+export function victimOf(order: string[], p: string): string {
+  const i = order.indexOf(p)
+  return order[(i - 1 + order.length) % order.length]
+}
+
+/** Số lá người thua mất cho người thắng. */
+export function lossOf(r: Result, rules: Rules): number {
+  return r.m ? rules.cards * (rules.momDouble ? 2 : 1) : r.n
+}
+
+/** Số lá âm dương của từng người trong một ván. Tổng luôn bằng 0. */
+export function scoreGame(order: string[], res: Record<string, Result>, rules: Rules): Record<string, number> {
+  const N = order.length
+  const d: Record<string, number> = Object.fromEntries(order.map((id) => [id, 0]))
+  const w = winnerOf(order, res)
+  for (const p of order) {
+    if (p === w) continue
+    const loss = lossOf(res[p], rules)
+    d[p] -= loss
+    d[w] += loss
+  }
+  for (const p of order) {
+    const { c, r } = res[p]
+    if (c) for (const q of order) if (q !== p) {
+      d[q] -= c
+      d[p] += c
+    }
+    if (r) {
+      const v = victimOf(order, p)
+      d[v] -= r * N
+      d[p] += r * N
+    }
+  }
+  return d
+}
+
+export function emptyDraft(order: string[]): Record<string, DraftResult> {
+  return Object.fromEntries(order.map((id) => [id, { n: null, m: false, c: 0, r: 0 }]))
+}
+
+/** Nhập số lá: còn nguyên số lá chia thì tự đánh dấu móm. */
+export function setCards(r: DraftResult, n: number | null, rules: Rules): DraftResult {
+  return { ...r, n, m: n === rules.cards }
+}
+
+/** Bật móm thì số lá còn = số lá chia. */
+export function toggleMom(r: DraftResult, rules: Rules): DraftResult {
+  return r.m ? { ...r, m: false, n: r.n === rules.cards ? null : r.n } : { ...r, m: true, n: rules.cards }
+}
+
+/** Lỗi đầu tiên khiến chưa lưu được ván, hoặc null nếu hợp lệ. */
+export function checkDraft(order: string[], draft: Record<string, DraftResult>, rules: Rules, nameOf: (id: string) => string): string | null {
+  const missing = order.filter((id) => draft[id]?.n == null)
+  if (missing.length) return `Chưa nhập số lá của ${missing.map(nameOf).join(', ')}.`
+  const over = order.filter((id) => (draft[id].n ?? 0) > rules.cards)
+  if (over.length) return `${over.map(nameOf).join(', ')} còn nhiều hơn ${rules.cards} lá chia.`
+  const winners = order.filter((id) => draft[id].n === 0)
+  if (winners.length === 0) return 'Cần đúng một người thắng (0 lá).'
+  if (winners.length > 1) return 'Chỉ được một người còn 0 lá.'
+  return null
+}
+
+export function toResults(draft: Record<string, DraftResult>): Record<string, Result> {
+  return Object.fromEntries(Object.entries(draft).map(([id, r]) => [id, { ...r, n: r.n ?? 0 }]))
+}
+
+/** Lưu kết quả ván đang chơi và sinh ván kế tiếp. */
+export function finishGame(group: Group, res: Record<string, Result>, rules: Rules): Group {
+  const games = group.games.slice()
+  const cur = games[games.length - 1]
+  games[games.length - 1] = { ...cur, res }
+  games.push({ order: nextOrder(cur.order, res, rules), res: null })
+  return { ...group, games }
+}
+
+/** Bỏ ván đang chơi, mở lại ván vừa lưu. Trả về kết quả cũ để điền lại form. */
+export function undoGame(group: Group): { group: Group; res: Record<string, Result> } | null {
+  if (group.games.length < 2) return null
+  const games = group.games.slice(0, -1)
+  const last = games[games.length - 1]
+  if (!last.res) return null
+  games[games.length - 1] = { ...last, res: null }
+  return { group: { ...group, games }, res: last.res }
+}
+
+export function swap(group: Group, i: number, j: number): Group {
+  const games = group.games.slice()
+  const cur = games[games.length - 1]
+  if (i < 0 || j < 0 || i >= cur.order.length || j >= cur.order.length) return group
+  const order = cur.order.slice()
+  ;[order[i], order[j]] = [order[j], order[i]]
+  games[games.length - 1] = { ...cur, order }
+  return { ...group, games }
+}
+
+/** Đã có ván nào lưu chưa: có rồi thì khoá danh sách người chơi. */
+export const started = (g: Group) => g.games.some((x) => x.res)
+/** Luật chỉ sửa được khi chưa nhóm nào lưu ván. */
+export const rulesLocked = (groups: Group[]) => groups.some(started)
+
+export function addPlayer(group: Group, name: string, id: string): Group {
+  if (started(group) || group.players.length >= MAX_PLAYERS) return group
+  const player: Player = { id, name, color: COLORS[group.players.length % COLORS.length] }
+  const [first] = group.games
+  return { ...group, players: [...group.players, player], games: [{ ...first, order: [...first.order, id] }] }
+}
+
+export function removePlayer(group: Group, id: string): Group {
+  if (started(group)) return group
+  const [first] = group.games
+  return { ...group, players: group.players.filter((p) => p.id !== id), games: [{ ...first, order: first.order.filter((x) => x !== id) }] }
+}
+
+export function newGroup(id: string, name: string, names: string[]): Group {
+  let g: Group = { id, name, players: [], games: [{ order: [], res: null }] }
+  names.forEach((n, i) => (g = addPlayer(g, n, `${id}${i}`)))
+  return g
+}
+
+export function totals(group: Group, rules: Rules) {
+  const balance: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
+  const wins: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
+  const moms: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
+  let played = 0
+  for (const g of group.games) {
+    if (!g.res) continue
+    played++
+    const d = scoreGame(g.order, g.res, rules)
+    for (const k in d) balance[k] = (balance[k] ?? 0) + d[k]
+    const w = winnerOf(g.order, g.res)
+    wins[w] = (wins[w] ?? 0) + 1
+    for (const k of g.order) if (g.res[k].m) moms[k] = (moms[k] ?? 0) + 1
+  }
+  return { balance, wins, moms, played }
+}
+
+export interface Transfer {
+  from: string
+  to: string
+  amount: number
+}
+
+/** Gộp nợ: người âm trả người dương, ít lượt nhất theo cách tham lam (giống lib/money/settle của Cung đường). */
+export function settle(balance: Record<string, number>): Transfer[] {
+  const cr = Object.entries(balance).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v] as [string, number])
+  const db = Object.entries(balance).filter(([, v]) => v < 0).map(([k, v]) => [k, -v] as [string, number]).sort((a, b) => b[1] - a[1])
+  const out: Transfer[] = []
+  let i = 0
+  let j = 0
+  while (i < db.length && j < cr.length) {
+    const a = Math.min(db[i][1], cr[j][1])
+    out.push({ from: db[i][0], to: cr[j][0], amount: a })
+    db[i][1] -= a
+    cr[j][1] -= a
+    if (!db[i][1]) i++
+    if (!cr[j][1]) j++
+  }
+  return out
+}
+
+export function formatLa(v: number) {
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} lá`
+}
+
+export function describeRules(r: Rules) {
+  return `${r.cards} lá · móm đánh ${r.momFirst ? 'sau người thắng' : 'cuối'} · móm ${r.momDouble ? '×2' : 'mất ' + r.cards + ' lá'}`
+}

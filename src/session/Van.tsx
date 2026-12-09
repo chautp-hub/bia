@@ -1,0 +1,157 @@
+import { useState } from 'react'
+import { updateGroup } from '../data/store'
+import type { DraftResult, Group, Session } from '../data/types'
+import { checkDraft, emptyDraft, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
+import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
+
+export function Van({ s, g }: { s: Session; g: Group }) {
+  const [draft, setDraft] = useState<Record<string, DraftResult> | null>(null)
+  const [err, setErr] = useState('')
+  const rules = s.rules
+  const gi = g.games.length - 1
+  const game = g.games[gi]
+  const prev = g.games[gi - 1]
+  const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
+  const player = (id: string) => g.players.find((p) => p.id === id) ?? { name: '?', color: '#888' }
+  const run = (fn: (g: Group) => Group) => updateGroup(s.id, g.id, fn).catch((e: Error) => setErr(e.message))
+
+  if (g.players.length < MIN_PLAYERS) return <Empty title="Chưa đủ người chơi">Thêm người ở tab Nhóm & luật.</Empty>
+
+  if (draft) {
+    const problem = checkDraft(game.order, draft, rules, name)
+    const score = problem ? null : scoreGame(game.order, toResults(draft), rules)
+    const set = (id: string, r: DraftResult) => setDraft({ ...draft, [id]: r })
+    return (
+      <>
+        <Title no={gi + 1} title="Nhập kết quả" sub={`Chia ${rules.cards} lá · còn ${rules.cards} lá là móm`} />
+        <Card className="overflow-hidden">
+          {game.order.map((id, i) => {
+            const r = draft[id]
+            return (
+              <div key={id} className="border-b border-hairline px-4 py-3 last:border-b-0">
+                <div className="mb-2.5 flex items-center gap-2.5">
+                  <span className="display w-4 text-center text-[1.1rem] font-bold text-muted">{i + 1}</span>
+                  <Avatar p={player(id)} />
+                  <span className="flex-1 font-semibold">{name(id)}</span>
+                  {r.n === 0 && <span className="rounded-sm bg-go-soft px-2 py-0.5 text-[0.7647rem] font-bold text-go">Thắng</span>}
+                  <Chip active={r.m} onClick={() => set(id, toggleMom(r, rules))}>
+                    Móm
+                  </Chip>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
+                    Số lá còn
+                    <Stepper typed label={`số lá còn của ${name(id)}`} value={r.n} max={rules.cards} onChange={(n) => set(id, setCards(r, n, rules))} />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
+                    10 chung
+                    <Stepper label={`lỗ 10 chung của ${name(id)}`} value={r.c} onChange={(c) => set(id, { ...r, c: c ?? 0 })} />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
+                    10 riêng
+                    <Stepper label={`lỗ 10 riêng của ${name(id)}`} value={r.r} onChange={(x) => set(id, { ...r, r: x ?? 0 })} />
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </Card>
+        <Section title="Lá ván này" right="xem trước">
+          {problem || !score ? (
+            <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">{problem}</p>
+          ) : (
+            <Card className="overflow-hidden">
+              {game.order.map((id) => {
+                const r = toResults(draft)[id]
+                const notes = [r.n === 0 ? 'thắng' : r.m ? `móm, mất ${lossOf(r, rules)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(game.order, id))} ×${r.r}` : ''].filter(Boolean)
+                return (
+                  <Row key={id}>
+                    <Avatar p={player(id)} size={28} />
+                    <span className="flex flex-1 flex-col">
+                      <span className="text-[0.8824rem] font-medium">{name(id)}</span>
+                      <span className="text-[0.7059rem] text-muted">{notes.join(' · ')}</span>
+                    </span>
+                    <Balance v={score[id]} />
+                  </Row>
+                )
+              })}
+            </Card>
+          )}
+        </Section>
+        {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
+        <SaveBar>
+          <button className="btn-secondary w-1/3!" onClick={() => setDraft(null)}>
+            Hủy
+          </button>
+          <button
+            className="btn-primary"
+            disabled={!!problem}
+            onClick={async () => {
+              const res = toResults(draft)
+              setDraft(null)
+              await run((x) => finishGame(x, res, rules))
+              scrollTo(0, 0)
+            }}
+          >
+            Lưu & tạo ván {gi + 2}
+          </button>
+        </SaveBar>
+      </>
+    )
+  }
+
+  const ties = tieGroups(game.order, prev?.res ?? null)
+  const tied = new Set(ties.flat())
+  const why = (id: string) => {
+    if (!prev?.res) return 'Thứ tự tự quy ước'
+    const r = prev.res[id]
+    return r.n === 0 ? 'Thắng ván trước' : r.m ? 'Móm ván trước' : `Còn ${r.n} lá ván trước`
+  }
+  return (
+    <>
+      <Title no={gi + 1} title="Thứ tự đánh" sub={gi ? `App tự xếp theo kết quả ván ${gi}` : 'Ván đầu: cả nhóm tự quy ước, xếp bằng ↑↓'} />
+      {ties.map((t) => (
+        <Empty key={t.join()} title={`${t.map(name).join(' và ')} bằng nhau`}>
+          Tự thỏa thuận ai đánh trước rồi bấm ↑↓ để đổi tay.
+        </Empty>
+      ))}
+      <Card className="overflow-hidden">
+        {game.order.map((id, i) => (
+          <Row key={id} className={tied.has(id) ? 'bg-amber-soft' : ''}>
+            <span className={`display w-4 text-center text-[1.4rem] font-bold ${i === 0 ? 'text-suit' : 'text-muted'}`}>{i + 1}</span>
+            <Avatar p={player(id)} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-semibold">{name(id)}</span>
+              <span className="text-[0.7647rem] text-muted">{why(id)}</span>
+            </span>
+            <span className="flex gap-1">
+              <button aria-label={`Đưa ${name(id)} lên`} disabled={i === 0} onClick={() => run((x) => swap(x, i, i - 1))} className="size-9 rounded-md border border-edge-strong bg-card text-[0.75rem] disabled:opacity-35">
+                ▲
+              </button>
+              <button aria-label={`Đưa ${name(id)} xuống`} disabled={i === game.order.length - 1} onClick={() => run((x) => swap(x, i, i + 1))} className="size-9 rounded-md border border-edge-strong bg-card text-[0.75rem] disabled:opacity-35">
+                ▼
+              </button>
+            </span>
+          </Row>
+        ))}
+      </Card>
+      {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
+      <button className="btn-primary" onClick={() => setDraft(emptyDraft(game.order))}>
+        Kết thúc ván {gi + 1} · nhập kết quả
+      </button>
+      {gi > 0 && (
+        <button
+          className="btn-secondary"
+          onClick={async () => {
+            const u = undoGame(g)
+            if (!u) return
+            await run(() => u.group)
+            setDraft(Object.fromEntries(Object.entries(u.res).map(([k, r]) => [k, { ...r }])))
+          }}
+        >
+          Hoàn tác ván {gi}
+        </button>
+      )}
+    </>
+  )
+}
