@@ -57,7 +57,8 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
                 <span className="w-12 text-right">Tổng lá</span>
               </div>
               {people.map(([id, p]) => (
-                <div key={id} className="flex items-center gap-2 border-b border-hairline px-3.5 py-2 last:border-b-0">
+                <div key={id} className="border-b border-hairline px-3.5 py-2 last:border-b-0">
+                <div className="flex items-center gap-2">
                   <Avatar p={name(id)} size={28} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[0.9412rem] font-medium">{name(id).name}</span>
@@ -67,6 +68,11 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
                   <span className="w-12 text-right tabular-nums text-[0.8824rem]">{signed(p.balance)}</span>
                   <span className="w-11 text-right tabular-nums text-[0.8824rem] text-muted">{signed(p.feeLa)}</span>
                   <span className={`w-12 text-right font-bold tabular-nums ${total(p) > 0 ? 'text-go' : total(p) < 0 ? 'text-amber-ink' : 'text-muted'}`}>{signed(total(p))}</span>
+                </div>
+                  <div className="mt-1 flex justify-between gap-2 pl-9 text-[0.7647rem] tabular-nums">
+                    <span className="text-muted">Đã trả <b className="font-semibold text-ink">{p.paidLa} lá</b></span>
+                    <span className="text-muted">Còn nợ <b className={`font-semibold ${p.owedLa > 0 ? 'text-amber-ink' : 'text-ink'}`}>{p.owedLa} lá</b></span>
+                  </div>
                 </div>
               ))}
             </Card>
