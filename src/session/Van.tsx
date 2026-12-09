@@ -28,7 +28,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   if (s.ended)
     return (
       <Empty title="Buổi đã chơi xong">
-        {gi} ván đã lưu. Xem kết quả ở tab Bảng lá; muốn chơi tiếp thì mở lại buổi ở tab Người & luật.
+        {gi} ván đã lưu. Xem kết quả và mở lại buổi để chơi tiếp ở tab Tổng hợp.
       </Empty>
     )
   if (game.order.length < MIN_PLAYERS)
