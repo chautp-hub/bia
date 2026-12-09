@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
-import { checkDraft, clearsTable, emptyDraft, exemptText, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
+import { AlreadySaved, checkDraft, clearsTable, emptyDraft, exemptText, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 
 /** Lỗi ghi dữ liệu, nói dễ hiểu. */
@@ -133,11 +133,15 @@ export function Van({ s, g }: { s: Session; g: Group }) {
               setSaving(true)
               setErr('')
               try {
-                await updateGroup(s, g.id, (x) => finishGame(x, res, rules))
+                await updateGroup(s, g.id, (x) => finishGame(x, res, rules, gi))
                 setDraft(null)
                 scrollTo(0, 0)
               } catch (e) {
-                setErr(saveError(e as Error))
+                // Ván này đã lưu từ lần bấm trước: đóng form, không lưu thêm ván lặp.
+                if (e instanceof AlreadySaved) {
+                  setDraft(null)
+                  setErr(` Không lưu thêm lần nữa.`)
+                } else setErr(saveError(e as Error))
               } finally {
                 setSaving(false)
               }

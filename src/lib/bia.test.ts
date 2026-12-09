@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { accountantMoves, changeRules, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -176,6 +176,26 @@ describe('vòng đời nhóm', () => {
     expect(t.balance).toEqual({ t: 2, h: -2 })
     expect(t.wins).toEqual({ t: 1, h: 0 })
     expect(settle(t.balance)).toEqual([{ from: 'h', to: 't', amount: 2 }])
+  })
+})
+
+describe('lưu lặp, xoá ván', () => {
+  it('bấm Lưu nhiều lần cho cùng một ván chỉ lưu một lần', () => {
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
+    g = finishGame(g, { t: R(0), h: R(3) }, RULES, 0)
+    expect(() => finishGame(g, { t: R(0), h: R(3) }, RULES, 0)).toThrow(AlreadySaved)
+    expect(g.games.filter((x) => x.res)).toHaveLength(1)
+  })
+  it('xoá ván đã lưu, không xoá ván đang chơi', () => {
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
+    g = finishGame(g, { t: R(0), h: R(3) }, RULES)
+    g = finishGame(g, { t: R(0), h: R(3) }, RULES)
+    g = finishGame(g, { t: R(2), h: R(0) }, RULES)
+    expect(totals(g, RULES).balance).toEqual({ t: 4, h: -4 })
+    g = deleteGame(g, 1)
+    expect(g.games).toHaveLength(3)
+    expect(totals(g, RULES).balance).toEqual({ t: 1, h: -1 })
+    expect(deleteGame(g, 2)).toBe(g)
   })
 })
 

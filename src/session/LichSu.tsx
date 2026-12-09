@@ -1,25 +1,43 @@
+import { useState } from 'react'
+import { updateGroup } from '../data/store'
 import type { Group, Session } from '../data/types'
-import { clearsTable, gameRules, lossOf, scoreGame, victimOf, winnerOf } from '../lib/bia'
+import { clearsTable, deleteGame, gameRules, lossOf, scoreGame, victimOf, winnerOf } from '../lib/bia'
 import { Balance, Card, Empty } from '../ui'
 
+/** Hai ván cùng kết quả từng người: thường là bấm Lưu nhiều lần (thứ tự đánh có thể khác vì app tự xếp ván sau). */
+const key = (res: NonNullable<Group['games'][number]['res']>) => JSON.stringify(Object.keys(res).sort().map((id) => [id, res[id]]))
+const same = (a: Group['games'][number] | undefined, b: Group['games'][number]) => !!a?.res && !!b.res && key(a.res) === key(b.res)
+
 export function LichSu({ s, g }: { s: Session; g: Group }) {
+  const [asking, setAsking] = useState<number | null>(null)
+  const [err, setErr] = useState('')
   const done = g.games.map((x, i) => ({ x, i })).filter(({ x }) => x.res).reverse()
   if (!done.length) return <Empty title="Chưa có ván nào">Ván đã lưu sẽ hiện ở đây.</Empty>
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
+  const remove = (i: number) => {
+    const key = JSON.stringify(g.games[i])
+    setAsking(null)
+    setErr('')
+    // Chỉ xoá nếu ván ở vị trí đó vẫn đúng là ván đang xem (máy khác có thể vừa thêm, xoá ván).
+    updateGroup(s, g.id, (x) => (JSON.stringify(x.games[i]) === key ? deleteGame(x, i) : x)).catch((e: Error) => setErr(e.message))
+  }
   return (
     <>
       <h1 className="display m-0 text-[1.6471rem] leading-tight font-bold">Lịch sử {g.name}</h1>
+      {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">Không xoá được ván: {err}</p>}
       {done.map(({ x, i }) => {
         const res = x.res!
         const rules = gameRules(s, x)
         const d = scoreGame(x.order, res, rules)
         const w = winnerOf(x.order, res)
         const clear = clearsTable(res, w, rules)
+        const dup = same(g.games[i - 1], x)
         return (
           <Card key={i} className="overflow-hidden pb-1.5">
-            <div className="flex justify-between px-4 pt-2.5 pb-1">
+            <div className="flex items-center gap-2 px-4 pt-2.5 pb-1">
               <span className="display text-[1.1765rem] font-semibold">Ván {i + 1}</span>
-              <span className="display text-[1.1765rem] font-semibold text-go">
+              {dup && <span className="rounded-md bg-amber-soft px-1.5 py-0.5 text-[0.7059rem] font-semibold text-amber-ink">giống hệt ván {i}</span>}
+              <span className="display ml-auto text-[1.1765rem] font-semibold text-go">
                 {name(w)} {clear ? `dọn bàn ×${rules.clearMul ?? 1}` : 'thắng'}
               </span>
             </div>
@@ -36,6 +54,23 @@ export function LichSu({ s, g }: { s: Session; g: Group }) {
                 </div>
               )
             })}
+            {asking === i ? (
+              <div className="mx-4 mt-1.5 mb-1 flex flex-col gap-2 rounded-xl bg-amber-soft p-3">
+                <span className="text-[0.8235rem] text-amber-ink">Xoá ván {i + 1}? Lá của ván này bị trừ khỏi bảng lá, không lấy lại được. Các ván sau giữ nguyên.</span>
+                <div className="flex gap-2">
+                  <button className="btn-secondary flex-1" onClick={() => setAsking(null)}>
+                    Không xoá
+                  </button>
+                  <button className="btn-primary flex-1 bg-danger!" onClick={() => remove(i)}>
+                    Xoá ván {i + 1}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button onClick={() => setAsking(i)} className="ml-auto block px-4 pt-1 text-[0.7647rem] font-semibold text-danger">
+                Xoá ván này
+              </button>
+            )}
           </Card>
         )
       })}
