@@ -144,22 +144,36 @@ export function swap(group: Group, i: number, j: number): Group {
   return { ...group, games }
 }
 
-/** Đã có ván nào lưu chưa: có rồi thì khoá danh sách người chơi. */
+/** Đã có ván nào lưu chưa. */
 export const started = (g: Group) => g.games.some((x) => x.res)
 /** Luật chỉ sửa được khi chưa nhóm nào lưu ván. */
 export const rulesLocked = (groups: Group[]) => groups.some(started)
 
-/** Thêm một thành viên vào buổi (cuối thứ tự ván đầu). Không thêm khi đã lưu ván, đã đủ người hoặc đã có người đó. */
+/** Ván đang chơi (chưa có kết quả): luôn là ván cuối. */
+export const currentGame = (g: Group) => g.games[g.games.length - 1]
+
+/** Đã chơi (có tên trong kết quả) ít nhất một ván đã lưu. */
+export const hasPlayed = (g: Group, id: string) => g.games.some((x) => x.res && id in x.res)
+
+/**
+ * Cho một người vào chơi từ ván đang chơi, ở cuối thứ tự đánh. Vào lúc nào cũng được (kể cả giữa buổi, hay quay lại sau
+ * khi nghỉ); các ván đã lưu giữ nguyên. Không thêm khi người đó đang trong ván hoặc ván đã đủ người.
+ */
 export function addPlayer(group: Group, p: Player): Group {
-  if (started(group) || group.players.length >= MAX_PLAYERS || group.players.some((x) => x.id === p.id)) return group
-  const [first] = group.games
-  return { ...group, players: [...group.players, { id: p.id, name: p.name, color: p.color }], games: [{ ...first, order: [...first.order, p.id] }] }
+  const cur = currentGame(group)
+  if (cur.order.includes(p.id) || cur.order.length >= MAX_PLAYERS) return group
+  const players = group.players.some((x) => x.id === p.id) ? group.players : [...group.players, { id: p.id, name: p.name, color: p.color }]
+  return { ...group, players, games: [...group.games.slice(0, -1), { ...cur, order: [...cur.order, p.id] }] }
 }
 
+/**
+ * Cho một người nghỉ từ ván đang chơi. Ai đã có ván đã lưu thì vẫn ở lại buổi (kết quả cũ vẫn tính vào bảng lá);
+ * ai chưa chơi ván nào thì bỏ hẳn khỏi buổi.
+ */
 export function removePlayer(group: Group, id: string): Group {
-  if (started(group)) return group
-  const [first] = group.games
-  return { ...group, players: group.players.filter((p) => p.id !== id), games: [{ ...first, order: first.order.filter((x) => x !== id) }] }
+  const cur = currentGame(group)
+  const players = hasPlayed(group, id) ? group.players : group.players.filter((p) => p.id !== id)
+  return { ...group, players, games: [...group.games.slice(0, -1), { ...cur, order: cur.order.filter((x) => x !== id) }] }
 }
 
 export function newGroup(id: string, name: string, players: Player[]): Group {
@@ -191,7 +205,7 @@ export function clubTotals(sessions: Session[]): Record<string, MemberStat> {
         m.balance += t.balance[p.id] ?? 0
         m.wins += t.wins[p.id] ?? 0
         m.moms += t.moms[p.id] ?? 0
-        if (t.played && !seen.has(p.id)) {
+        if (t.games[p.id] && !seen.has(p.id)) {
           seen.add(p.id)
           m.sessions++
         }
@@ -205,17 +219,22 @@ export function totals(group: Group, rules: Rules) {
   const balance: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
   const wins: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
   const moms: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
+  /** Số ván từng người có chơi (người vào giữa buổi hoặc nghỉ giữa chừng chơi ít ván hơn). */
+  const games: Record<string, number> = Object.fromEntries(group.players.map((p) => [p.id, 0]))
   let played = 0
   for (const g of group.games) {
     if (!g.res) continue
     played++
     const d = scoreGame(g.order, g.res, rules)
-    for (const k in d) balance[k] = (balance[k] ?? 0) + d[k]
+    for (const k in d) {
+      balance[k] = (balance[k] ?? 0) + d[k]
+      games[k] = (games[k] ?? 0) + 1
+    }
     const w = winnerOf(g.order, g.res)
     wins[w] = (wins[w] ?? 0) + 1
     for (const k of g.order) if (g.res[k].m) moms[k] = (moms[k] ?? 0) + 1
   }
-  return { balance, wins, moms, played }
+  return { balance, wins, moms, games, played }
 }
 
 export interface Transfer {

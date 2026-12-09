@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
 import { checkDraft, emptyDraft, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 
 export function Van({ s, g }: { s: Session; g: Group }) {
-  const [draft, setDraft] = useState<Record<string, DraftResult> | null>(null)
+  const [rawDraft, setDraft] = useState<Record<string, DraftResult> | null>(null)
   const [err, setErr] = useState('')
   const rules = s.rules
   const gi = g.games.length - 1
@@ -21,9 +22,16 @@ export function Van({ s, g }: { s: Session; g: Group }) {
         {gi} ván đã lưu. Xem kết quả ở tab Bảng lá; muốn chơi tiếp thì mở lại buổi ở tab Người & luật.
       </Empty>
     )
-  if (g.players.length < MIN_PLAYERS) return <Empty title="Chưa đủ người chơi">Thêm người ở tab Người & luật.</Empty>
+  if (game.order.length < MIN_PLAYERS)
+    return (
+      <Empty title={`Ván ${gi + 1} chưa đủ người`}>
+        Cần ít nhất {MIN_PLAYERS} người. Thêm người hoặc cho người đang nghỉ vào lại ở <Link to={`/g/${s.club}/b/${s.id}/ban`}>tab Người & luật</Link>.
+      </Empty>
+    )
 
-  if (draft) {
+  if (rawDraft) {
+    // Máy khác vừa thêm người vào ván khi đang nhập: người mới có ô trống, người đã nghỉ thì bỏ qua.
+    const draft: Record<string, DraftResult> = { ...emptyDraft(game.order), ...Object.fromEntries(Object.entries(rawDraft).filter(([k]) => game.order.includes(k))) }
     const problem = checkDraft(game.order, draft, rules, name)
     const score = problem ? null : scoreGame(game.order, toResults(draft), rules)
     const set = (id: string, r: DraftResult) => setDraft({ ...draft, [id]: r })
@@ -111,6 +119,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const why = (id: string) => {
     if (!prev?.res) return 'Thứ tự tự quy ước'
     const r = prev.res[id]
+    if (!r) return 'Mới vào, đánh cuối'
     return r.n === 0 ? 'Thắng ván trước' : r.m ? 'Móm ván trước' : `Còn ${r.n} lá ván trước`
   }
   return (
@@ -141,6 +150,9 @@ export function Van({ s, g }: { s: Session; g: Group }) {
           </Row>
         ))}
       </Card>
+      <Link to={`/g/${s.club}/b/${s.id}/ban`} className="self-start px-0.5 text-[0.8235rem] font-semibold text-chalk">
+        + Thêm người / cho nghỉ
+      </Link>
       {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
       <button className="btn-primary" onClick={() => setDraft(emptyDraft(game.order))}>
         Kết thúc ván {gi + 1} · nhập kết quả
