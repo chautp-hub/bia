@@ -1,0 +1,72 @@
+import { useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { useClub, useUid } from '../data/store'
+import type { Club } from '../data/types'
+import { Empty } from '../ui'
+
+export interface ClubCtx {
+  club: Club
+  /** Máy này có quyền quản trị nhóm. */
+  isAdmin: boolean
+}
+
+/** Nạp nhóm theo `:code` trên đường dẫn (tự vào nhóm bằng mã), báo lỗi nếu mã sai. */
+export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode }) {
+  const { code = '' } = useParams()
+  const { club, loading, error } = useClub(code)
+  const uid = useUid()
+  if (loading) return null
+  if (!club)
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
+        <Empty title={error === 'missing' ? `Không có nhóm mã ${code}` : 'Không mở được nhóm này'}>{error === 'missing' ? 'Kiểm tra lại mã mời nhé.' : error}</Empty>
+        <Link to="/" className="btn-secondary no-underline">
+          Về trang đầu
+        </Link>
+      </main>
+    )
+  return <>{children({ club, isAdmin: !!uid && club.admins.includes(uid) })}</>
+}
+
+/** Nút chép link mời vào nhóm. */
+export function InviteButton({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/g/${code}`)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      /* trình duyệt không cho chép: mã vẫn hiện trên nút */
+    }
+  }
+  return (
+    <button onClick={share} className="rounded-md bg-felt-2 px-2.5 py-1 text-[0.7647rem] font-semibold text-white">
+      {copied ? 'Đã chép link mời' : `Mã mời ${code}`}
+    </button>
+  )
+}
+
+/** Đầu trang mặt nỉ của các màn trong nhóm. */
+export function FeltHeader({ back, title, sub, code, children }: { back?: { to: string; label: string }; title: string; sub?: ReactNode; code?: string; children?: ReactNode }) {
+  return (
+    <>
+      <header className="felt px-5 pt-[max(env(safe-area-inset-top),1.1765rem)] pb-3.5 text-white">
+        <div className="flex min-h-7 items-center justify-between gap-2 text-[0.7647rem] text-[#b3cfbf]">
+          {back ? (
+            <Link to={back.to} className="text-[#b3cfbf] no-underline">
+              ‹ {back.label}
+            </Link>
+          ) : (
+            <span />
+          )}
+          {code && <InviteButton code={code} />}
+        </div>
+        <h1 className="display m-0 mt-1 text-[1.6471rem] leading-tight font-bold">{title}</h1>
+        {sub && <p className="m-0 text-[0.7647rem] text-[#b3cfbf]">{sub}</p>}
+        {children}
+      </header>
+      <div className="rail" />
+    </>
+  )
+}

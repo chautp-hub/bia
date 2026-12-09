@@ -1,42 +1,65 @@
 rules_version = '2';
 
-// Một buổi chơi = sessions/{mã mời 6 số}. Ai có mã (đã đăng nhập ẩn danh) thì đọc được và tự thêm mình vào members;
-// chỉ thành viên mới sửa được ván. Không ai liệt kê được các buổi của người khác.
+// Nhóm chơi = clubs/{mã mời 6 số}; buổi chơi = clubs/{mã}/sessions/{id}, mỗi buổi đúng một bàn.
+// Ai có mã mời (đã đăng nhập ẩn danh) thì đọc được nhóm và tự thêm mình vào uids; từ đó xem, thêm, ghi được các buổi.
+// Chỉ quản trị (admins) sửa tên nhóm và danh sách thành viên. Không ai liệt kê được các nhóm.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /sessions/{id} {
-      function signedIn() { return request.auth != null; }
-      function isMember() { return signedIn() && request.auth.uid in resource.data.members; }
+    function signedIn() { return request.auth != null; }
+
+    match /clubs/{code} {
+      function isAdmin() { return signedIn() && request.auth.uid in resource.data.admins; }
       function onlyAddsSelf() {
         return signedIn()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
-          && request.resource.data.members.toSet().difference(resource.data.members.toSet()) == [request.auth.uid].toSet()
-          && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0;
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uids'])
+          && request.resource.data.uids.toSet().difference(resource.data.uids.toSet()) == [request.auth.uid].toSet()
+          && resource.data.uids.toSet().difference(request.resource.data.uids.toSet()).size() == 0;
       }
-      function validShape() {
+      function validClub() {
         let d = request.resource.data;
-        return d.keys().hasAll(['title', 'place', 'date', 'createdBy', 'members', 'rules', 'groups', 'updatedAt'])
-          && d.rules.cards is int && d.rules.cards >= 1 && d.rules.cards <= 20
-          && d.rules.momFirst is bool && d.rules.momDouble is bool
-          && d.title is string && d.title.size() <= 80
-          && d.place is string && d.place.size() <= 80
-          && d.groups is list && d.groups.size() <= 2
-          && d.members is list && d.members.size() <= 40;
+        return d.keys().hasAll(['name', 'members', 'createdBy', 'admins', 'uids', 'updatedAt'])
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
+          && d.members is list && d.members.size() <= 60
+          && d.admins is list && d.admins.size() >= 1 && d.admins.size() <= 10
+          && d.uids is list && d.uids.size() <= 300;
       }
 
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn()
-        && id.matches('^[0-9]{6}$')
-        && validShape()
+        && code.matches('^[0-9]{6}$')
+        && validClub()
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.members == [request.auth.uid];
-      allow update: if (isMember()
-          && validShape()
+        && request.resource.data.admins == [request.auth.uid]
+        && request.resource.data.uids == [request.auth.uid];
+      allow update: if (isAdmin()
+          && validClub()
           && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.members == resource.data.members)
+          && request.resource.data.uids == resource.data.uids)
         || onlyAddsSelf();
       allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+      match /sessions/{id} {
+        function club() { return get(/databases/$(database)/documents/clubs/$(code)).data; }
+        function inClub() { return signedIn() && request.auth.uid in club().uids; }
+        function validSession() {
+          let d = request.resource.data;
+          return d.keys().hasAll(['club', 'title', 'place', 'date', 'rules', 'groups', 'ended', 'createdBy', 'updatedAt'])
+            && d.club == code
+            && d.rules.cards is int && d.rules.cards >= 1 && d.rules.cards <= 20
+            && d.rules.momFirst is bool && d.rules.momDouble is bool
+            && d.title is string && d.title.size() <= 80
+            && d.place is string && d.place.size() <= 80
+            && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && d.ended is bool
+            && d.groups is list && d.groups.size() == 1;
+        }
+
+        allow read: if inClub();
+        allow create: if inClub() && validSession() && request.resource.data.createdBy == request.auth.uid;
+        allow update: if inClub() && validSession() && request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if signedIn() && request.auth.uid in club().admins;
+      }
     }
   }
 }

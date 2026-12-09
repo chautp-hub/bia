@@ -1,23 +1,37 @@
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
-import { arrayUnion, doc, getDoc, onSnapshot, runTransaction, updateDoc } from 'firebase/firestore'
+import { arrayUnion, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
-import type { Group, Session } from './types'
+import type { Club, Group, Session } from './types'
 
 /**
- * Một buổi chơi là một tài liệu `sessions/{mã mời}` chứa cả nhóm và các ván: dữ liệu một buổi chỉ vài KB,
- * đọc một lần là đủ vẽ mọi màn. Mọi thay đổi đi qua `mutate(fn)`: Firestore chạy trong transaction nên
- * hai máy cùng bấm không đè mất của nhau.
+ * Nhóm chơi là gốc: `clubs/{mã mời 6 số}` giữ tên nhóm và danh sách thành viên; mỗi buổi chơi là một tài liệu
+ * `clubs/{mã}/sessions/{id}` chứa các bàn và các ván. Ai có mã mời thì tự thêm mình vào `uids` của nhóm và từ đó
+ * xem, thêm, ghi được mọi buổi của nhóm. Mọi thay đổi đi qua transaction nên hai máy cùng bấm không đè mất của nhau.
  */
+export type NewClub = Pick<Club, 'name' | 'members'>
+export type NewSession = Omit<Session, 'id' | 'club' | 'createdBy' | 'updatedAt'>
+
 export interface Backend {
   uid(): Promise<string>
-  watch(id: string, cb: (s: Session | null, err?: string) => void): () => void
-  create(s: Omit<Session, 'id' | 'createdBy' | 'members' | 'updatedAt'>): Promise<string>
-  mutate(id: string, fn: (s: Session) => Session): Promise<void>
-  join(id: string): Promise<'ok' | 'missing'>
+  createClub(c: NewClub): Promise<string>
+  joinClub(code: string): Promise<'ok' | 'missing'>
+  watchClub(code: string, cb: (c: Club | null, err?: string) => void): () => void
+  mutateClub(code: string, fn: (c: Club) => Club): Promise<void>
+  watchSessions(code: string, cb: (s: Session[], err?: string) => void): () => void
+  watchSession(code: string, id: string, cb: (s: Session | null, err?: string) => void): () => void
+  createSession(code: string, s: NewSession): Promise<string>
+  mutateSession(code: string, id: string, fn: (s: Session) => Session): Promise<void>
 }
 
-const code = () => String(Math.floor(100000 + Math.random() * 900000))
+const sixDigits = () => String(Math.floor(100000 + Math.random() * 900000))
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+const errText = (e: { code?: string; message: string }) => (e.code === 'permission-denied' ? 'denied' : e.message)
+const strip = <T extends { id: string }>(x: T): Omit<T, 'id'> => {
+  const { id: _id, ...rest } = x
+  void _id
+  return rest
+}
 
 /* ---------- Firebase ---------- */
 
@@ -34,99 +48,152 @@ function firebaseUid(): Promise<string> {
   return uidPromise
 }
 
+/** Chỉ lắng nghe sau khi đã đăng nhập ẩn danh; trả về hàm huỷ dùng được ngay. */
+function afterAuth(start: () => () => void) {
+  let off = () => {}
+  let alive = true
+  void firebaseUid().then(() => alive && (off = start()))
+  return () => {
+    alive = false
+    off()
+  }
+}
+
+const clubRef = (code: string) => doc(db!, 'clubs', code)
+const sessionRef = (code: string, id: string) => doc(db!, 'clubs', code, 'sessions', id)
+
 const firebaseBackend: Backend = {
   uid: firebaseUid,
-  watch(id, cb) {
-    let off = () => {}
-    let alive = true
-    void firebaseUid().then(() => {
-      if (!alive) return
-      off = onSnapshot(
-        doc(db!, 'sessions', id),
-        (snap) => cb(snap.exists() ? ({ ...(snap.data() as Omit<Session, 'id'>), id: snap.id }) : null),
-        (e) => cb(null, e.code === 'permission-denied' ? 'denied' : e.message),
-      )
-    })
-    return () => {
-      alive = false
-      off()
-    }
-  },
-  async create(s) {
+  async createClub(c) {
     const uid = await firebaseUid()
     for (let i = 0; i < 5; i++) {
-      const id = code()
-      const ref = doc(db!, 'sessions', id)
+      const code = sixDigits()
       const ok = await runTransaction(db!, async (tx) => {
-        if ((await tx.get(ref)).exists()) return false
-        tx.set(ref, { ...s, createdBy: uid, members: [uid], updatedAt: Date.now() })
+        if ((await tx.get(clubRef(code))).exists()) return false
+        tx.set(clubRef(code), { ...c, createdBy: uid, admins: [uid], uids: [uid], updatedAt: Date.now() })
         return true
       })
-      if (ok) return id
+      if (ok) return code
     }
     throw new Error('Không tạo được mã mời, thử lại nhé.')
   },
-  async mutate(id, fn) {
-    const ref = doc(db!, 'sessions', id)
+  async joinClub(code) {
+    const uid = await firebaseUid()
+    const snap = await getDoc(clubRef(code))
+    if (!snap.exists()) return 'missing'
+    if (!(snap.data().uids as string[]).includes(uid)) await updateDoc(clubRef(code), { uids: arrayUnion(uid) })
+    return 'ok'
+  },
+  watchClub(code, cb) {
+    return afterAuth(() =>
+      onSnapshot(
+        clubRef(code),
+        (snap) => cb(snap.exists() ? { ...(snap.data() as Omit<Club, 'id'>), id: snap.id } : null),
+        (e) => cb(null, errText(e)),
+      ),
+    )
+  },
+  async mutateClub(code, fn) {
     await runTransaction(db!, async (tx) => {
-      const snap = await tx.get(ref)
-      if (!snap.exists()) throw new Error('Buổi chơi không còn.')
-      const { id: _drop, ...next } = fn({ ...(snap.data() as Omit<Session, 'id'>), id })
-      void _drop
-      tx.set(ref, { ...next, updatedAt: Date.now() })
+      const snap = await tx.get(clubRef(code))
+      if (!snap.exists()) throw new Error('Nhóm không còn.')
+      tx.set(clubRef(code), { ...strip(fn({ ...(snap.data() as Omit<Club, 'id'>), id: code })), updatedAt: Date.now() })
     })
   },
-  async join(id) {
+  watchSessions(code, cb) {
+    return afterAuth(() =>
+      onSnapshot(
+        collection(db!, 'clubs', code, 'sessions'),
+        (q) => cb(q.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id }))),
+        (e) => cb([], errText(e)),
+      ),
+    )
+  },
+  watchSession(code, id, cb) {
+    return afterAuth(() =>
+      onSnapshot(
+        sessionRef(code, id),
+        (snap) => cb(snap.exists() ? { ...(snap.data() as Omit<Session, 'id'>), id: snap.id } : null),
+        (e) => cb(null, errText(e)),
+      ),
+    )
+  },
+  async createSession(code, s) {
     const uid = await firebaseUid()
-    const ref = doc(db!, 'sessions', id)
-    const snap = await getDoc(ref)
-    if (!snap.exists()) return 'missing'
-    if (!(snap.data().members as string[]).includes(uid)) await updateDoc(ref, { members: arrayUnion(uid) })
-    return 'ok'
+    const id = newId()
+    await setDoc(sessionRef(code, id), { ...s, club: code, createdBy: uid, updatedAt: Date.now() })
+    return id
+  },
+  async mutateSession(code, id, fn) {
+    await runTransaction(db!, async (tx) => {
+      const snap = await tx.get(sessionRef(code, id))
+      if (!snap.exists()) throw new Error('Buổi chơi không còn.')
+      tx.set(sessionRef(code, id), { ...strip(fn({ ...(snap.data() as Omit<Session, 'id'>), id })), updatedAt: Date.now() })
+    })
   },
 }
 
 /* ---------- Trên máy này (không có Firebase) ---------- */
 
-const KEY = 'bia.sessions'
+const KEY = 'bia.v2'
+interface LocalData {
+  clubs: Record<string, Club>
+  sessions: Record<string, Session>
+}
 const listeners = new Set<() => void>()
-const readAll = (): Record<string, Session> => {
+const read = (): LocalData => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return { clubs: {}, sessions: {}, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
   } catch {
-    return {}
+    return { clubs: {}, sessions: {} }
   }
 }
-const writeAll = (all: Record<string, Session>) => {
-  localStorage.setItem(KEY, JSON.stringify(all))
+const write = (d: LocalData) => {
+  localStorage.setItem(KEY, JSON.stringify(d))
   listeners.forEach((l) => l())
 }
 window.addEventListener('storage', (e) => e.key === KEY && listeners.forEach((l) => l()))
+const listen = (run: () => void) => {
+  listeners.add(run)
+  run()
+  return () => void listeners.delete(run)
+}
 
 const localBackend: Backend = {
   uid: async () => 'local',
-  watch(id, cb) {
-    const run = () => cb(readAll()[id] ?? null)
-    listeners.add(run)
-    run()
-    return () => listeners.delete(run)
+  async createClub(c) {
+    const d = read()
+    let code = sixDigits()
+    while (d.clubs[code]) code = sixDigits()
+    d.clubs[code] = { ...c, id: code, createdBy: 'local', admins: ['local'], uids: ['local'], updatedAt: Date.now() }
+    write(d)
+    return code
   },
-  async create(s) {
-    const all = readAll()
-    let id = code()
-    while (all[id]) id = code()
-    all[id] = { ...s, id, createdBy: 'local', members: ['local'], updatedAt: Date.now() }
-    writeAll(all)
+  async joinClub(code) {
+    return read().clubs[code] ? 'ok' : 'missing'
+  },
+  watchClub: (code, cb) => listen(() => cb(read().clubs[code] ?? null)),
+  async mutateClub(code, fn) {
+    const d = read()
+    if (!d.clubs[code]) throw new Error('Nhóm không còn.')
+    d.clubs[code] = { ...fn(d.clubs[code]), id: code, updatedAt: Date.now() }
+    write(d)
+  },
+  watchSessions: (code, cb) => listen(() => cb(Object.values(read().sessions).filter((s) => s.club === code))),
+  watchSession: (code, id, cb) => listen(() => cb(read().sessions[`${code}/${id}`] ?? null)),
+  async createSession(code, s) {
+    const d = read()
+    const id = newId()
+    d.sessions[`${code}/${id}`] = { ...s, id, club: code, createdBy: 'local', updatedAt: Date.now() }
+    write(d)
     return id
   },
-  async mutate(id, fn) {
-    const all = readAll()
-    if (!all[id]) throw new Error('Buổi chơi không còn.')
-    all[id] = { ...fn(all[id]), id, updatedAt: Date.now() }
-    writeAll(all)
-  },
-  async join(id) {
-    return readAll()[id] ? 'ok' : 'missing'
+  async mutateSession(code, id, fn) {
+    const d = read()
+    const k = `${code}/${id}`
+    if (!d.sessions[k]) throw new Error('Buổi chơi không còn.')
+    d.sessions[k] = { ...fn(d.sessions[k]), id, club: code, updatedAt: Date.now() }
+    write(d)
   },
 }
 
@@ -134,56 +201,88 @@ export const backend: Backend = firebaseEnabled ? firebaseBackend : localBackend
 
 /* ---------- Hook ---------- */
 
-export function useSession(id: string) {
-  const [state, setState] = useState<{ session: Session | null; loading: boolean; error?: string }>({ session: null, loading: true })
+export function useUid() {
+  const [uid, setUid] = useState<string | null>(null)
+  useEffect(() => void backend.uid().then(setUid), [])
+  return uid
+}
+
+/** Vào nhóm bằng mã (tự thêm máy này vào nhóm) rồi theo dõi nhóm. */
+export function useClub(code: string) {
+  const [state, setState] = useState<{ club: Club | null; loading: boolean; error?: string }>({ club: null, loading: true })
   useEffect(() => {
-    setState({ session: null, loading: true })
+    setState({ club: null, loading: true })
     let off = () => {}
     let alive = true
     void backend
-      .join(id)
+      .joinClub(code)
       .then((r) => {
         if (!alive) return
-        if (r === 'missing') return setState({ session: null, loading: false, error: 'missing' })
-        remember(id)
-        off = backend.watch(id, (session, error) => setState({ session, loading: false, error }))
+        if (r === 'missing') return setState({ club: null, loading: false, error: 'missing' })
+        off = backend.watchClub(code, (club, error) => {
+          setState({ club, loading: false, error })
+          if (club) remember(club.id, club.name)
+        })
       })
-      .catch((e: Error) => alive && setState({ session: null, loading: false, error: e.message }))
+      .catch((e: Error) => alive && setState({ club: null, loading: false, error: e.message }))
     return () => {
       alive = false
       off()
     }
-  }, [id])
+  }, [code])
   return state
 }
 
-export function updateGroup(sessionId: string, groupId: string, fn: (g: Group) => Group) {
-  return backend.mutate(sessionId, (s) => ({ ...s, groups: s.groups.map((g) => (g.id === groupId ? fn(g) : g)) }))
+/** Các buổi của nhóm, mới nhất trước. Chỉ gọi sau khi useClub đã vào được nhóm. */
+export function useSessions(code: string, ready: boolean) {
+  const [state, setState] = useState<{ sessions: Session[]; loading: boolean; error?: string }>({ sessions: [], loading: true })
+  useEffect(() => {
+    if (!ready) return
+    return backend.watchSessions(code, (list, error) =>
+      setState({ sessions: list.sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt), loading: false, error }),
+    )
+  }, [code, ready])
+  return state
 }
 
-/* ---------- Buổi gần đây (trên máy) ---------- */
+export function useSession(code: string, id: string, ready: boolean) {
+  const [state, setState] = useState<{ session: Session | null; loading: boolean; error?: string }>({ session: null, loading: true })
+  useEffect(() => {
+    if (!ready) return
+    setState({ session: null, loading: true })
+    return backend.watchSession(code, id, (session, error) => setState({ session, loading: false, error }))
+  }, [code, id, ready])
+  return state
+}
 
-const RECENT = 'bia.recent'
+export function updateSession(s: Session, fn: (s: Session) => Session) {
+  return backend.mutateSession(s.club, s.id, fn)
+}
+
+export function updateGroup(s: Session, groupId: string, fn: (g: Group) => Group) {
+  return updateSession(s, (x) => ({ ...x, groups: x.groups.map((g) => (g.id === groupId ? fn(g) : g)) }))
+}
+
+/* ---------- Nhóm đã vào (trên máy) ---------- */
+
+const RECENT = 'bia.clubs'
 export interface Recent {
   id: string
-  title: string
-  date: string
+  name: string
 }
-export function recentSessions(): Recent[] {
+export function recentClubs(): Recent[] {
   try {
     return JSON.parse(localStorage.getItem(RECENT) ?? '[]')
   } catch {
     return []
   }
 }
-function remember(id: string, title?: string, date?: string) {
-  const list = recentSessions().filter((r) => r.id !== id)
-  const old = recentSessions().find((r) => r.id === id)
-  list.unshift({ id, title: title ?? old?.title ?? `Buổi ${id}`, date: date ?? old?.date ?? '' })
+export function remember(id: string, name: string) {
+  const list = recentClubs().filter((r) => r.id !== id)
+  list.unshift({ id, name })
   try {
     localStorage.setItem(RECENT, JSON.stringify(list.slice(0, 12)))
   } catch {
     /* hết chỗ thì thôi */
   }
 }
-export { remember }

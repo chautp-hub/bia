@@ -1,0 +1,87 @@
+/**
+ * Test luật firestore.rules trên trình giả lập Firestore (cần Java):
+ *   npm run test:rules
+ * GitHub Actions chạy file này cho mọi PR.
+ */
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
+import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
+import { readFileSync } from 'node:fs'
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+
+let env: RulesTestEnvironment
+const CODE = '123456'
+const club = (uid: string) => ({ name: 'Bi-a Thứ Sáu', members: [{ id: 'm1', name: 'Tùng', color: '#000' }], createdBy: uid, admins: [uid], uids: [uid], updatedAt: 1 })
+const session = (uid: string, extra: object = {}) => ({
+  club: CODE,
+  title: 'Buổi 09/12/2026',
+  place: '',
+  date: '2026-12-09',
+  rules: { cards: 9, momFirst: true, momDouble: false },
+  groups: [{ id: 'A', name: 'Bàn', players: [], games: [{ order: [], res: null }] }],
+  ended: false,
+  createdBy: uid,
+  updatedAt: 1,
+  ...extra,
+})
+const db = (uid: string | null) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore()
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-bia', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
+})
+afterAll(() => env.cleanup())
+beforeEach(async () => {
+  await env.clearFirestore()
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'clubs', CODE), club('admin'))
+    await setDoc(doc(c.firestore(), 'clubs', CODE, 'sessions', 's1'), session('admin'))
+  })
+})
+
+describe('nhóm chơi', () => {
+  it('tạo nhóm: mình là quản trị và thành viên duy nhất', async () => {
+    await assertSucceeds(setDoc(doc(db('u1'), 'clubs', '654321'), club('u1')))
+    await assertFails(setDoc(doc(db('u1'), 'clubs', '654322'), { ...club('u1'), admins: ['u1', 'u2'] }))
+    await assertFails(setDoc(doc(db('u1'), 'clubs', 'abc'), club('u1')))
+    await assertFails(setDoc(doc(db(null), 'clubs', '654323'), club('u1')))
+  })
+  it('có mã thì đọc được nhóm và tự vào nhóm, nhưng không liệt kê được các nhóm', async () => {
+    await assertSucceeds(getDoc(doc(db('khach'), 'clubs', CODE)))
+    await assertSucceeds(updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') }))
+    await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('nguoi-khac') }))
+    await assertFails(getDocs(collection(db('khach'), 'clubs')))
+  })
+  it('chỉ quản trị sửa danh sách thành viên', async () => {
+    const add = { members: [...club('admin').members, { id: 'm2', name: 'Hải', color: '#111' }] }
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), add))
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), add))
+    await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), { members: [], uids: arrayUnion('khach') }))
+  })
+})
+
+describe('buổi chơi', () => {
+  it('người chưa vào nhóm không xem, không ghi được', async () => {
+    await assertFails(getDoc(doc(db('la'), 'clubs', CODE, 'sessions', 's1')))
+    await assertFails(getDocs(collection(db('la'), 'clubs', CODE, 'sessions')))
+    await assertFails(setDoc(doc(db('la'), 'clubs', CODE, 'sessions', 's2'), session('la')))
+  })
+  it('đã vào nhóm thì xem danh sách, thêm buổi, ghi ván', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertSucceeds(getDocs(collection(db('khach'), 'clubs', CODE, 'sessions')))
+    await assertSucceeds(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's2'), session('khach')))
+    await assertSucceeds(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true })))
+    await assertFails(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('khach')))
+  })
+  it('mỗi buổi đúng một bàn, dữ liệu sai dạng bị chặn', async () => {
+    const g = session('admin').groups[0]
+    await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { groups: [g, { ...g, id: 'B' }] })))
+    await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { date: '9/12' })))
+    await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { club: '999999' })))
+    await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { rules: { cards: 0, momFirst: true, momDouble: false } })))
+  })
+  it('chỉ quản trị xoá được buổi', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertFails(deleteDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1')))
+    await assertSucceeds(deleteDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's1')))
+  })
+})

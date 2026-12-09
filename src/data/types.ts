@@ -13,6 +13,7 @@ export interface Result {
 /** Lúc đang nhập: số lá có thể chưa điền. */
 export type DraftResult = Omit<Result, 'n'> & { n: number | null }
 
+/** Thành viên nhóm, hoặc người chơi trong một bàn (chép từ thành viên để lịch sử giữ đúng tên lúc chơi). */
 export interface Player {
   id: string
   name: string
@@ -26,6 +27,7 @@ export interface Game {
   res: Record<string, Result> | null
 }
 
+/** Người chơi và các ván của một buổi (mỗi buổi đúng một bàn). */
 export interface Group {
   id: string
   name: string
@@ -34,7 +36,7 @@ export interface Group {
   games: Game[]
 }
 
-/** Luật chơi, đặt trước khi bắt đầu buổi; khoá lại khi đã lưu ván đầu tiên. */
+/** Luật chơi, đặt khi thêm buổi; khoá lại khi đã lưu ván đầu tiên. */
 export interface Rules {
   /** Số lá chia cho mỗi người. Còn nguyên số này = móm. */
   cards: number
@@ -44,16 +46,34 @@ export interface Rules {
   momDouble: boolean
 }
 
-export interface Session {
+/** Nhóm chơi: gốc của mọi dữ liệu. Ai có mã mời của nhóm là xem và ghi được các buổi của nhóm. */
+export interface Club {
   /** Cũng là mã mời 6 số. */
   id: string
+  name: string
+  /** Danh sách thành viên do quản trị lập sẵn; buổi chơi chọn người từ đây. */
+  members: Player[]
+  createdBy: string
+  /** Tài khoản (máy) được sửa danh sách thành viên và tên nhóm. */
+  admins: string[]
+  /** Tài khoản (máy) đã vào nhóm bằng mã mời. */
+  uids: string[]
+  updatedAt: number
+}
+
+export interface Session {
+  id: string
+  /** Mã nhóm chơi. */
+  club: string
   title: string
   place: string
-  /** yyyy-mm-dd theo giờ máy. */
+  /** yyyy-mm-dd. */
   date: string
-  createdBy: string
-  members: string[]
   rules: Rules
+  /** Luôn đúng một phần tử: mỗi buổi một bàn. */
   groups: Group[]
+  /** Đã chơi xong. */
+  ended: boolean
+  createdBy: string
   updatedAt: number
 }
