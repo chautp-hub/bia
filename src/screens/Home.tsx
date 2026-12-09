@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AccountPill } from '../AccountCard'
 import { useAccount } from '../data/account'
-import { recentClubs } from '../data/store'
+import { recentClubs, useUid } from '../data/store'
+import { ClubCard, useClubSummaries } from './ClubCard'
 import { InstallRow } from '../InstallGuide'
 import { firebaseEnabled } from '../lib/firebase'
-import { Avatar, Card, Empty, inputCls, PlayingCard, Section } from '../ui'
+import { Avatar, Empty, inputCls, PlayingCard, Section } from '../ui'
 
 /** Hai lá bài xoè và hai viên bi trên mặt nỉ. */
 function HeaderArt() {
@@ -33,6 +34,8 @@ export function Home() {
   const [code, setCode] = useState('')
   const recent = recentClubs()
   const acc = useAccount()
+  const uid = useUid()
+  const sums = useClubSummaries(recent)
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
@@ -50,31 +53,6 @@ export function Home() {
       </header>
       <div className="rail" />
       <main className="flex flex-col gap-5 px-5 pt-5 pb-10">
-        <Section title="Nhóm của bạn">
-          {recent.length > 0 ? (
-            <Card className="overflow-hidden">
-              {recent.map((r) => (
-                <Link key={r.id} to={`/g/${r.id}`} className="flex min-h-[3.5294rem] items-center gap-3 border-b border-hairline px-4 py-2 text-ink no-underline last:border-b-0">
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-[0.9412rem] font-semibold">{r.name}</span>
-                    <span className="text-[0.7941rem] text-muted">mã {r.id}</span>
-                  </span>
-                  <span className="text-muted">›</span>
-                </Link>
-              ))}
-            </Card>
-          ) : (
-            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi ở bên dưới.</p>
-          )}
-          {acc?.google ? (
-            <Link to="/tao-nhom" className="btn-secondary no-underline">
-              + Tạo nhóm mới
-            </Link>
-          ) : (
-            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Muốn tạo nhóm riêng thì bấm Đăng nhập ở góc trái phía trên. Vào nhóm của người khác chỉ cần mã mời.</p>
-          )}
-        </Section>
-
         <Section title="Vào nhóm bằng mã mời">
           <form
             className="flex gap-2"
@@ -88,6 +66,21 @@ export function Home() {
               Vào
             </button>
           </form>
+        </Section>
+
+        <Section title="Nhóm của bạn" right={recent.length ? `${recent.length} nhóm` : undefined}>
+          {sums.length > 0 ? (
+            sums.map((s, i) => <ClubCard key={s.recent.id} sum={s} uid={uid} featured={i === 0} />)
+          ) : (
+            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi ở trên.</p>
+          )}
+          {acc?.google ? (
+            <Link to="/tao-nhom" className="flex h-12 items-center justify-center rounded-lg border-[1.5px] border-dashed border-edge-strong font-semibold text-felt no-underline">
+              + Tạo nhóm mới
+            </Link>
+          ) : (
+            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Muốn tạo nhóm riêng thì bấm Đăng nhập ở góc trái phía trên. Vào nhóm của người khác chỉ cần mã mời.</p>
+          )}
         </Section>
 
         <InstallRow />
