@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import './index.css'
 import { Admin } from './screens/Admin'
 import { ClubHome } from './screens/ClubHome'
+import { CreateClub } from './screens/CreateClub'
 import { Home } from './screens/Home'
 import { NewSession } from './screens/NewSession'
 import { SessionScreen } from './screens/SessionScreen'
@@ -13,6 +14,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/tao-nhom" element={<CreateClub />} />
         <Route path="/g/:code" element={<ClubHome />} />
         <Route path="/g/:code/them" element={<NewSession />} />
         <Route path="/g/:code/quan-tri" element={<Admin />} />

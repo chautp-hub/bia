@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { backend, newId, recentClubs, remember } from '../data/store'
-import type { Player } from '../data/types'
-import { newMember } from '../lib/bia'
+import { recentClubs } from '../data/store'
 import { firebaseEnabled } from '../lib/firebase'
-import { Avatar, Card, Empty, Field, inputCls, PlayingCard, Section } from '../ui'
+import { Avatar, Card, Empty, inputCls, PlayingCard, Section } from '../ui'
 
 /** Hai lá bài xoè và hai viên bi trên mặt nỉ. */
 function HeaderArt() {
@@ -26,33 +24,11 @@ function HeaderArt() {
   )
 }
 
-const names = (s: string) => [...new Set(s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean))]
-
+/** Màn đầu: các nhóm đã vào trên máy này, vào nhóm bằng mã mời, nút tạo nhóm mới. */
 export function Home() {
   const nav = useNavigate()
-  const [name, setName] = useState('')
-  const [list, setList] = useState('')
   const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
   const recent = recentClubs()
-
-  async function create(e: React.FormEvent) {
-    e.preventDefault()
-    const n = name.trim()
-    if (!n) return setErr('Đặt tên cho nhóm nhé.')
-    setBusy(true)
-    setErr('')
-    try {
-      const members = names(list).reduce<Player[]>((acc, x) => [...acc, newMember(acc, x.slice(0, 30), newId())], [])
-      const id = await backend.createClub({ name: n, members })
-      remember(id, n)
-      nav(`/g/${id}`)
-    } catch (x) {
-      setErr((x as Error).message)
-      setBusy(false)
-    }
-  }
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
@@ -65,8 +41,8 @@ export function Home() {
       </header>
       <div className="rail" />
       <main className="flex flex-col gap-5 px-5 pt-5 pb-10">
-        {recent.length > 0 && (
-          <Section title="Nhóm của bạn">
+        <Section title="Nhóm của bạn">
+          {recent.length > 0 ? (
             <Card className="overflow-hidden">
               {recent.map((r) => (
                 <Link key={r.id} to={`/g/${r.id}`} className="flex min-h-[3.5294rem] items-center gap-3 border-b border-hairline px-4 py-2 text-ink no-underline last:border-b-0">
@@ -78,8 +54,10 @@ export function Home() {
                 </Link>
               ))}
             </Card>
-          </Section>
-        )}
+          ) : (
+            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi, hoặc tạo nhóm mới.</p>
+          )}
+        </Section>
 
         <Section title="Vào nhóm bằng mã mời">
           <form
@@ -96,23 +74,10 @@ export function Home() {
           </form>
         </Section>
 
-        <form onSubmit={create} className="flex flex-col gap-3">
-          <Section title="Tạo nhóm chơi mới" right="bạn là quản trị">
-            <Card className="flex flex-col gap-3.5 p-4">
-              <Field label="Tên nhóm">
-                <input className={inputCls} value={name} maxLength={60} placeholder="Ví dụ: Bi-a Thứ Sáu" onChange={(e) => setName(e.target.value)} />
-              </Field>
-              <Field label="Thành viên" hint={`${names(list).length} người · mỗi dòng một tên, thêm bớt sau ở mục Quản trị`}>
-                <textarea className={`${inputCls} h-32 py-2.5`} value={list} onChange={(e) => setList(e.target.value)} placeholder={'Tùng\nHải\nMinh'} />
-              </Field>
-            </Card>
-          </Section>
-          {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">{err}</p>}
-          <button className="btn-primary" disabled={busy}>
-            {busy ? 'Đang tạo…' : 'Tạo nhóm và lấy mã mời'}
-          </button>
-          {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa chia sẻ mã mời cho máy khác được.</Empty>}
-        </form>
+        <Link to="/tao-nhom" className="btn-secondary no-underline">
+          + Tạo nhóm mới
+        </Link>
+        {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa chia sẻ mã mời cho máy khác được.</Empty>}
       </main>
     </div>
   )
