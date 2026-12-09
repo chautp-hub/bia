@@ -9,6 +9,7 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
   const [add, setAdd] = useState('')
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [clubName, setClubName] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<string | null>(null)
   const [err, setErr] = useState('')
   const save = (fn: (c: Club) => Club) => backend.mutateClub(club.id, fn).catch((e: Error) => setErr(e.message === 'denied' || /permission/i.test(e.message) ? 'Máy này không có quyền quản trị nhóm.' : e.message))
   const taken = (name: string, except?: string) => club.members.some((m) => m.id !== except && m.name.toLowerCase() === name.toLowerCase())
@@ -66,21 +67,32 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
                   <Row key={m.id}>
                     <Avatar p={m} size={28} />
                     <span className="flex-1 font-medium">{m.name}</span>
-                    {isAdmin && (
-                      <>
-                        <button className="px-1 text-[0.8235rem] font-semibold text-chalk" onClick={() => setEditing({ id: m.id, name: m.name })}>
-                          Sửa
-                        </button>
-                        <button
-                          className="px-1 text-[0.8235rem] font-semibold text-danger"
-                          onClick={() => {
-                            if (confirm(`Bỏ ${m.name} khỏi danh sách thành viên? Các buổi đã chơi vẫn giữ nguyên.`)) void save((c) => ({ ...c, members: c.members.filter((x) => x.id !== m.id) }))
-                          }}
-                        >
-                          Bỏ
-                        </button>
-                      </>
-                    )}
+                    {isAdmin &&
+                      (removing === m.id ? (
+                        <>
+                          <button className="px-1 text-[0.8235rem] font-semibold text-muted" onClick={() => setRemoving(null)}>
+                            Huỷ
+                          </button>
+                          <button
+                            className="px-1 text-[0.8235rem] font-semibold text-danger"
+                            onClick={() => {
+                              setRemoving(null)
+                              void save((c) => ({ ...c, members: c.members.filter((x) => x.id !== m.id) }))
+                            }}
+                          >
+                            Bỏ thật
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="px-1 text-[0.8235rem] font-semibold text-chalk" onClick={() => setEditing({ id: m.id, name: m.name })}>
+                            Sửa
+                          </button>
+                          <button className="px-1 text-[0.8235rem] font-semibold text-danger" onClick={() => setRemoving(m.id)}>
+                            Bỏ
+                          </button>
+                        </>
+                      ))}
                   </Row>
                 ),
               )}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { updateGroup, updateSession } from '../data/store'
 import type { Club, Group, Player, Session } from '../data/types'
 import { addPlayer, currentGame, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, removePlayer, rulesLocked, totals } from '../lib/bia'
@@ -9,6 +9,8 @@ import { RulesForm } from './RulesForm'
 /** Tab "Người & luật": ai đang chơi, ai nghỉ, thêm người giữa buổi (từ thành viên nhóm), luật, kết thúc buổi. */
 export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const [err, setErr] = useState('')
+  const [ending, setEnding] = useState(false)
+  const nav = useNavigate()
   const rLocked = rulesLocked(s.groups)
   const catchErr = (p: Promise<unknown>) => p.catch((e: Error) => setErr(e.message))
   const run = (fn: (x: Group) => Group) => catchErr(updateGroup(s, g.id, fn))
@@ -108,18 +110,37 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           <button className="btn-secondary" onClick={() => catchErr(updateSession(s, (x) => ({ ...x, ended: false })))}>
             Mở lại buổi để chơi tiếp
           </button>
+        ) : ending ? (
+          // Xác nhận ngay trong app: hộp confirm() của trình duyệt bị chặn trong Zalo, Messenger và một số app trên điện thoại.
+          <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
+          <Card className="flex flex-col gap-3 p-4">
+            <span className="text-[0.8824rem] font-semibold">Kết thúc buổi?</span>
+            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Mở lại được nếu cần.</span>
+            <div className="flex gap-2">
+              <button className="btn-secondary flex-1" onClick={() => setEnding(false)}>
+                Chơi tiếp
+              </button>
+              <button
+                className="btn-primary flex-1 bg-danger!"
+                onClick={() => {
+                  setEnding(false)
+                  updateSession(s, (x) => ({ ...x, ended: true }))
+                    .then(() => nav(`/g/${s.club}/b/${s.id}/bang-la`))
+                    .catch((e: Error) => setErr(e.message))
+                }}
+              >
+                Kết thúc
+              </button>
+            </div>
+          </Card>
+          </div>
         ) : (
-          <button
-            className="btn-secondary text-danger!"
-            onClick={() => {
-              if (confirm('Kết thúc buổi? Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính.')) catchErr(updateSession(s, (x) => ({ ...x, ended: true })))
-            }}
-          >
+          <button className="btn-secondary text-danger!" onClick={() => setEnding(true)}>
             Kết thúc buổi chơi
           </button>
         )}
+        {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
       </Section>
-      {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
     </>
   )
 }
