@@ -25,6 +25,18 @@ export function monthStart(back = 0) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
 }
 
+/**
+ * Tài khoản tạo buổi (tên, gmail). Buổi mới có sẵn; buổi cũ thì đoán: chính máy này tạo, hoặc chủ nhóm tạo.
+ * Không biết thì null.
+ */
+export function useCreator(s: Session, club: Club): { name: string; email: string } | null {
+  const acc = useAccount()
+  if (s.creator) return s.creator
+  if (acc?.google && acc.uid === s.createdBy) return { name: acc.name, email: acc.email }
+  if (club.createdBy === s.createdBy && club.ownerName) return { name: club.ownerName, email: '' }
+  return null
+}
+
 /** Tên và màu của một người: thành viên hiện tại, không thì lấy theo lúc chơi. */
 export function personOf(club: Club, sessions: Session[]) {
   return (id: string): Pick<Player, 'name' | 'color'> =>
@@ -43,7 +55,7 @@ export function PayBadge({ s }: { s: Session }) {
 }
 
 /** Hàng bi nhỏ của người chơi xếp chồng nhau, quá `max` người thì ghi +N. */
-function Balls({ people, max = 5 }: { people: Pick<Player, 'name' | 'color'>[]; max?: number }) {
+export function Balls({ people, max = 5 }: { people: Pick<Player, 'name' | 'color'>[]; max?: number }) {
   const shown = people.slice(0, max)
   return (
     <span className="flex shrink-0 items-center">
