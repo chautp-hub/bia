@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Rules } from '../data/types'
+import { MAX_MUL, momMul } from '../lib/bia'
 import { Field, Segmented, Stepper } from '../ui'
 
 const digits = (s: string) => Number(s.replace(/\D/g, '').slice(0, 9)) || 0
@@ -28,11 +29,13 @@ export function MoneyInput({ value, onSave, label, placeholder = '0' }: { value:
 }
 
 /**
- * Thiết lập luật: số lá chia, quy đổi lá ra tiền, móm đánh trước hay cuối, móm nhân 2.
+ * Thiết lập luật: số lá chia, quy đổi lá ra tiền, móm đánh trước hay cuối, hệ số móm, hệ số dọn bàn.
  * Luật khoá khi lưu ván đầu; riêng quy đổi thì sửa lúc nào cũng được.
  */
 export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: Rules; onChange: (r: Rules) => void; disabled?: boolean; rate?: number; onRate?: (v: number) => void }) {
-  const lose = value.cards * (value.momDouble ? 2 : 1)
+  const mom = momMul(value)
+  const clear = value.clearMul ?? 1
+  const showRate = !!onRate || rate !== undefined
   return (
     <div className="flex flex-col gap-3.5">
       <div className="grid grid-cols-2 gap-3">
@@ -41,15 +44,18 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
             <Stepper label="số lá chia" value={value.cards} min={1} max={20} onChange={(v) => onChange({ ...value, cards: v ?? 1 })} />
           </Field>
         </fieldset>
-        {onRate && (
-          <Field group label="1 lá bằng">
-            <MoneyInput label="1 lá bằng bao nhiêu tiền" value={rate ?? 0} onSave={onRate} placeholder="chưa quy đổi" />
-          </Field>
+        {showRate && (
+          // Có giá mà không có onRate: chỉ xem (người không phải chủ nhóm xem luật nhóm).
+          <fieldset disabled={!onRate} className="m-0 min-w-0 border-0 p-0">
+            <Field group label="1 lá bằng">
+              <MoneyInput label="1 lá bằng bao nhiêu tiền" value={rate ?? 0} onSave={onRate ?? (() => {})} placeholder="chưa quy đổi" />
+            </Field>
+          </fieldset>
         )}
       </div>
       <p className="m-0 -mt-1.5 text-[0.7647rem] text-muted">
         Còn nguyên số lá chia khi hết ván là móm.
-        {onRate && (rate ? ` 1 lá = ${rate.toLocaleString('vi-VN')}đ, dùng để quy tiền bàn ra lá.` : ' Đặt giá 1 lá nếu muốn quy tiền bàn ra lá.')}
+        {showRate && (rate ?` 1 lá = ${rate.toLocaleString('vi-VN')}đ, dùng để quy tiền bàn ra lá.` : ' Đặt giá 1 lá nếu muốn quy tiền bàn ra lá.')}
       </p>
       <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
         <Field group label="Ván sau, người móm đánh">
@@ -63,17 +69,18 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
             onChange={(v) => onChange({ ...value, momFirst: v === 'first' })}
           />
         </Field>
-        <Field group label="Móm nhân 2" hint={`Người móm mất ${lose} lá cho người thắng.`}>
-          <Segmented
-            value={value.momDouble ? 'x2' : 'x1'}
-            disabled={disabled}
-            options={[
-              { value: 'x1', label: `Không, mất ${value.cards} lá` },
-              { value: 'x2', label: `Có, mất ${value.cards * 2} lá` },
-            ]}
-            onChange={(v) => onChange({ ...value, momDouble: v === 'x2' })}
-          />
-        </Field>
+        {/* Nhãn dài xuống dòng thì vẫn giữ hai ô số thẳng hàng. */}
+        <div className="grid grid-cols-2 items-end gap-3">
+          <Field group label="Móm/cháy nhân mấy?">
+            <Stepper label="hệ số móm" value={mom} min={1} max={MAX_MUL} onChange={(v) => onChange({ ...value, momMul: v ?? 1, momDouble: (v ?? 1) >= 2 })} />
+          </Field>
+          <Field group label="Một cơ dọn bàn nhân mấy?">
+            <Stepper label="hệ số dọn bàn" value={clear} min={1} max={MAX_MUL} onChange={(v) => onChange({ ...value, clearMul: v ?? 1 })} />
+          </Field>
+        </div>
+        <p className="m-0 -mt-1.5 text-[0.7647rem] text-muted">
+          Người móm mất {value.cards * mom} lá cho người thắng.{clear > 1 ? ` Một cơ dọn bàn nhân ${clear} (chưa tính vào lá).` : ''}
+        </p>
       </fieldset>
     </div>
   )

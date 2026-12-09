@@ -22,7 +22,7 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
   const header =
     current.to === ''
       ? { title: club.name, sub: [owner, `${club.members.length} thành viên`, `${sessions.length} buổi`].filter(Boolean).join(' · ') }
-      : { title: current.to === 'thong-ke' ? 'Thống kê nhóm' : current.to === 'luat' ? 'Luật nhóm' : current.label, sub: club.name }
+      : { title: current.to === 'thong-ke' ? 'Thống kê nhóm' : current.label, sub: club.name }
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">

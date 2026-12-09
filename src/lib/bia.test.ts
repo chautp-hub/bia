@@ -49,6 +49,12 @@ describe('scoreGame', () => {
     expect(scoreGame(order, res, { ...RULES, momDouble: true })).toEqual({ long: -1, hai: -10, phuc: -3, tung: 17, minh: -3 })
     expect(scoreGame(order, res, { ...RULES, cards: 7, momDouble: true }).hai).toBe(-14)
   })
+  it('móm nhân theo hệ số tự chọn; có hệ số thì bỏ qua momDouble cũ', () => {
+    const res = { long: R(1), hai: R(5, true), phuc: R(3), tung: R(0), minh: R(3) }
+    expect(scoreGame(order, res, { ...RULES, momMul: 3 }).hai).toBe(-15)
+    expect(scoreGame(order, res, { ...RULES, momDouble: true, momMul: 1 }).hai).toBe(-5)
+    expect(scoreGame(order, res, { ...RULES, momMul: 4, clearMul: 3 }).tung).toBe(1 + 20 + 3 + 3)
+  })
   it('lỗ 10 chung ăn 1 lá của từng người khác', () => {
     const d = scoreGame(order, { long: R(1), hai: R(4), phuc: R(3), tung: R(0), minh: R(3, false, 1) }, RULES)
     expect(d).toEqual({ long: -2, hai: -5, phuc: -4, tung: 10, minh: 1 })

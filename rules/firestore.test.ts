@@ -69,6 +69,8 @@ describe('nhóm chơi', () => {
     await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), ok))
     await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { cards: 50, momFirst: true, momDouble: false } } }))
     await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, split: 'abc' } }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { ...ok.defaults.rules, momMul: 3, clearMul: 4 } } }))
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { ...ok.defaults.rules, momMul: 0 } } }))
     await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
     await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), ok))
   })

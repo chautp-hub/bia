@@ -69,7 +69,7 @@ export function Stat({ label, value, sub, tone = '' }: { label?: string; value: 
 export const CLUB_TABS = [
   { to: '', label: 'Tổng quan', icon: <><path d="M4 11l8-6.5 8 6.5" /><path d="M6 10v9.5h12V10" /><path d="M10 19.5v-5h4v5" /></> },
   { to: 'buoi', label: 'Buổi chơi', icon: <><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></> },
-  { to: 'luat', label: 'Luật', icon: <><rect x="5" y="3.5" width="14" height="17" rx="2" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></> },
+  { to: 'luat', label: 'Luật nhóm', icon: <><rect x="5" y="3.5" width="14" height="17" rx="2" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></> },
   { to: 'thanh-vien', label: 'Thành viên', icon: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.5a5 5 0 0 1 5 5" /></> },
   { to: 'thong-ke', label: 'Thống kê', icon: <path d="M5 20v-7M10 20V5M15 20v-10M20 20V8M3.5 20h17" /> },
 ] as const

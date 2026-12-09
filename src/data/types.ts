@@ -42,8 +42,12 @@ export interface Rules {
   cards: number
   /** true: móm đánh ngay sau người thắng; false: móm đánh cuối cùng. */
   momFirst: boolean
-  /** true: móm mất gấp đôi số lá chia. */
+  /** Buổi cũ: true là móm ×2. Nay theo `momMul`; vẫn ghi (momMul ≥ 2) để buổi cũ và app cũ hiểu. */
   momDouble: boolean
+  /** Móm (cháy) nhân mấy: mất cards × momMul lá. Buổi cũ không có thì theo momDouble. */
+  momMul?: number
+  /** Một cơ dọn bàn nhân mấy. Mới lưu lựa chọn, chưa tính vào lá. */
+  clearMul?: number
 }
 
 /** Luật mặc định của nhóm, chủ nhóm đặt ở tab Luật. */
