@@ -5,9 +5,17 @@ import type { DraftResult, Group, Session } from '../data/types'
 import { checkDraft, clearsTable, emptyDraft, exemptText, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 
+/** Lỗi ghi dữ liệu, nói dễ hiểu. */
+function saveError(e: Error & { code?: string }) {
+  if (e.code === 'permission-denied') return 'tài khoản đang dùng trên máy này không có quyền ghi vào nhóm. Vào lại nhóm bằng mã mời rồi thử lại.'
+  if (e.code === 'unavailable' || /offline/i.test(e.message)) return 'máy đang mất mạng. Có mạng lại thì bấm Lưu lần nữa.'
+  return e.message
+}
+
 export function Van({ s, g }: { s: Session; g: Group }) {
   const [rawDraft, setDraft] = useState<Record<string, DraftResult> | null>(null)
   const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
   const gi = g.games.length - 1
   const game = g.games[gi]
   // Ván mở lại để sửa thì tính theo luật lúc chơi ván đó.
@@ -15,7 +23,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const prev = g.games[gi - 1]
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
   const player = (id: string) => g.players.find((p) => p.id === id) ?? { name: '?', color: '#888' }
-  const run = (fn: (g: Group) => Group) => updateGroup(s, g.id, fn).catch((e: Error) => setErr(e.message))
+  const run = (fn: (g: Group) => Group) => updateGroup(s, g.id, fn).catch((e: Error) => setErr(saveError(e)))
 
   if (s.ended)
     return (
@@ -111,22 +119,31 @@ export function Van({ s, g }: { s: Session; g: Group }) {
             </Card>
           )}
         </Section>
-        {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
+        {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">Chưa lưu được ván: {err}</p>}
         <SaveBar>
           <button className="btn-secondary w-1/3!" onClick={() => setDraft(null)}>
             Hủy
           </button>
           <button
             className="btn-primary"
-            disabled={!!problem}
+            disabled={!!problem || saving}
             onClick={async () => {
+              // Ghi xong mới đóng form: ghi lỗi thì giữ nguyên số đã nhập và báo lỗi ngay trên nút.
               const res = toResults(draft)
-              setDraft(null)
-              await run((x) => finishGame(x, res, rules))
-              scrollTo(0, 0)
+              setSaving(true)
+              setErr('')
+              try {
+                await updateGroup(s, g.id, (x) => finishGame(x, res, rules))
+                setDraft(null)
+                scrollTo(0, 0)
+              } catch (e) {
+                setErr(saveError(e as Error))
+              } finally {
+                setSaving(false)
+              }
             }}
           >
-            Lưu & tạo ván {gi + 2}
+            {saving ? 'Đang lưu…' : `Lưu & tạo ván ${gi + 2}`}
           </button>
         </SaveBar>
       </>
