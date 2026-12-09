@@ -3,18 +3,19 @@ import { useOwnsSession } from '../data/account'
 import { updateGroup } from '../data/store'
 import type { Group, Session } from '../data/types'
 import { clearsTable, deleteGame, gameRules, lossOf, scoreGame, victimOf, winnerOf } from '../lib/bia'
-import { Balance, Card, Empty } from '../ui'
+import { Balance, Card, Section } from '../ui'
 
 /** Hai ván cùng kết quả từng người: thường là bấm Lưu nhiều lần (thứ tự đánh có thể khác vì app tự xếp ván sau). */
 const key = (res: NonNullable<Group['games'][number]['res']>) => JSON.stringify(Object.keys(res).sort().map((id) => [id, res[id]]))
 const same = (a: Group['games'][number] | undefined, b: Group['games'][number]) => !!a?.res && !!b.res && key(a.res) === key(b.res)
 
-export function LichSu({ s, g }: { s: Session; g: Group }) {
+/** Các ván đã lưu, ván mới nhất trên cùng; người tạo buổi sửa hoặc xoá được từng ván. Nằm dưới tab Chơi Live. */
+export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: number) => void }) {
   const [asking, setAsking] = useState<number | null>(null)
   const [err, setErr] = useState('')
   const own = useOwnsSession(s)
   const done = g.games.map((x, i) => ({ x, i })).filter(({ x }) => x.res).reverse()
-  if (!done.length) return <Empty title="Chưa có ván nào">Ván đã lưu sẽ hiện ở đây.</Empty>
+  if (!done.length) return null
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
   const remove = (i: number) => {
     const key = JSON.stringify(g.games[i])
@@ -24,8 +25,7 @@ export function LichSu({ s, g }: { s: Session; g: Group }) {
     updateGroup(s, g.id, (x) => (JSON.stringify(x.games[i]) === key ? deleteGame(x, i) : x)).catch((e: Error) => setErr(e.message))
   }
   return (
-    <>
-      <h1 className="display m-0 text-[1.6471rem] leading-tight font-bold">Chi tiết từng ván</h1>
+    <Section title="Các ván đã chơi" right={`${done.length} ván · mới nhất trên cùng`}>
       {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">Không xoá được ván: {err}</p>}
       {done.map(({ x, i }) => {
         const res = x.res!
@@ -69,13 +69,18 @@ export function LichSu({ s, g }: { s: Session; g: Group }) {
                 </div>
               </div>
             ) : (
-              <button onClick={() => setAsking(i)} className="ml-auto block px-4 pt-1 text-[0.7647rem] font-semibold text-danger">
-                Xoá ván này
-              </button>
+              <div className="flex justify-end gap-1 px-2.5 pt-1">
+                <button onClick={() => onEdit(i)} className="px-1.5 text-[0.7647rem] font-semibold text-chalk">
+                  Sửa ván này
+                </button>
+                <button onClick={() => setAsking(i)} className="px-1.5 text-[0.7647rem] font-semibold text-danger">
+                  Xoá ván này
+                </button>
+              </div>
             )}
           </Card>
         )
       })}
-    </>
+    </Section>
   )
 }

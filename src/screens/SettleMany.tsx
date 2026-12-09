@@ -124,7 +124,7 @@ function Body({ club }: { club: Club }) {
                   </Card>
                   {noPayer.length > 0 && (
                     <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">
-                      {noPayer.map((s) => s.title).join(', ')} chưa chọn người trả tiền bàn cho quán, nên {formatMoney(noPayer.reduce((n, s) => n + (s.fee?.amount ?? 0), 0))} tiền góp chưa biết đưa cho ai. Chọn ở tab Tổng hợp của buổi đó.
+                      {noPayer.map((s) => s.title).join(', ')} chưa chọn người trả tiền bàn cho quán, nên {formatMoney(noPayer.reduce((n, s) => n + (s.fee?.amount ?? 0), 0))} tiền góp chưa biết đưa cho ai. Chọn ở tab Kết quả của buổi đó.
                     </p>
                   )}
                   {others.length > 0 && (
