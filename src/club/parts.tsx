@@ -1,8 +1,7 @@
 import { Link, NavLink } from 'react-router'
 import type { Club, Player, Session } from '../data/types'
 import { payStatus, totals } from '../lib/bia'
-import { viDate } from '../lib/dates'
-import { Avatar } from '../ui'
+import { Avatar, Card } from '../ui'
 
 /** Số ván đã lưu của buổi. */
 export const played = (s: Session) => s.groups.reduce((n, g) => n + g.games.filter((x) => x.res).length, 0)
@@ -32,22 +31,22 @@ export function PayBadge({ s }: { s: Session }) {
   )
 }
 
-/** Hàng bi người chơi xếp chồng nhau, quá `max` người thì ghi +N. */
-function Balls({ people, max = 6, ring }: { people: Pick<Player, 'name' | 'color'>[]; max?: number; ring: string }) {
+/** Hàng bi nhỏ của người chơi xếp chồng nhau, quá `max` người thì ghi +N. */
+function Balls({ people, max = 5 }: { people: Pick<Player, 'name' | 'color'>[]; max?: number }) {
   const shown = people.slice(0, max)
   return (
-    <span className="flex items-center">
+    <span className="flex shrink-0 items-center">
       {shown.map((p, i) => (
-        <span key={i} className={`-ml-1.5 rounded-full first:ml-0 ${ring}`} style={{ zIndex: shown.length - i }}>
-          <Avatar p={p} size={26} />
+        <span key={i} className="-ml-1 rounded-full ring-[1.5px] ring-card first:ml-0" style={{ zIndex: shown.length - i }}>
+          <Avatar p={p} size={18} />
         </span>
       ))}
-      {people.length > max && <span className="ml-1.5 text-[0.7647rem] font-semibold opacity-80">+{people.length - max}</span>}
+      {people.length > max && <span className="ml-1 text-[0.7059rem] font-semibold text-muted">+{people.length - max}</span>}
     </span>
   )
 }
 
-/** Người đang dẫn (nhiều lá nhất) của buổi, nếu đã có ván. */
+/** Người nhiều lá nhất của buổi, nếu đã có ván. */
 function leader(s: Session) {
   const bal: Record<string, number> = {}
   for (const g of s.groups) for (const [id, v] of Object.entries(totals(g, s.rules).balance)) bal[id] = (bal[id] ?? 0) + v
@@ -57,70 +56,69 @@ function leader(s: Session) {
   return p ? { name: p.name, la: top[1] } : null
 }
 
-/** Buổi đang chơi: thẻ nỉ xanh, nổi bật, bấm vào là vào bàn. */
-function PlayingCard({ code, s }: { code: string; s: Session }) {
-  const people = s.groups.flatMap((g) => g.players)
+/** Một dòng buổi chơi: ô ngày, tên, bi người chơi, số ván, người nhất; bên phải là trạng thái. */
+function SessionRow({ code, s }: { code: string; s: Session }) {
+  const [, m, d] = s.date.split('-')
+  const live = !s.ended
   const n = played(s)
   const lead = leader(s)
-  const sub = [viDate(s.date), s.place].filter(Boolean).join(' · ')
+  const pay = s.ended ? payStatus(s) : null
+  const info = [n ? `${n} ván` : 'chưa có ván', lead ? `${live ? 'dẫn' : 'nhất'}: ${lead.name} +${lead.la}` : ''].filter(Boolean).join(' · ')
   return (
-    <Link to={`/g/${code}/b/${s.id}`} className="felt flex flex-col gap-2.5 rounded-2xl p-4 text-white no-underline shadow-md">
-      <span className="flex items-center gap-2">
-        <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.7059rem] font-semibold tracking-wide uppercase">
-          <span className="size-2 animate-pulse rounded-full bg-[#8ef0b4]" aria-hidden />
-          Đang chơi
+    <Link
+      to={`/g/${code}/b/${s.id}`}
+      className={`flex items-center gap-3 border-b border-hairline px-3 py-2.5 text-ink no-underline last:border-b-0 ${live ? 'bg-go-soft/60 shadow-[inset_3px_0_0_var(--color-go)]' : ''}`}
+    >
+      <span className={`flex w-10 shrink-0 flex-col items-center rounded-lg py-1 ${live ? 'felt text-white' : 'bg-felt-soft text-felt'}`}>
+        <span className="display text-[1.1765rem] leading-none font-bold">{d}</span>
+        <span className="text-[0.5882rem] font-semibold opacity-80">TH {Number(m)}</span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[0.9412rem] leading-snug font-semibold">{s.title}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Balls people={s.groups.flatMap((g) => g.players)} />
+          <span className="truncate text-[0.7647rem] text-muted">{info}</span>
         </span>
-        <span className="ml-auto text-[0.8235rem] text-white/80">{n ? `đã xong ${n} ván` : 'chưa có ván'}</span>
       </span>
-      <span className="flex flex-col">
-        <span className="display text-[1.4118rem] leading-tight font-bold">{s.title}</span>
-        {sub && !s.title.includes(viDate(s.date)) && <span className="text-[0.8235rem] text-white/75">{sub}</span>}
-      </span>
-      <span className="flex items-center gap-2">
-        <Balls people={people} ring="ring-2 ring-felt" />
-        <span className="truncate text-[0.7941rem] text-white/80">{people.length} người</span>
-      </span>
-      <span className="flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
-        <span className="truncate text-[0.8235rem] text-white/85">{lead ? `Dẫn đầu: ${lead.name} +${lead.la} lá` : 'Chưa ai dẫn đầu'}</span>
-        <span className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[0.8235rem] font-bold text-felt">Vào bàn ›</span>
-      </span>
-    </Link>
-  )
-}
-
-/** Buổi đã xong: thẻ riêng, ô ngày bên trái, người thắng nhiều nhất và tình trạng thanh toán. */
-function DoneCard({ code, s }: { code: string; s: Session }) {
-  const people = s.groups.flatMap((g) => g.players)
-  const [, m, d] = s.date.split('-')
-  const lead = leader(s)
-  return (
-    <Link to={`/g/${code}/b/${s.id}`} className="flex items-center gap-3 rounded-2xl border border-edge bg-card p-3 text-ink no-underline shadow-sm">
-      <span className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-felt-soft py-1.5 text-felt">
-        <span className="display text-[1.4118rem] leading-none font-bold">{d}</span>
-        <span className="text-[0.6471rem] font-semibold">Th {Number(m)}</span>
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-[0.9412rem] font-semibold">{s.title}</span>
-        <span className="flex items-center gap-2">
-          <Balls people={people} max={5} ring="ring-2 ring-card" />
-          <span className="truncate text-[0.7647rem] text-muted">{[`${played(s)} ván`, s.place].filter(Boolean).join(' · ')}</span>
-        </span>
-        {lead && <span className="truncate text-[0.7647rem] text-go">Nhất: {lead.name} +{lead.la} lá</span>}
-        <PayBadge s={s} />
-      </span>
+      {pay && pay.due.length > 0 ? (
+        pay.done ? (
+          <span className="shrink-0 text-[0.7059rem] font-semibold text-go">✓ Đã trả</span>
+        ) : (
+          <span className="shrink-0 rounded-full bg-amber-soft px-2 py-0.5 text-[0.7059rem] font-semibold text-amber-ink">{pay.open.length} chưa trả</span>
+        )
+      ) : null}
       <span className="text-muted">›</span>
     </Link>
   )
 }
 
+/** Danh sách buổi dạng dòng gọn (buổi sẽ nhiều). Buổi đã xong chia theo tháng. */
 export function SessionList({ code, list }: { code: string; list: Session[] }) {
+  const months: [string, Session[]][] = []
+  for (const s of list) {
+    const k = s.ended ? s.date.slice(0, 7) : ''
+    const last = months[months.length - 1]
+    if (last && last[0] === k) last[1].push(s)
+    else months.push([k, [s]])
+  }
   return (
-    <div className="flex flex-col gap-2.5">
-      {list.map((s) => (s.ended ? <DoneCard key={s.id} code={code} s={s} /> : <PlayingCard key={s.id} code={code} s={s} />))}
-    </div>
+    <Card className="overflow-hidden">
+      {months.map(([k, ss]) => (
+        <div key={k || 'live'}>
+          {k && (
+            <div className="flex justify-between border-b border-hairline bg-paper px-3 py-1.5 text-[0.7059rem] font-semibold text-muted">
+              <span>Tháng {Number(k.slice(5))}/{k.slice(0, 4)}</span>
+              <span>{ss.length} buổi</span>
+            </div>
+          )}
+          {ss.map((s) => (
+            <SessionRow key={s.id} code={code} s={s} />
+          ))}
+        </div>
+      ))}
+    </Card>
   )
 }
-
 /** Ô số liệu nhỏ. */
 export function Stat({ label, value, sub, tone = '' }: { label?: string; value: string; sub?: string; tone?: string }) {
   return (
