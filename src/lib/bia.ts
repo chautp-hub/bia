@@ -64,9 +64,11 @@ export function victimOf(order: string[], p: string): string {
  * Số lá người thua mất cho người thắng. Người móm: số lá ở ô (ít nhất số lá chia, được tăng thêm) nhân hệ số móm.
  * Người thắng dọn bàn (`clear`): số lá của mọi người nhân hệ số dọn bàn, người móm cũng chỉ nhân hệ số dọn bàn.
  */
-export function lossOf(r: Result, rules: Rules, clear = false): number {
-  if (clear) return r.n * (rules.clearMul ?? 1)
-  return r.m ? r.n * momMul(rules) : r.n
+export function lossOf(r: Result, rules: Rules, clear = false, id?: string): number {
+  // Ngoại lệ của từng người: không nhân hệ số móm, hoặc không nhân hệ số dọn bàn.
+  const ex = id ? rules.exempt?.[id] : undefined
+  if (clear && !ex?.clear) return r.n * (rules.clearMul ?? 1)
+  return r.m && !ex?.mom ? r.n * momMul(rules) : r.n
 }
 
 /** Số lá lớn nhất nhập được cho người móm (cả bộ bài). */
@@ -80,7 +82,7 @@ export function scoreGame(order: string[], res: Record<string, Result>, rules: R
   const clear = !!res[w].d
   for (const p of order) {
     if (p === w) continue
-    const loss = lossOf(res[p], rules, clear)
+    const loss = lossOf(res[p], rules, clear, p)
     d[p] -= loss
     d[w] += loss
   }
@@ -463,6 +465,12 @@ export const formatMoney = (v: number) => `${Math.abs(v).toLocaleString('vi-VN')
 
 export function formatLa(v: number) {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} lá`
+}
+
+/** Ghi chú ngoại lệ của một người, rỗng nếu không có. */
+export function exemptText(r: Rules, id: string) {
+  const e = r.exempt?.[id]
+  return [e?.mom ? 'móm không nhân' : '', e?.clear ? 'dọn bàn không nhân' : ''].filter(Boolean).join(' · ')
 }
 
 export function describeRules(r: Rules) {

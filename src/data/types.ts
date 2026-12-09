@@ -48,8 +48,15 @@ export interface Rules {
   momDouble: boolean
   /** Móm (cháy) nhân mấy: mất cards × momMul lá. Buổi cũ không có thì theo momDouble. */
   momMul?: number
-  /** Một cơ dọn bàn nhân mấy. Mới lưu lựa chọn, chưa tính vào lá. */
+  /** Một cơ dọn bàn nhân mấy: người thắng dọn bàn thì số lá người thua nhân hệ số này. */
   clearMul?: number
+  /** Ngoại lệ theo người chơi: `mom` thì móm không nhân hệ số móm, `clear` thì không nhân hệ số dọn bàn. */
+  exempt?: Record<string, Exempt>
+}
+
+export interface Exempt {
+  mom?: boolean
+  clear?: boolean
 }
 
 /** Luật mặc định của nhóm, chủ nhóm đặt ở tab Luật. */

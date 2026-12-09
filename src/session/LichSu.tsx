@@ -24,7 +24,7 @@ export function LichSu({ s, g }: { s: Session; g: Group }) {
             </div>
             {x.order.map((id, k) => {
               const r = res[id]
-              const notes = [r.n === 0 ? '' : r.m ? `móm, mất ${lossOf(r, s.rules, clear)}` : clear ? `${r.n} lá, mất ${lossOf(r, s.rules, true)}` : `${r.n} lá`, r.c ? `lỗ 10 chung ×${r.c}` : '', r.r ? `đền ${name(victimOf(x.order, id))} ×${r.r}` : ''].filter(Boolean)
+              const notes = [r.n === 0 ? '' : r.m ? `móm, mất ${lossOf(r, s.rules, clear, id)}` : clear ? `${r.n} lá, mất ${lossOf(r, s.rules, true, id)}` : `${r.n} lá`, r.c ? `lỗ 10 chung ×${r.c}` : '', r.r ? `đền ${name(victimOf(x.order, id))} ×${r.r}` : ''].filter(Boolean)
               return (
                 <div key={id} className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-1 text-[0.8824rem]">
                   <span className="display font-bold text-muted">{k + 1}</span>

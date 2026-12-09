@@ -79,7 +79,7 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
           </Field>
         </div>
         <p className="m-0 -mt-1.5 text-[0.7647rem] text-muted">
-          Người móm mất {value.cards * mom} lá cho người thắng.{clear > 1 ? ` Một cơ dọn bàn nhân ${clear} (chưa tính vào lá).` : ''}
+          Người móm mất {value.cards * mom} lá cho người thắng.{clear > 1 ? ` Thắng dọn bàn thì số lá người thua nhân ${clear}.` : ''}
         </p>
       </fieldset>
     </div>

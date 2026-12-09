@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { backend } from '../data/store'
-import type { Club, Rules } from '../data/types'
-import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup } from '../lib/bia'
+import type { Club, Exempt, Rules } from '../data/types'
+import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, momMul, newGroup } from '../lib/bia'
 import { today, viDate } from '../lib/dates'
 import { RulesForm } from '../session/RulesForm'
-import { Avatar, Card, Empty, Field, inputCls, Row, Section } from '../ui'
+import { Avatar, Card, Chip, Empty, Field, inputCls, Row, Section } from '../ui'
 import { ClubLoader, FeltHeader } from './ClubParts'
 
 /** Một buổi = một bàn. Chơi nhiều bàn cùng lúc thì thêm nhiều buổi cùng ngày. */
@@ -18,6 +18,10 @@ function Body({ club }: { club: Club }) {
   const [rate, setRate] = useState(club.defaults?.rate ?? 0)
   /** Người đã chọn theo thứ tự bấm: thứ tự này là thứ tự đánh ván đầu. */
   const [picked, setPicked] = useState<string[]>([])
+  /** Ngoại lệ từng người: không nhân hệ số móm, không nhân hệ số dọn bàn. */
+  const [exempt, setExempt] = useState<Record<string, Exempt>>({})
+  /** Người đang mở phần chọn ngoại lệ. */
+  const [opened, setOpened] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -29,12 +33,19 @@ function Body({ club }: { club: Club }) {
     setBusy(true)
     setErr('')
     try {
+      // Chỉ giữ ngoại lệ của người có chơi và có bật ít nhất một luật.
+      const ex = Object.fromEntries(
+        picked.flatMap((p) => {
+          const e = exempt[p]
+          return e?.mom || e?.clear ? [[p, { ...(e.mom ? { mom: true } : {}), ...(e.clear ? { clear: true } : {}) }]] : []
+        }),
+      )
       const players = picked.map((id) => club.members.find((m) => m.id === id)!).filter(Boolean)
       const id = await backend.createSession(club.id, {
         date,
         title: title.trim() || `Buổi ${viDate(date)}`,
         place: place.trim(),
-        rules,
+        rules: Object.keys(ex).length ? { ...rules, exempt: ex } : rules,
         ...(rate ? { rate } : {}),
         ...(club.defaults?.split || club.defaults?.mode ? { fee: { amount: 0, payer: null, split: club.defaults.split ?? 'equal', mode: club.defaults.mode ?? 'cash' } } : {}),
         groups: [newGroup('A', 'Bàn', players)],
@@ -88,13 +99,33 @@ function Body({ club }: { club: Club }) {
                   const order = picked.indexOf(m.id) + 1
                   const on = order > 0
                   const full = !on && picked.length >= MAX_PLAYERS
+                  const ex = exempt[m.id] ?? {}
+                  const hasEx = on && (ex.mom || ex.clear)
+                  const open = on && opened === m.id
+                  const flip = (k: keyof Exempt) => setExempt((cur) => ({ ...cur, [m.id]: { ...cur[m.id], [k]: !cur[m.id]?.[k] } }))
                   return (
-                    <Row key={m.id}>
+                    <div key={m.id} className="border-b border-hairline last:border-b-0">
+                    <Row className="border-b-0">
                       <Avatar p={m} size={28} />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="font-medium">{m.name}</span>
-                        {on && <span className="text-[0.7647rem] text-muted">đánh thứ {order}</span>}
+                        {on && (
+                          <span className="text-[0.7647rem] text-muted">
+                            {[`đánh thứ ${order}`, ex.mom ? 'móm không nhân' : '', ex.clear ? 'dọn bàn không nhân' : ''].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
                       </span>
+                      {on && (
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          aria-label={`Ngoại lệ cho ${m.name}`}
+                          onClick={() => setOpened(open ? null : m.id)}
+                          className={`h-9 shrink-0 rounded-md border px-2.5 text-[0.8235rem] font-semibold ${hasEx ? 'border-amber-ink bg-amber-soft text-amber-ink' : 'border-edge-strong bg-card text-ink'}`}
+                        >
+                          Ngoại lệ{hasEx ? ' •' : ''}
+                        </button>
+                      )}
                       <button
                         type="button"
                         aria-pressed={on}
@@ -106,6 +137,20 @@ function Body({ club }: { club: Club }) {
                         {on ? '✓ Chơi' : 'Chơi'}
                       </button>
                     </Row>
+                    {open && (
+                      <div className="flex flex-col gap-2 bg-felt-soft/50 px-4 pt-1 pb-3">
+                        <span className="text-[0.7647rem] text-muted">Riêng {m.name}: bấm luật nào thì người này không bị nhân hệ số luật đó.</span>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Chip active={!!ex.mom} onClick={() => flip('mom')}>
+                            {ex.mom ? 'Móm: không nhân' : `Móm: nhân ${momMul(rules)}`}
+                          </Chip>
+                          <Chip active={!!ex.clear} onClick={() => flip('clear')}>
+                            {ex.clear ? 'Dọn bàn: không nhân' : `Dọn bàn: nhân ${rules.clearMul ?? 1}`}
+                          </Chip>
+                        </div>
+                      </div>
+                    )}
+                    </div>
                   )
                 })}
               </Card>
