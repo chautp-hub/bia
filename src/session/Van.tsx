@@ -13,9 +13,15 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const prev = g.games[gi - 1]
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
   const player = (id: string) => g.players.find((p) => p.id === id) ?? { name: '?', color: '#888' }
-  const run = (fn: (g: Group) => Group) => updateGroup(s.id, g.id, fn).catch((e: Error) => setErr(e.message))
+  const run = (fn: (g: Group) => Group) => updateGroup(s, g.id, fn).catch((e: Error) => setErr(e.message))
 
-  if (g.players.length < MIN_PLAYERS) return <Empty title="Chưa đủ người chơi">Thêm người ở tab Nhóm & luật.</Empty>
+  if (s.ended)
+    return (
+      <Empty title="Buổi đã chơi xong">
+        {gi} ván đã lưu. Xem kết quả ở tab Bảng lá; muốn chơi tiếp thì mở lại buổi ở tab Người & luật.
+      </Empty>
+    )
+  if (g.players.length < MIN_PLAYERS) return <Empty title="Chưa đủ người chơi">Thêm người ở tab Người & luật.</Empty>
 
   if (draft) {
     const problem = checkDraft(game.order, draft, rules, name)

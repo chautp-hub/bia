@@ -2,7 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import './index.css'
+import { Admin } from './screens/Admin'
+import { ClubHome } from './screens/ClubHome'
 import { Home } from './screens/Home'
+import { NewSession } from './screens/NewSession'
 import { SessionScreen } from './screens/SessionScreen'
 
 createRoot(document.getElementById('root')!).render(
@@ -10,7 +13,10 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/b/:id/:tab?" element={<SessionScreen />} />
+        <Route path="/g/:code" element={<ClubHome />} />
+        <Route path="/g/:code/them" element={<NewSession />} />
+        <Route path="/g/:code/quan-tri" element={<Admin />} />
+        <Route path="/g/:code/b/:sid/:tab?" element={<SessionScreen />} />
         <Route path="*" element={<Home />} />
       </Routes>
     </BrowserRouter>

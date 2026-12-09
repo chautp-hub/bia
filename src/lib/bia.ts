@@ -1,4 +1,4 @@
-import type { DraftResult, Group, Player, Result, Rules } from '../data/types'
+import type { DraftResult, Group, Player, Result, Rules, Session } from '../data/types'
 
 /**
  * Luật bi-a bài của nhóm. Mọi hàm ở đây là hàm thuần, có test trong bia.test.ts.
@@ -16,8 +16,7 @@ import type { DraftResult, Group, Player, Result, Rules } from '../data/types'
 
 export const MAX_PLAYERS = 6
 export const MIN_PLAYERS = 2
-export const MAX_GROUPS = 2
-export const DEFAULT_RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
+export const DEFAULT_RULES: Rules = { cards: 9, momFirst: true, momDouble: false }
 
 export const COLORS = ['#1a5da8', '#c8241f', '#13714a', '#9a4a0b', '#6b4fa0', '#0e6b66', '#3b4148']
 
@@ -150,11 +149,11 @@ export const started = (g: Group) => g.games.some((x) => x.res)
 /** Luật chỉ sửa được khi chưa nhóm nào lưu ván. */
 export const rulesLocked = (groups: Group[]) => groups.some(started)
 
-export function addPlayer(group: Group, name: string, id: string): Group {
-  if (started(group) || group.players.length >= MAX_PLAYERS) return group
-  const player: Player = { id, name, color: COLORS[group.players.length % COLORS.length] }
+/** Thêm một thành viên vào buổi (cuối thứ tự ván đầu). Không thêm khi đã lưu ván, đã đủ người hoặc đã có người đó. */
+export function addPlayer(group: Group, p: Player): Group {
+  if (started(group) || group.players.length >= MAX_PLAYERS || group.players.some((x) => x.id === p.id)) return group
   const [first] = group.games
-  return { ...group, players: [...group.players, player], games: [{ ...first, order: [...first.order, id] }] }
+  return { ...group, players: [...group.players, { id: p.id, name: p.name, color: p.color }], games: [{ ...first, order: [...first.order, p.id] }] }
 }
 
 export function removePlayer(group: Group, id: string): Group {
@@ -163,10 +162,43 @@ export function removePlayer(group: Group, id: string): Group {
   return { ...group, players: group.players.filter((p) => p.id !== id), games: [{ ...first, order: first.order.filter((x) => x !== id) }] }
 }
 
-export function newGroup(id: string, name: string, names: string[]): Group {
-  let g: Group = { id, name, players: [], games: [{ order: [], res: null }] }
-  names.forEach((n, i) => (g = addPlayer(g, n, `${id}${i}`)))
-  return g
+export function newGroup(id: string, name: string, players: Player[]): Group {
+  return players.reduce(addPlayer, { id, name, players: [], games: [{ order: [], res: null }] } as Group)
+}
+
+/** Thành viên mới cho danh sách nhóm: màu bi lần lượt theo bảng màu. */
+export function newMember(members: Player[], name: string, id: string): Player {
+  return { id, name, color: COLORS[members.length % COLORS.length] }
+}
+
+export interface MemberStat {
+  balance: number
+  wins: number
+  moms: number
+  /** Số buổi có tham gia (đã lưu ít nhất một ván). */
+  sessions: number
+}
+
+/** Cộng dồn lá của từng thành viên qua mọi buổi (người chơi trong buổi mang id của thành viên). */
+export function clubTotals(sessions: Session[]): Record<string, MemberStat> {
+  const out: Record<string, MemberStat> = {}
+  for (const s of sessions) {
+    const seen = new Set<string>()
+    for (const g of s.groups) {
+      const t = totals(g, s.rules)
+      for (const p of g.players) {
+        const m = (out[p.id] ??= { balance: 0, wins: 0, moms: 0, sessions: 0 })
+        m.balance += t.balance[p.id] ?? 0
+        m.wins += t.wins[p.id] ?? 0
+        m.moms += t.moms[p.id] ?? 0
+        if (t.played && !seen.has(p.id)) {
+          seen.add(p.id)
+          m.sessions++
+        }
+      }
+    }
+  }
+  return out
 }
 
 export function totals(group: Group, rules: Rules) {

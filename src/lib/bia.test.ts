@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Group, Result, Rules } from '../data/types'
-import { addPlayer, checkDraft, finishGame, nextOrder, removePlayer, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import type { Group, Result, Rules, Session } from '../data/types'
+import { addPlayer, checkDraft, clubTotals, DEFAULT_RULES, newGroup, finishGame, nextOrder, removePlayer, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -87,12 +87,14 @@ describe('nhập kết quả', () => {
   })
 })
 
+const P = (id: string, name: string) => ({ id, name, color: '#000' })
+
 describe('vòng đời nhóm', () => {
   let g: Group = { id: 'A', name: 'Nhóm A', players: [], games: [{ order: [], res: null }] }
   it('thêm, bớt người trước ván 1 rồi khoá khi đã lưu ván', () => {
-    g = addPlayer(g, 'Tùng', 't')
-    g = addPlayer(g, 'Hải', 'h')
-    g = addPlayer(g, 'Minh', 'm')
+    g = addPlayer(g, P('t', 'Tùng'))
+    g = addPlayer(g, P('h', 'Hải'))
+    g = addPlayer(g, P('m', 'Minh'))
     g = removePlayer(g, 'm')
     expect(g.games[0].order).toEqual(['t', 'h'])
     g = swap(g, 0, 1)
@@ -102,7 +104,7 @@ describe('vòng đời nhóm', () => {
     expect(rulesLocked([g])).toBe(true)
     expect(g.games).toHaveLength(2)
     expect(g.games[1].order).toEqual(['t', 'h'])
-    expect(addPlayer(g, 'Long', 'l')).toBe(g)
+    expect(addPlayer(g, P('l', 'Long'))).toBe(g)
   })
   it('hoàn tác trả lại kết quả cũ', () => {
     const u = undoGame(g)
@@ -114,5 +116,31 @@ describe('vòng đời nhóm', () => {
     expect(t.balance).toEqual({ t: 2, h: -2 })
     expect(t.wins).toEqual({ t: 1, h: 0 })
     expect(settle(t.balance)).toEqual([{ from: 'h', to: 't', amount: 2 }])
+  })
+})
+
+describe('nhóm chơi', () => {
+  it('mặc định chơi 9 lá', () => {
+    expect(DEFAULT_RULES.cards).toBe(9)
+  })
+  it('không thêm trùng một thành viên vào buổi', () => {
+    const g = newGroup('A', 'Bàn',[P('t', 'Tùng'), P('h', 'Hải')])
+    expect(addPlayer(g, P('t', 'Tùng')).players).toHaveLength(2)
+    expect(g.games[0].order).toEqual(['t', 'h'])
+  })
+  it('cộng dồn lá của thành viên qua các buổi, kể cả hai buổi cùng ngày', () => {
+    const mk = (id: string, groups: Group[]): Session => ({ id, club: '123456', title: id, place: '', date: '2026-12-09', rules: RULES, groups, ended: false, createdBy: 'u', updatedAt: 0 })
+    let a = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
+    a = finishGame(a, { t: R(0), h: R(3) }, RULES)
+    let b = newGroup('A', 'Bàn', [P('m', 'Minh'), P('l', 'Long')])
+    b = finishGame(b, { m: R(1), l: R(0) }, RULES)
+    let c = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('m', 'Minh')])
+    c = finishGame(c, { t: R(2), m: R(0) }, RULES)
+    const empty = newGroup('A', 'Bàn', [P('h', 'Hải'), P('l', 'Long')])
+    const s = clubTotals([mk('ban1', [a]), mk('ban2', [b]), mk('s2', [c]), mk('s3', [empty])])
+    expect(s.t).toEqual({ balance: 1, wins: 1, moms: 0, sessions: 2 })
+    expect(s.m).toEqual({ balance: 1, wins: 1, moms: 0, sessions: 2 })
+    expect(s.h).toEqual({ balance: -3, wins: 0, moms: 0, sessions: 1 })
+    expect(Object.values(s).reduce((x, y) => x + y.balance, 0)).toBe(0)
   })
 })
