@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { GoogleButton } from '../AccountCard'
+import { canCreateSession, useAccount } from '../data/account'
 import { backend } from '../data/store'
 import type { Club, Exempt, Rules } from '../data/types'
 import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup } from '../lib/bia'
@@ -25,6 +27,7 @@ function Body({ club }: { club: Club }) {
   const [opened, setOpened] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const acc = useAccount()
 
   const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= MAX_PLAYERS ? cur : [...cur, id]))
 
@@ -59,6 +62,17 @@ function Body({ club }: { club: Club }) {
     }
   }
 
+  // Chỉ có mã mời: xem được nhóm nhưng không tạo buổi. Cần đăng nhập Google.
+  if (!canCreateSession(acc))
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
+        <FeltHeader back={{ to: `/g/${club.id}`, label: club.name }} title="Thêm buổi chơi" />
+        <main className="flex flex-col gap-3.5 px-5 pt-4 pb-10">
+          <Empty title="Cần đăng nhập Google">Vào nhóm bằng mã mời thì chỉ xem được. Đăng nhập Google để tạo buổi chơi; buổi mình tạo thì mình ghi ván, sửa, kết thúc được.</Empty>
+          <GoogleButton />
+        </main>
+      </div>
+    )
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <FeltHeader back={{ to: `/g/${club.id}`, label: club.name }} title="Thêm buổi chơi" />

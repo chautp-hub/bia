@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { backend, updateGroup, updateSession, useUid } from '../data/store'
+import { useOwnsSession } from '../data/account'
+import { backend, updateGroup, updateSession } from '../data/store'
 import type { Club, Group, Player, Session } from '../data/types'
 import { addPlayer, changeRules, currentGame, exemptText, flipExempt, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, removePlayer, rulesLocked, totals } from '../lib/bia'
 import { Avatar, Card, Row, Section } from '../ui'
@@ -12,8 +13,9 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const [err, setErr] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [opened, setOpened] = useState<string | null>(null)
-  const uid = useUid()
-  const canDelete = !!uid && (club.admins.includes(uid) || s.createdBy === uid)
+  // Chỉ người tạo buổi (đăng nhập Google) mới sửa, xoá được; người khác chỉ xem.
+  const own = useOwnsSession(s)
+  const edit = own && !s.ended
   const nav = useNavigate()
   const rLocked = rulesLocked(s.groups)
   const catchErr = (p: Promise<unknown>) => p.catch((e: Error) => setErr(e.message))
@@ -30,7 +32,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   return (
     <>
       <h1 className="display m-0 text-[1.6471rem] leading-tight font-bold">Người & luật</h1>
-      {rLocked && !s.ended && (
+      {rLocked && edit && (
         <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.7647rem] text-amber-ink">
           Sửa luật hoặc ngoại lệ lúc này chỉ áp cho ván {gi + 1} trở đi. {gi} ván đã lưu giữ nguyên kết quả theo luật lúc chơi.
         </p>
@@ -40,7 +42,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
         <Card className="overflow-hidden">
           {playing.map((p) => {
             const ex = s.rules.exempt?.[p.id]
-            const open = opened === p.id && !s.ended
+            const open = opened === p.id && edit
             const sub = [gi > 0 ? record(p.id) : '', exemptText(s.rules, p.id)].filter(Boolean).join(' · ')
             return (
               <div key={p.id} className="border-b border-hairline last:border-b-0">
@@ -50,8 +52,8 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
                     <span className="font-medium">{p.name}</span>
                     {sub && <span className="text-[0.7647rem] text-muted">{sub}</span>}
                   </span>
-                  {!s.ended && <ExemptButton name={p.name} ex={ex} open={open} onClick={() => setOpened(open ? null : p.id)} />}
-                  {!s.ended && (
+                  {edit && <ExemptButton name={p.name} ex={ex} open={open} onClick={() => setOpened(open ? null : p.id)} />}
+                  {edit && (
                     <button onClick={() => run((x) => removePlayer(x, p.id))} className="px-1 text-[0.8235rem] font-semibold text-danger">
                       {hasPlayed(g, p.id) ? 'Nghỉ' : 'Bỏ'}
                     </button>
@@ -71,8 +73,8 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           })}
           {playing.length === 0 && <Row className="text-[0.8235rem] text-muted">Chưa có ai chơi.</Row>}
         </Card>
-        {!s.ended && order.length < MIN_PLAYERS && <p className="m-0 text-[0.7647rem] text-amber-ink">Cần ít nhất {MIN_PLAYERS} người mới chơi được ván {gi + 1}.</p>}
-        {gi > 0 && !s.ended && <p className="m-0 text-[0.7647rem] text-muted">Thêm, cho nghỉ lúc nào cũng được; các ván đã lưu giữ nguyên. Người mới vào đánh cuối, đổi tay ở tab Chơi Live.</p>}
+        {edit && order.length < MIN_PLAYERS && <p className="m-0 text-[0.7647rem] text-amber-ink">Cần ít nhất {MIN_PLAYERS} người mới chơi được ván {gi + 1}.</p>}
+        {gi > 0 && edit && <p className="m-0 text-[0.7647rem] text-muted">Thêm, cho nghỉ lúc nào cũng được; các ván đã lưu giữ nguyên. Người mới vào đánh cuối, đổi tay ở tab Chơi Live.</p>}
       </Section>
 
       {resting.length > 0 && (
@@ -85,7 +87,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
                   <span className="font-medium text-muted">{p.name}</span>
                   <span className="text-[0.7647rem] text-muted">{record(p.id)}</span>
                 </span>
-                {!s.ended && (
+                {edit && (
                   <button disabled={full} onClick={() => run((x) => addPlayer(x, p))} className="px-1 text-[0.8235rem] font-semibold text-chalk disabled:opacity-40">
                     Vào lại
                   </button>
@@ -96,7 +98,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
         </Section>
       )}
 
-      {!s.ended && (
+      {edit && (
         <Section title="Thêm người vào chơi" right={full ? `ván đã đủ ${MAX_PLAYERS} người` : undefined}>
           {outside.length > 0 ? (
             <div className="flex flex-wrap gap-1.5" aria-label="Thêm thành viên vào buổi">
@@ -120,14 +122,14 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
         </Section>
       )}
 
-      <Section title="Luật chơi" right={s.ended ? 'buổi đã xong' : rLocked ? `sửa thì áp từ ván ${gi + 1}` : undefined}>
+      <Section title="Luật chơi" right={s.ended ? 'buổi đã xong' : !own ? 'chỉ xem' : rLocked ? `sửa thì áp từ ván ${gi + 1}` : undefined}>
         <Card className="p-4">
           <RulesForm
             value={s.rules}
-            disabled={s.ended}
+            disabled={!edit}
             onChange={(rules) => catchErr(updateSession(s, (x) => changeRules(x, { ...rules, ...(x.rules.exempt ? { exempt: x.rules.exempt } : {}) })))}
             rate={s.rate}
-            onRate={(rate) => catchErr(updateSession(s, (x) => ({ ...x, rate })))}
+            onRate={own ? (rate) => catchErr(updateSession(s, (x) => ({ ...x, rate }))) : undefined}
           />
         </Card>
         <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
@@ -137,6 +139,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
         </Card>
       </Section>
 
+      {own && (
       <Section title="Buổi chơi">
         <p className="m-0 px-0.5 text-[0.7647rem] text-muted">{s.ended ? 'Buổi đã kết thúc. Mở lại ở tab Tổng hợp.' : 'Kết thúc buổi ở tab Tổng hợp.'}</p>
         {deleting ? (
@@ -163,15 +166,14 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
               </div>
             </Card>
           </div>
-        ) : canDelete ? (
+        ) : (
           <button className="btn-secondary text-danger!" onClick={() => setDeleting(true)}>
             Xoá buổi chơi
           </button>
-        ) : (
-          <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Chỉ chủ nhóm hoặc người tạo buổi mới xoá được buổi này.</p>
         )}
-        {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
       </Section>
+      )}
+      {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </>
   )
 }

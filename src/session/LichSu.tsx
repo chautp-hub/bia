@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useOwnsSession } from '../data/account'
 import { updateGroup } from '../data/store'
 import type { Group, Session } from '../data/types'
 import { clearsTable, deleteGame, gameRules, lossOf, scoreGame, victimOf, winnerOf } from '../lib/bia'
@@ -11,6 +12,7 @@ const same = (a: Group['games'][number] | undefined, b: Group['games'][number]) 
 export function LichSu({ s, g }: { s: Session; g: Group }) {
   const [asking, setAsking] = useState<number | null>(null)
   const [err, setErr] = useState('')
+  const own = useOwnsSession(s)
   const done = g.games.map((x, i) => ({ x, i })).filter(({ x }) => x.res).reverse()
   if (!done.length) return <Empty title="Chưa có ván nào">Ván đã lưu sẽ hiện ở đây.</Empty>
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
@@ -54,7 +56,7 @@ export function LichSu({ s, g }: { s: Session; g: Group }) {
                 </div>
               )
             })}
-            {asking === i ? (
+            {!own ? null : asking === i ? (
               <div className="mx-4 mt-1.5 mb-1 flex flex-col gap-2 rounded-xl bg-amber-soft p-3">
                 <span className="text-[0.8235rem] text-amber-ink">Xoá ván {i + 1}? Lá của ván này bị trừ khỏi bảng lá, không lấy lại được. Các ván sau giữ nguyên.</span>
                 <div className="flex gap-2">

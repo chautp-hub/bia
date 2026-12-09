@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import type { Club, Session } from '../data/types'
 import { payStatus } from '../lib/bia'
 import { Section } from '../ui'
-import { SessionList } from './parts'
+import { AddSessionButton, SessionList } from './parts'
 
 export function BuoiChoi({ club, sessions }: { club: Club; sessions: Session[] }) {
   const byDate = [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt)
@@ -12,9 +12,7 @@ export function BuoiChoi({ club, sessions }: { club: Club; sessions: Session[] }
 
   return (
     <>
-      <Link to={`/g/${club.id}/them`} className="btn-primary no-underline">
-        + Thêm buổi chơi
-      </Link>
+      <AddSessionButton code={club.id} />
 
       <Section title="Đang chơi" right={playing.length ? `${playing.length} buổi` : undefined}>
         {playing.length ? <SessionList code={club.id} list={playing} /> : <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Chưa có buổi nào đang chơi.</p>}
