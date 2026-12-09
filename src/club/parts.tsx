@@ -1,8 +1,7 @@
 import { Link, NavLink } from 'react-router'
 import type { Club, Player, Session } from '../data/types'
-import { payStatus, started } from '../lib/bia'
-import { viDate } from '../lib/dates'
-import { Card } from '../ui'
+import { payStatus, totals } from '../lib/bia'
+import { Avatar, Card } from '../ui'
 
 /** Số ván đã lưu của buổi. */
 export const played = (s: Session) => s.groups.reduce((n, g) => n + g.games.filter((x) => x.res).length, 0)
@@ -32,29 +31,94 @@ export function PayBadge({ s }: { s: Session }) {
   )
 }
 
-export function SessionList({ code, list }: { code: string; list: Session[] }) {
+/** Hàng bi nhỏ của người chơi xếp chồng nhau, quá `max` người thì ghi +N. */
+function Balls({ people, max = 5 }: { people: Pick<Player, 'name' | 'color'>[]; max?: number }) {
+  const shown = people.slice(0, max)
   return (
-    <Card className="overflow-hidden">
-      {list.map((s) => {
-        const people = s.groups.flatMap((g) => g.players.map((p) => p.name))
-        return (
-          <Link key={s.id} to={`/g/${code}/b/${s.id}`} className="flex min-h-[3.8rem] items-center gap-3 border-b border-hairline px-4 py-2.5 text-ink no-underline last:border-b-0">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[0.9412rem] font-semibold">{s.title}</span>
-              <span className="text-[0.7941rem] text-muted">
-                {[s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place, s.groups.some(started) ? `${played(s)} ván` : 'chưa có ván'].filter(Boolean).join(' · ')}
-              </span>
-              <span className="truncate text-[0.7941rem] text-muted">{people.join(', ')}</span>
-              {s.ended && <PayBadge s={s} />}
-            </span>
-            <span className="text-muted">›</span>
-          </Link>
-        )
-      })}
-    </Card>
+    <span className="flex shrink-0 items-center">
+      {shown.map((p, i) => (
+        <span key={i} className="-ml-1 rounded-full ring-[1.5px] ring-card first:ml-0" style={{ zIndex: shown.length - i }}>
+          <Avatar p={p} size={18} />
+        </span>
+      ))}
+      {people.length > max && <span className="ml-1 text-[0.7059rem] font-semibold text-muted">+{people.length - max}</span>}
+    </span>
   )
 }
 
+/** Người nhiều lá nhất của buổi, nếu đã có ván. */
+function leader(s: Session) {
+  const bal: Record<string, number> = {}
+  for (const g of s.groups) for (const [id, v] of Object.entries(totals(g, s.rules).balance)) bal[id] = (bal[id] ?? 0) + v
+  const top = Object.entries(bal).sort((a, b) => b[1] - a[1])[0]
+  if (!top || top[1] <= 0) return null
+  const p = s.groups.flatMap((g) => g.players).find((x) => x.id === top[0])
+  return p ? { name: p.name, la: top[1] } : null
+}
+
+/** Một dòng buổi chơi: ô ngày, tên, bi người chơi, số ván, người nhất; bên phải là trạng thái. */
+function SessionRow({ code, s }: { code: string; s: Session }) {
+  const [, m, d] = s.date.split('-')
+  const live = !s.ended
+  const n = played(s)
+  const lead = leader(s)
+  const pay = s.ended ? payStatus(s) : null
+  const info = [n ? `${n} ván` : 'chưa có ván', lead ? `${live ? 'dẫn' : 'nhất'}: ${lead.name} +${lead.la}` : ''].filter(Boolean).join(' · ')
+  return (
+    <Link
+      to={`/g/${code}/b/${s.id}`}
+      className={`flex items-center gap-3 border-b border-hairline px-3 py-2.5 text-ink no-underline last:border-b-0 ${live ? 'bg-go-soft/60 shadow-[inset_3px_0_0_var(--color-go)]' : ''}`}
+    >
+      <span className={`flex w-10 shrink-0 flex-col items-center rounded-lg py-1 ${live ? 'felt text-white' : 'bg-felt-soft text-felt'}`}>
+        <span className="display text-[1.1765rem] leading-none font-bold">{d}</span>
+        <span className="text-[0.5882rem] font-semibold opacity-80">TH {Number(m)}</span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[0.9412rem] leading-snug font-semibold">{s.title}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Balls people={s.groups.flatMap((g) => g.players)} />
+          <span className="truncate text-[0.7647rem] text-muted">{info}</span>
+        </span>
+      </span>
+      {pay && pay.due.length > 0 ? (
+        pay.done ? (
+          <span className="shrink-0 text-[0.7059rem] font-semibold text-go">✓ Đã trả</span>
+        ) : (
+          <span className="shrink-0 rounded-full bg-amber-soft px-2 py-0.5 text-[0.7059rem] font-semibold text-amber-ink">{pay.open.length} chưa trả</span>
+        )
+      ) : null}
+      <span className="text-muted">›</span>
+    </Link>
+  )
+}
+
+/** Danh sách buổi dạng dòng gọn (buổi sẽ nhiều). Buổi đã xong chia theo tháng. */
+export function SessionList({ code, list }: { code: string; list: Session[] }) {
+  const months: [string, Session[]][] = []
+  for (const s of list) {
+    const k = s.ended ? s.date.slice(0, 7) : ''
+    const last = months[months.length - 1]
+    if (last && last[0] === k) last[1].push(s)
+    else months.push([k, [s]])
+  }
+  return (
+    <Card className="overflow-hidden">
+      {months.map(([k, ss]) => (
+        <div key={k || 'live'}>
+          {k && (
+            <div className="flex justify-between border-b border-hairline bg-paper px-3 py-1.5 text-[0.7059rem] font-semibold text-muted">
+              <span>Tháng {Number(k.slice(5))}/{k.slice(0, 4)}</span>
+              <span>{ss.length} buổi</span>
+            </div>
+          )}
+          {ss.map((s) => (
+            <SessionRow key={s.id} code={code} s={s} />
+          ))}
+        </div>
+      ))}
+    </Card>
+  )
+}
 /** Ô số liệu nhỏ. */
 export function Stat({ label, value, sub, tone = '' }: { label?: string; value: string; sub?: string; tone?: string }) {
   return (
