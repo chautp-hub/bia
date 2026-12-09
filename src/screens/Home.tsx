@@ -42,7 +42,7 @@ export function Home() {
         </div>
         <div className="flex items-end gap-3">
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="display m-0 text-[2.2rem] leading-none font-bold">Sổ ván bi-a bài</h1>
+            <h1 className="display m-0 text-[2.2rem] leading-none font-bold">Sổ bi-a Gà</h1>
             <p className="m-0 mt-1.5 text-[0.8824rem] text-[#cfe3d7]">Tự xếp thứ tự đánh, tự cộng lá cho cả nhóm.</p>
           </div>
           <HeaderArt />
