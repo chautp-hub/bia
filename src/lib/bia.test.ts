@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -421,6 +421,21 @@ describe('tiền bàn', () => {
     const p = payStatus(s)
     for (const id of ['t', 'h', 'l', 'm']) expect(p.balance[id]).toBe((plain[id] ?? 0) + feeLa(s)[id])
     expect(Object.values(p.balance).reduce((a, b) => a + b, 0)).toBe(0)
+  })
+  it('chia lẻ thì phần dư tính cho người thắng nhiều nhất buổi', () => {
+    const s = mk({ amount: 110000, payer: null, split: 'equal' })
+    const [w] = topWinners(s)
+    expect(topWinners(s)).toHaveLength(1)
+    const { shares, extra } = feeSplit(s)
+    // 110.000đ / 4 người = 27.500đ: ba người 27.000đ, người thắng nhiều nhất 29.000đ.
+    for (const id of Object.keys(shares)) expect(shares[id]).toBe(id === w ? 29000 : 27000)
+    expect(extra).toEqual({ [w]: 2000 })
+    // Quy ra lá: 11 lá / 4 người, người thắng trả 5 lá, còn lại 2 lá.
+    const la = feeLa({ ...mk({ amount: 110000, payer: null, split: 'equal', mode: 'la' }), rate: 10000 })
+    for (const id of Object.keys(la)) expect(la[id]).toBe(id === w ? -5 : -2)
+  })
+  it('chia đều được thì không ai trả thêm', () => {
+    expect(feeSplit(mk({ amount: 200000, payer: null, split: 'equal' })).extra).toEqual({})
   })
   it('chọn quy ra lá nhưng chưa đặt quy đổi thì vẫn tính tiền mặt', () => {
     const s = mk({ amount: 180000, payer: 'm', split: 'games', mode: 'la' })

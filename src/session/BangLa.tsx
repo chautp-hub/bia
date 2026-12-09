@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useOwnsSession } from '../data/account'
 import { updateSession } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
-import { accountantMoves, currentGame, feeInLa, feeLa, feeShares, formatMoney, payStatus, togglePaid, totals } from '../lib/bia'
+import { accountantMoves, currentGame, feeInLa, feeLa, feeShares, feeSplit, formatMoney, payStatus, togglePaid, totals } from '../lib/bia'
 import { Avatar, Balance, Card, Empty, Field, Row, Section, Segmented, Title } from '../ui'
 import { MoneyInput } from './RulesForm'
 
@@ -70,6 +70,7 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
   const la = feeLa(s)
   const ids = Object.keys(shares)
   const totalLa = inLa ? Math.round(fee.amount / rate) : 0
+  const extra = Object.entries((inLa ? feeSplit({ ...s, fee: { ...fee, amount: totalLa } }, 1) : feeSplit(s)).extra)
 
   return (
     <Section title="Tiền bàn" right={fee.amount ? formatMoney(fee.amount) + (inLa ? ` = ${totalLa} lá` : '') : 'chưa nhập'}>
@@ -134,7 +135,12 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
           ))}
         </Card>
       )}
-      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại phần góp.</p>}
+      {fee.amount > 0 && extra.length > 0 && (
+        <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
+          Không chia đều được nên phần lẻ tính cho người thắng nhiều nhất buổi:{' '}
+          {extra.map(([id, v]) => `${p(id).name} trả thêm ${inLa ? `${v} lá` : formatMoney(v)}`).join(', ')}.
+        </p>
+      )}      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại phần góp.</p>}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </Section>
   )
