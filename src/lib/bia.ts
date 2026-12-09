@@ -118,9 +118,10 @@ export function emptyDraft(order: string[]): Record<string, DraftResult> {
  */
 export function setCards(r: DraftResult, n: number | null, rules: Rules): DraftResult {
   const { d: _d, ...rest } = r
-  if (r.m) return { ...rest, n: n == null ? null : Math.min(MAX_MOM_CARDS, Math.max(rules.cards, n)), m: true }
-  // Chỉ người thắng (0 lá) mới dọn bàn.
-  return n === 0 ? { ...r, n, m: false } : { ...rest, n, m: n === rules.cards }
+  if (r.m) return { ...rest, n: n == null ? null : Math.min(MAX_MOM_CARDS, Math.max(rules.cards, n)), m: true, c: 0, r: 0 }
+  // Chỉ người thắng (0 lá) mới dọn bàn. Còn nguyên số lá chia là móm: móm thì không có lỗ 10.
+  if (n === 0) return { ...r, n, m: false }
+  return n === rules.cards ? { ...rest, n, m: true, c: 0, r: 0 } : { ...rest, n, m: false }
 }
 
 /** Bật tắt dọn bàn của người thắng. */
@@ -132,7 +133,8 @@ export function toggleClear(r: DraftResult): DraftResult {
 /** Bật móm thì số lá còn = số lá chia (sửa tăng thêm được). Bỏ móm thì xoá số lá để nhập lại. */
 export function toggleMom(r: DraftResult, rules: Rules): DraftResult {
   const { d: _d, ...rest } = r
-  return r.m ? { ...rest, m: false, n: r.n != null && r.n < rules.cards ? r.n : null } : { ...rest, m: true, n: rules.cards }
+  // Móm thì không có lỗ 10 chung / riêng: xoá về 0 (ô nhập bị khoá).
+  return r.m ? { ...rest, m: false, n: r.n != null && r.n < rules.cards ? r.n : null } : { ...rest, m: true, n: rules.cards, c: 0, r: 0 }
 }
 
 /** Lỗi đầu tiên khiến chưa lưu được ván, hoặc null nếu hợp lệ. */
@@ -320,6 +322,10 @@ export interface PersonStat {
   tens: number
   /** Tổng lá thắng thua qua các ván. */
   balance: number
+  /** Số buổi có chơi. */
+  sessions: number
+  /** Lá bàn (tiền bàn quy ra lá) cộng / trừ qua các buổi; buổi góp tiền mặt thì không tính. */
+  feeLa: number
 }
 
 export interface ClubStats {
@@ -333,6 +339,8 @@ export interface ClubStats {
 }
 
 /** Thống kê các buổi của nhóm, chỉ tính buổi từ ngày `since` (yyyy-mm-dd) trở đi nếu có. */
+const newStat = (): PersonStat => ({ games: 0, wins: 0, moms: 0, tens: 0, balance: 0, sessions: 0, feeLa: 0 })
+
 export function clubStats(sessions: Session[], since = ''): ClubStats {
   const out: ClubStats = { sessions: 0, games: 0, fee: 0, people: {}, best: null }
   for (const s of sessions) {
@@ -345,13 +353,14 @@ export function clubStats(sessions: Session[], since = ''): ClubStats {
       for (const x of g.games) {
         if (!x.res) continue
         for (const id in x.res) {
-          const p = (out.people[id] ??= { games: 0, wins: 0, moms: 0, tens: 0, balance: 0 })
+          const p = (out.people[id] ??= newStat())
           p.tens += x.res[id].c + x.res[id].r
         }
       }
       for (const id in t.games) {
         if (!t.games[id]) continue
-        const p = (out.people[id] ??= { games: 0, wins: 0, moms: 0, tens: 0, balance: 0 })
+        const p = (out.people[id] ??= newStat())
+        p.sessions++
         p.games += t.games[id]
         p.wins += t.wins[id] ?? 0
         p.moms += t.moms[id] ?? 0
@@ -359,6 +368,8 @@ export function clubStats(sessions: Session[], since = ''): ClubStats {
         if (t.balance[id] > 0 && (!out.best || t.balance[id] > out.best.la)) out.best = { id, la: t.balance[id], date: s.date }
       }
     }
+    const la = feeLa(s)
+    for (const id in la) (out.people[id] ??= newStat()).feeLa += la[id]
   }
   return out
 }

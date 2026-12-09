@@ -2,7 +2,20 @@ import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
+import { currentAccount } from './account'
 import type { Club, Group, Session } from './types'
+
+/** Tài khoản Google đang dùng, để ghi vào buổi là người tạo. Chưa đăng nhập hoặc không có email thì không ghi. */
+function me(): Session['creator'] {
+  const a = currentAccount()
+  return a?.google && a.email ? { name: a.name, email: a.email } : undefined
+}
+
+/** Buổi cũ chưa ghi người tạo: người tạo mở / sửa buổi thì điền luôn. */
+function withCreator(s: Session, uid: string | undefined): Session {
+  const c = !s.creator && s.createdBy === uid ? me() : undefined
+  return c ? { ...s, creator: c } : s
+}
 
 /**
  * Nhóm chơi là gốc: `clubs/{mã mời 6 số}` giữ tên nhóm và danh sách thành viên; mỗi buổi chơi là một tài liệu
@@ -125,14 +138,15 @@ const firebaseBackend: Backend = {
   async createSession(code, s) {
     const uid = await firebaseUid()
     const id = newId()
-    await setDoc(sessionRef(code, id), { ...s, club: code, createdBy: uid, updatedAt: Date.now() })
+    const creator = me()
+    await setDoc(sessionRef(code, id), { ...s, club: code, createdBy: uid, ...(creator ? { creator } : {}), updatedAt: Date.now() })
     return id
   },
   async mutateSession(code, id, fn) {
     await runTransaction(db!, async (tx) => {
       const snap = await tx.get(sessionRef(code, id))
       if (!snap.exists()) throw new Error('Buổi chơi không còn.')
-      tx.set(sessionRef(code, id), { ...strip(fn({ ...(snap.data() as Omit<Session, 'id'>), id })), updatedAt: Date.now() })
+      tx.set(sessionRef(code, id), { ...strip(withCreator(fn({ ...(snap.data() as Omit<Session, 'id'>), id }), auth!.currentUser?.uid)), updatedAt: Date.now() })
     })
   },
   async deleteSession(code, id) {
@@ -191,7 +205,8 @@ const localBackend: Backend = {
   async createSession(code, s) {
     const d = read()
     const id = newId()
-    d.sessions[`${code}/${id}`] = { ...s, id, club: code, createdBy: 'local', updatedAt: Date.now() }
+    const creator = me()
+    d.sessions[`${code}/${id}`] = { ...s, id, club: code, createdBy: 'local', ...(creator ? { creator } : {}), updatedAt: Date.now() }
     write(d)
     return id
   },
@@ -199,7 +214,7 @@ const localBackend: Backend = {
     const d = read()
     const k = `${code}/${id}`
     if (!d.sessions[k]) throw new Error('Buổi chơi không còn.')
-    d.sessions[k] = { ...fn(d.sessions[k]), id, club: code, updatedAt: Date.now() }
+    d.sessions[k] = { ...withCreator(fn(d.sessions[k]), 'local'), id, club: code, updatedAt: Date.now() }
     write(d)
   },
   async deleteSession(code, id) {

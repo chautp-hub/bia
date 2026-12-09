@@ -15,7 +15,8 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
   const [range, setRange] = useState<Range>('month')
   const st = clubStats(sessions, range === 'month' ? monthStart() : range === '3m' ? monthStart(2) : '')
   const name = personOf(club, sessions)
-  const people = Object.entries(st.people).sort((a, b) => b[1].balance - a[1].balance)
+  const total = (p: PersonStat) => p.balance + p.feeLa
+  const people = Object.entries(st.people).sort((a, b) => total(b[1]) - total(a[1]))
   const top = (k: keyof PersonStat) => {
     const best = [...people].sort((a, b) => b[1][k] - a[1][k])[0]
     return best && best[1][k] > 0 ? best : null
@@ -46,13 +47,14 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
         <Empty title="Chưa có ván nào trong khoảng này">Chọn khoảng thời gian dài hơn ở trên.</Empty>
       ) : (
         <>
-          <Section title="Từng người" right="lá từ các ván">
+          <Section title="Từng người" right="tổng lá = lá chơi + lá bàn">
             <Card className="overflow-hidden">
               <div className="flex items-center gap-2 border-b border-hairline px-3.5 py-2 text-[0.7059rem] font-semibold text-muted">
                 <span className="flex-1">Người chơi</span>
-                <span className="w-11 text-right">Thắng</span>
-                <span className="w-10 text-right">Móm</span>
-                <span className="w-14 text-right">Tổng lá</span>
+                <span className="w-9 text-right">Buổi</span>
+                <span className="w-12 text-right">Lá chơi</span>
+                <span className="w-11 text-right">Lá bàn</span>
+                <span className="w-12 text-right">Tổng lá</span>
               </div>
               {people.map(([id, p]) => (
                 <div key={id} className="flex items-center gap-2 border-b border-hairline px-3.5 py-2 last:border-b-0">
@@ -61,9 +63,10 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
                     <span className="truncate text-[0.9412rem] font-medium">{name(id).name}</span>
                     <span className="text-[0.7059rem] text-muted">{p.games} ván</span>
                   </span>
-                  <span className="w-11 text-right tabular-nums">{p.wins}</span>
-                  <span className="w-10 text-right tabular-nums">{p.moms}</span>
-                  <span className={`w-14 text-right font-bold tabular-nums ${p.balance > 0 ? 'text-go' : p.balance < 0 ? 'text-amber-ink' : 'text-muted'}`}>{signed(p.balance)}</span>
+                  <span className="w-9 text-right tabular-nums">{p.sessions}</span>
+                  <span className="w-12 text-right tabular-nums text-[0.8824rem]">{signed(p.balance)}</span>
+                  <span className="w-11 text-right tabular-nums text-[0.8824rem] text-muted">{signed(p.feeLa)}</span>
+                  <span className={`w-12 text-right font-bold tabular-nums ${total(p) > 0 ? 'text-go' : total(p) < 0 ? 'text-amber-ink' : 'text-muted'}`}>{signed(total(p))}</span>
                 </div>
               ))}
             </Card>

@@ -81,15 +81,28 @@ service cloud.firestore {
             && (!('rate' in d) || (d.rate is int && d.rate >= 0 && d.rate <= 100000000))
             && (!('accountant' in d) || d.accountant == null || d.accountant is string);
         }
+        // Người tạo buổi (tên, gmail): chỉ ghi đúng email của tài khoản đang đăng nhập; đã có thì không đổi.
+        function newCreatorOk() {
+          let c = request.resource.data.creator;
+          return c is map && c.keys().hasOnly(['name', 'email'])
+            && c.name is string && c.name.size() <= 100
+            && c.email is string && c.email == request.auth.token.email;
+        }
+        function creatorKept() {
+          return request.resource.data.get('creator', null) == resource.data.get('creator', null)
+            || (!('creator' in resource.data) && newCreatorOk());
+        }
 
         // Ai đã vào nhóm (kể cả chỉ có mã mời, chưa đăng nhập) đều xem được mọi buổi.
         allow read: if inClub();
         // Tạo buổi: phải đăng nhập Google và đã vào nhóm. Người tạo là chủ buổi.
-        allow create: if google() && inClub() && validSession() && request.resource.data.createdBy == request.auth.uid;
+        allow create: if google() && inClub() && validSession() && request.resource.data.createdBy == request.auth.uid
+          && (!('creator' in request.resource.data) || newCreatorOk());
         // Sửa, chơi, thanh toán, kết thúc, xoá: chỉ người tạo buổi (đăng nhập Google). Người khác chỉ xem.
         allow update: if google() && inClub() && validSession()
           && resource.data.createdBy == request.auth.uid
-          && request.resource.data.createdBy == resource.data.createdBy;
+          && request.resource.data.createdBy == resource.data.createdBy
+          && creatorKept();
         allow delete: if google() && resource.data.createdBy == request.auth.uid;
       }
     }

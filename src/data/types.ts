@@ -122,5 +122,7 @@ export interface Session {
   /** Kế toán buổi chơi: người thu lá của người âm và trả cho người dương. */
   accountant?: string | null
   createdBy: string
+  /** Tài khoản Google tạo buổi (tên, gmail). Buổi cũ không có; người tạo mở lại buổi thì app tự điền. */
+  creator?: { name: string; email: string }
   updatedAt: number
 }

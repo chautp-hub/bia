@@ -110,11 +110,16 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
                     Lỗ 10 chung
-                    <Stepper label={`lỗ 10 chung của ${name(id)}`} value={r.c} onChange={(c) => set(id, { ...r, c: c ?? 0 })} />
+                    {/* Móm thì không có lỗ 10: khoá hai ô lỗ 10 (đã tự về 0). */}
+                    <fieldset disabled={r.m} className="m-0 min-w-0 border-0 p-0 disabled:opacity-40">
+                      <Stepper label={`lỗ 10 chung của ${name(id)}`} value={r.c} onChange={(c) => set(id, { ...r, c: c ?? 0 })} />
+                    </fieldset>
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
                     Lỗ 10 riêng
-                    <Stepper label={`lỗ 10 riêng của ${name(id)}`} value={r.r} onChange={(x) => set(id, { ...r, r: x ?? 0 })} />
+                    <fieldset disabled={r.m} className="m-0 min-w-0 border-0 p-0 disabled:opacity-40">
+                      <Stepper label={`lỗ 10 riêng của ${name(id)}`} value={r.r} onChange={(x) => set(id, { ...r, r: x ?? 0 })} />
+                    </fieldset>
                   </div>
                 </div>
               </div>
