@@ -272,12 +272,12 @@ function gamesOf(s: Session): Record<string, number> {
  * Chia tiền bàn cho người có chơi: đều nhau, hoặc theo số ván. Làm tròn tới 1.000đ
  * (số lẻ thì tới 1đ) theo cách dư lớn nhất, nên tổng các phần luôn đúng bằng tiền bàn.
  */
-export function feeShares(s: Session): Record<string, number> {
+export function feeShares(s: Session, forceUnit?: number): Record<string, number> {
   const fee = s.fee
   const games = gamesOf(s)
   const ids = Object.keys(games).filter((id) => games[id] > 0)
   if (!fee || fee.amount <= 0 || !ids.length) return {}
-  const unit = fee.amount % 1000 === 0 ? 1000 : 1
+  const unit = forceUnit ?? (fee.amount % 1000 === 0 ? 1000 : 1)
   const units = fee.amount / unit
   const weight = (id: string) => (fee.split === 'games' ? games[id] : 1)
   const total = ids.reduce((n, id) => n + weight(id), 0)
@@ -292,8 +292,29 @@ export function feeShares(s: Session): Record<string, number> {
   return Object.fromEntries(base.map((x) => [x.id, x.n * unit]))
 }
 
+/** Tiền bàn có đang quy ra lá không (chọn "Quy ra lá" và đã đặt quy đổi). */
+export const feeInLa = (s: Session) => s.fee?.mode === 'la' && (s.rate ?? 0) > 0
+
+/** Lá bàn từng người khi quy ra lá: tổng lá = tiền bàn / quy đổi (làm tròn), chia như tiền; người trả quán nhận lại phần người khác. */
+export function feeLa(s: Session): Record<string, number> {
+  if (!feeInLa(s) || !s.fee) return {}
+  const total = Math.round(s.fee.amount / s.rate!)
+  const shares = feeShares({ ...s, fee: { ...s.fee, amount: total } }, 1)
+  const out: Record<string, number> = Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, -v]))
+  if (s.fee.payer && Object.keys(shares).length) out[s.fee.payer] = (out[s.fee.payer] ?? 0) + total
+  return out
+}
+
+/** Kế toán: người âm chuyển lá (và tiền) cho kế toán, kế toán chuyển cho người dương. */
+export function accountantMoves(la: Record<string, number>, money: Record<string, number>, acc: string) {
+  return Object.keys({ ...la, ...money })
+    .filter((id) => id !== acc && ((la[id] ?? 0) !== 0 || (money[id] ?? 0) !== 0))
+    .map((id) => ({ id, la: la[id] ?? 0, money: money[id] ?? 0 }))
+}
+
 /** Tiền bàn từng người: âm là phải góp, người đã trả cho quán thì dương (được nhận lại phần người khác). */
 export function feeMoney(s: Session): Record<string, number> {
+  if (feeInLa(s)) return {}
   const shares = feeShares(s)
   const out: Record<string, number> = Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, -v]))
   const payer = s.fee?.payer
@@ -308,6 +329,7 @@ export function feeMoney(s: Session): Record<string, number> {
 export function payStatus(s: Session) {
   const balance: Record<string, number> = {}
   for (const g of s.groups) for (const [k, v] of Object.entries(totals(g, s.rules).balance)) balance[k] = (balance[k] ?? 0) + v
+  for (const [k, v] of Object.entries(feeLa(s))) balance[k] = (balance[k] ?? 0) + v
   const money = feeMoney(s)
   for (const k of Object.keys(money)) balance[k] ??= 0
   for (const k of Object.keys(balance)) money[k] ??= 0
