@@ -10,6 +10,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      // Trang đăng nhập của Firebase (/__/auth/...) phải đi thẳng tới máy chủ, không được service worker trả index.html.
+      workbox: { navigateFallbackDenylist: [/^\/__\//] },
       manifest: {
         name: 'Sổ ván bi-a bài',
         short_name: 'Bi-a bài',

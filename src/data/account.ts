@@ -53,8 +53,23 @@ export function currentAccount(): Account | null {
 // Hoàn tất đăng nhập kiểu chuyển trang (khi trình duyệt chặn cửa sổ bật lên).
 if (firebaseEnabled) {
   void getRedirectResult(auth!)
-    .then((r) => r && r.user.getIdToken(true))
-    .catch(() => {})
+    .then((r) => r && r.user.getIdToken(true).then(emit))
+    .catch(async (e) => {
+      // Google này đã gắn với tài khoản khác: chuyển sang tài khoản đó.
+      const code = (e as { code?: string }).code
+      if (code !== 'auth/credential-already-in-use' && code !== 'auth/email-already-in-use') return
+      const cred = GoogleAuthProvider.credentialFromError(e as Parameters<typeof GoogleAuthProvider.credentialFromError>[0])
+      if (cred) await signInWithCredential(auth!, cred).then(() => location.reload())
+    })
+}
+
+/** App đã cài lên màn hình chính: cửa sổ bật lên không quay lại app được, nên chuyển trang luôn. */
+const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+
+async function redirect(provider: GoogleAuthProvider) {
+  const cur = auth!.currentUser
+  if (cur?.isAnonymous) await linkWithRedirect(cur, provider)
+  else await signInWithRedirect(auth!, provider)
 }
 
 export function useAccount() {
@@ -96,6 +111,10 @@ export async function signInGoogle(): Promise<boolean> {
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
   const cur = a.currentUser
+  if (standalone()) {
+    await redirect(provider)
+    return false
+  }
   try {
     if (cur?.isAnonymous) await linkWithPopup(cur, provider)
     else await signInWithPopup(a, provider)
@@ -107,9 +126,9 @@ export async function signInGoogle(): Promise<boolean> {
       const cred = GoogleAuthProvider.credentialFromError(e as Parameters<typeof GoogleAuthProvider.credentialFromError>[0])
       if (!cred) throw e
       await signInWithCredential(a, cred)
-    } else if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-      if (cur?.isAnonymous) await linkWithRedirect(cur, provider)
-      else await signInWithRedirect(a, provider)
+    } else if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/network-request-failed') {
+      // Cửa sổ bật lên bị chặn hoặc không trả kết quả về được: chuyển cả trang sang Google rồi quay lại.
+      await redirect(provider)
       return false
     } else throw new Error(MESSAGES[code] ?? (e as Error).message)
   }
