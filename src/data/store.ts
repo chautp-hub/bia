@@ -1,6 +1,6 @@
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
 import type { Club, Group, Session } from './types'
 
@@ -209,7 +209,50 @@ const localBackend: Backend = {
   },
 }
 
-export const backend: Backend = firebaseEnabled ? firebaseBackend : localBackend
+/* ---------- Đang lưu: khoá màn hình tới khi ghi xong ---------- */
+
+let pending = 0
+const savingListeners = new Set<() => void>()
+const emitSaving = () => savingListeners.forEach((l) => l())
+/** Chạy thử trên máy (npm run dev): đặt localStorage 'bia.delay' = số mili giây để giả lập mạng chậm. */
+const devDelay = () => (import.meta.env.DEV ? new Promise((r) => setTimeout(r, Number(localStorage.getItem('bia.delay')) || 0)) : Promise.resolve())
+
+/** Mọi lần ghi đi qua đây: đếm số lần ghi chưa xong để khoá màn hình (tránh bấm lặp khi mạng chậm). */
+async function track<T>(work: () => Promise<T>): Promise<T> {
+  pending++
+  emitSaving()
+  try {
+    await devDelay()
+    return await work()
+  } finally {
+    pending--
+    emitSaving()
+  }
+}
+
+export function useSaving() {
+  return useSyncExternalStore(
+    (l) => {
+      savingListeners.add(l)
+      return () => void savingListeners.delete(l)
+    },
+    () => pending > 0,
+  )
+}
+
+const raw: Backend = firebaseEnabled ? firebaseBackend : localBackend
+export const backend: Backend = {
+  uid: () => raw.uid(),
+  createClub: (c) => track(() => raw.createClub(c)),
+  joinClub: (code) => track(() => raw.joinClub(code)),
+  watchClub: (code, cb) => raw.watchClub(code, cb),
+  mutateClub: (code, fn) => track(() => raw.mutateClub(code, fn)),
+  watchSessions: (code, cb) => raw.watchSessions(code, cb),
+  watchSession: (code, id, cb) => raw.watchSession(code, id, cb),
+  createSession: (code, s) => track(() => raw.createSession(code, s)),
+  mutateSession: (code, id, fn) => track(() => raw.mutateSession(code, id, fn)),
+  deleteSession: (code, id) => track(() => raw.deleteSession(code, id)),
+}
 
 /* ---------- Hook ---------- */
 

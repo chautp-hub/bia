@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
+import { SavingOverlay } from './SavingOverlay'
 import './index.css'
 import './pwa'
 import { Admin } from './screens/Admin'
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/g/:code/:tab" element={<ClubHome />} />
         <Route path="*" element={<Home />} />
       </Routes>
+      <SavingOverlay />
     </BrowserRouter>
   </StrictMode>,
 )
