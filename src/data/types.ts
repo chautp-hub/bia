@@ -46,6 +46,15 @@ export interface Rules {
   momDouble: boolean
 }
 
+/** Luật mặc định của nhóm, chủ nhóm đặt ở tab Luật. */
+export interface ClubDefaults {
+  rules: Rules
+  /** 1 lá bằng bao nhiêu đồng. */
+  rate?: number
+  split?: 'equal' | 'games'
+  mode?: 'cash' | 'la'
+}
+
 /** Nhóm chơi: gốc của mọi dữ liệu. Ai có mã mời của nhóm là xem và ghi được các buổi của nhóm. */
 export interface Club {
   /** Cũng là mã mời 6 số. */
@@ -60,6 +69,8 @@ export interface Club {
   uids: string[]
   /** Tên tài khoản Google của chủ nhóm (người tạo). Nhóm cũ không có. */
   ownerName?: string
+  /** Luật mặc định của nhóm: buổi mới tự lấy theo, trong buổi vẫn sửa riêng được. */
+  defaults?: ClubDefaults
   updatedAt: number
 }
 

@@ -22,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/g/:code/quan-tri" element={<Admin />} />
         <Route path="/g/:code/thanh-toan" element={<SettleMany />} />
         <Route path="/g/:code/b/:sid/:tab?" element={<SessionScreen />} />
+        <Route path="/g/:code/:tab" element={<ClubHome />} />
         <Route path="*" element={<Home />} />
       </Routes>
     </BrowserRouter>

@@ -14,8 +14,8 @@ function Body({ club }: { club: Club }) {
   const [date, setDate] = useState(today())
   const [title, setTitle] = useState('')
   const [place, setPlace] = useState('')
-  const [rules, setRules] = useState<Rules>(DEFAULT_RULES)
-  const [rate, setRate] = useState(0)
+  const [rules, setRules] = useState<Rules>(club.defaults?.rules ?? DEFAULT_RULES)
+  const [rate, setRate] = useState(club.defaults?.rate ?? 0)
   /** Người đã chọn theo thứ tự bấm: thứ tự này là thứ tự đánh ván đầu. */
   const [picked, setPicked] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -36,6 +36,7 @@ function Body({ club }: { club: Club }) {
         place: place.trim(),
         rules,
         ...(rate ? { rate } : {}),
+        ...(club.defaults?.split || club.defaults?.mode ? { fee: { amount: 0, payer: null, split: club.defaults.split ?? 'equal', mode: club.defaults.mode ?? 'cash' } } : {}),
         groups: [newGroup('A', 'Bàn', players)],
         ended: false,
       })
@@ -64,7 +65,7 @@ function Body({ club }: { club: Club }) {
           </Card>
         </Section>
 
-        <Section title="Luật chơi" right="khoá khi lưu ván đầu">
+        <Section title="Luật chơi" right="theo luật nhóm · khoá khi lưu ván đầu">
           <Card className="p-4">
             <RulesForm value={rules} onChange={setRules} rate={rate} onRate={setRate} />
           </Card>
@@ -73,7 +74,7 @@ function Body({ club }: { club: Club }) {
         <Section title="Người chơi" right={`${picked.length}/${MAX_PLAYERS} · ít nhất ${MIN_PLAYERS}`}>
           {club.members.length === 0 ? (
             <Empty title="Nhóm chưa có thành viên">
-              Thêm thành viên ở <Link to={`/g/${club.id}/quan-tri`}>Quản trị</Link> trước nhé.
+              Thêm thành viên ở tab <Link to={`/g/${club.id}/thanh-vien`}>Thành viên</Link> trước nhé.
             </Empty>
           ) : (
             <>

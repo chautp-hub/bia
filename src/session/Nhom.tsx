@@ -91,7 +91,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
             </div>
           ) : (
             <p className="m-0 text-[0.7647rem] text-muted">
-              Mọi thành viên đã vào buổi. Thêm thành viên mới ở <Link to={`/g/${club.id}/quan-tri`}>Quản trị</Link>.
+              Mọi thành viên đã vào buổi. Thêm thành viên mới ở tab <Link to={`/g/${club.id}/thanh-vien`}>Thành viên</Link> của nhóm.
             </p>
           )}
         </Section>
