@@ -54,7 +54,7 @@ export function AccountPill() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const pill = 'flex h-9 items-center gap-2 rounded-full bg-white/95 pr-3.5 pl-1.5 text-[0.8235rem] font-semibold text-ink shadow-sm'
+  const pill = 'flex h-8 items-center gap-2 rounded-full bg-white/15 pr-3 pl-1 text-[0.8235rem] font-medium text-white'
 
   if (!acc?.google) {
     const login = () => {
@@ -85,18 +85,21 @@ export function AccountPill() {
   const first = (acc.name.trim()[0] ?? 'G').toUpperCase()
   return (
     <div className="relative">
-      <button type="button" aria-label="Tài khoản" aria-expanded={open} className="grid size-9 place-items-center rounded-full bg-white/95 text-[0.9412rem] font-bold text-felt shadow-sm" onClick={() => setOpen(!open)}>
-        {first}
+      <button
+        type="button"
+        aria-label={`Tài khoản ${acc.name}`}
+        aria-expanded={open}
+        className="flex h-8 max-w-[15rem] items-center gap-2 rounded-full bg-white/15 pr-3 pl-1 text-[0.8235rem] font-medium text-white"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-[0.7647rem] font-bold text-felt">{first}</span>
+        <span className="min-w-0 truncate">{acc.name}</span>
+        <span aria-hidden="true" className="text-[0.6471rem] opacity-80">▼</span>
       </button>
       {open && <button type="button" aria-label="Đóng" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setOpen(false)} />}
       {open && (
-        <Card className="absolute top-11 left-0 z-20 flex w-64 flex-col gap-2.5 p-3.5 text-ink">
-          <span className="flex items-center gap-2">
-            <GoogleMark />
-            <span className="min-w-0 flex-1 truncate text-[0.8824rem] font-semibold">{acc.name}</span>
-          </span>
-          <span className="text-[0.7647rem] text-muted">Đã đăng nhập Google · tạo được nhóm mới</span>
-          <button type="button" className="btn-secondary h-10! text-[0.8235rem]!" onClick={() => void signOutGoogle()}>
+        <Card className="absolute top-10 left-0 z-20 overflow-hidden p-0">
+          <button type="button" className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[0.8824rem] font-medium whitespace-nowrap text-danger" onClick={() => void signOutGoogle()}>
             Đăng xuất
           </button>
         </Card>
