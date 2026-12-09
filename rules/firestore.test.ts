@@ -4,9 +4,11 @@
  * GitHub Actions chạy file này cho mọi PR.
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import type { DraftResult, Rules, Session } from '../src/data/types'
+import { changeRules, emptyDraft, finishGame, flipExempt, newGroup, toggleClear, toggleMom, toResults } from '../src/lib/bia'
 
 let env: RulesTestEnvironment
 const CODE = '123456'
@@ -119,6 +121,33 @@ describe('buổi chơi', () => {
     await assertFails(setDoc(ref, session('admin', { rate: '10k' })))
     await assertFails(setDoc(ref, session('admin', { fee: { ...fee, mode: 'vàng' } })))
     await assertFails(setDoc(ref, session('admin', { accountant: 5 })))
+  })
+  it('ghi ván như app: ngoại lệ, luật theo ván, sửa luật giữa buổi, cả bàn móm', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    const ref = doc(db('khach'), 'clubs', CODE, 'sessions', 's5')
+    const P = (id: string, name: string) => ({ id, name, color: '#000' })
+    const rules: Rules = { cards: 9, momFirst: true, momDouble: true, momMul: 2, clearMul: 3, exempt: { toan: { clear: true } } }
+    const g0 = newGroup('A', 'Bàn', [P('chau', 'Châu'), P('jack', 'Jack'), P('toan', 'Toàn'), P('tom', 'Tôm')])
+    await assertSucceeds(setDoc(ref, session('khach', { rules, groups: [g0] })))
+    // Giống store.mutateSession: đọc, sửa, ghi lại trong transaction.
+    const mutate = (fn: (s: Session) => Session) =>
+      runTransaction(db('khach'), async (tx) => {
+        const snap = await tx.get(ref)
+        const { id: _id, ...rest } = fn({ ...(snap.data() as Omit<Session, 'id'>), id: 's5' })
+        tx.set(ref, { ...rest, updatedAt: Date.now() })
+      })
+    const save = (draft: (d: Record<string, DraftResult>, r: Rules) => Record<string, DraftResult>) =>
+      mutate((s) => {
+        const g = s.groups[0]
+        const game = g.games[g.games.length - 1]
+        const r = game.rules ?? s.rules
+        return { ...s, groups: [finishGame(g, toResults(draft(emptyDraft(game.order), r)), r)] }
+      })
+    // Ván 1: Châu thắng, ba người còn lại móm (như ảnh chụp).
+    await assertSucceeds(save((d, r) => ({ ...d, chau: { ...d.chau, n: 0 }, jack: toggleMom(d.jack, r), toan: toggleMom(d.toan, r), tom: toggleMom(d.tom, r) })))
+    // Sửa luật và ngoại lệ giữa buổi, rồi lưu ván 2 có dọn bàn.
+    await assertSucceeds(mutate((s) => changeRules(s, flipExempt({ ...s.rules, momMul: 3 }, 'jack', 'mom'))))
+    await assertSucceeds(save((d) => ({ ...d, jack: toggleClear({ ...d.jack, n: 0 }), chau: { ...d.chau, n: 3 }, toan: { ...d.toan, n: 2 }, tom: { ...d.tom, n: 1 } })))
   })
   it('xoá buổi: chủ nhóm hoặc người tạo buổi', async () => {
     await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
