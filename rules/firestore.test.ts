@@ -77,6 +77,14 @@ describe('buổi chơi', () => {
     await assertSucceeds(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true, paid: ['t', 'h'] })))
     await assertFails(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true, paid: 'tất cả' })))
   })
+  it('tiền bàn: số tiền nguyên, cách chia hợp lệ', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    const ok = { amount: 200000, payer: 't', split: 'equal' }
+    await assertSucceeds(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { fee: ok })))
+    await assertSucceeds(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { fee: { ...ok, payer: null, split: 'games' } })))
+    await assertFails(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { fee: { ...ok, amount: -1 } })))
+    await assertFails(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { fee: { ...ok, split: 'ngẫu nhiên' } })))
+  })
   it('mỗi buổi đúng một bàn, dữ liệu sai dạng bị chặn', async () => {
     const g = session('admin').groups[0]
     await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { groups: [g, { ...g, id: 'B' }] })))

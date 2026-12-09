@@ -53,7 +53,10 @@ service cloud.firestore {
             && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && d.ended is bool
             && d.groups is list && d.groups.size() == 1
-            && (!('paid' in d) || (d.paid is list && d.paid.size() <= 20));
+            && (!('paid' in d) || (d.paid is list && d.paid.size() <= 20))
+            && (!('fee' in d) || (d.fee.amount is int && d.fee.amount >= 0 && d.fee.amount <= 100000000
+              && d.fee.split in ['equal', 'games']
+              && (d.fee.payer == null || d.fee.payer is string)));
         }
 
         allow read: if inClub();

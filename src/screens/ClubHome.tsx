@@ -46,6 +46,7 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
   const { sessions, loading, error } = useSessions(club.id, true)
   const playing = sessions.filter((s) => !s.ended)
   const done = sessions.filter((s) => s.ended)
+  const unpaid = done.filter((s) => !payStatus(s).done).length
   const stats = clubTotals(sessions)
   const nameOf = (id: string) =>
     club.members.find((m) => m.id === id) ?? sessions.flatMap((s) => s.groups.flatMap((g) => g.players)).find((p) => p.id === id) ?? { name: '?', color: '#888' }
@@ -76,6 +77,13 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
 
             {done.length > 0 && (
               <Section title="Đã chơi xong" right={`${done.length} buổi`}>
+                <Link to={`/g/${club.id}/thanh-toan`} className={`flex min-h-[3.2rem] items-center gap-3 rounded-lg px-4 py-2.5 no-underline ${unpaid ? 'felt text-white' : 'border border-edge bg-card text-ink'}`}>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-[0.9412rem] font-semibold">Thanh toán nhiều buổi</span>
+                    <span className={`text-[0.7941rem] ${unpaid ? 'text-white/80' : 'text-muted'}`}>{unpaid ? `${unpaid} buổi còn người chưa thanh toán · gộp lại trả một lần` : 'Các buổi đã thanh toán xong'}</span>
+                  </span>
+                  <span className={unpaid ? 'text-white/80' : 'text-muted'}>›</span>
+                </Link>
                 <SessionList code={club.id} list={done} />
               </Section>
             )}

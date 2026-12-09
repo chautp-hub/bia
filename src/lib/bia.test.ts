@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { addPlayer, checkDraft, clubTotals, currentGame, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -202,5 +202,54 @@ describe('thanh toán sau buổi', () => {
     expect(payStatus(s).done).toBe(true)
     s = togglePaid(s, 'm')
     expect(payStatus(s).open).toEqual(['m'])
+  })
+})
+
+describe('tiền bàn', () => {
+  // Ván 1: Tùng, Hải, Minh. Ván 2: Minh nghỉ, Long vào. Ván 3: cả Tùng, Hải, Long.
+  let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')])
+  g = finishGame(g, { t: R(0), h: R(2), m: R(1) }, RULES)
+  g = addPlayer(removePlayer(g, 'm'), P('l', 'Long'))
+  g = finishGame(g, Object.fromEntries(currentGame(g).order.map((id, i) => [id, R(i === 0 ? 0 : 1)])), RULES)
+  g = finishGame(g, Object.fromEntries(currentGame(g).order.map((id, i) => [id, R(i === 0 ? 0 : 1)])), RULES)
+  const mk = (fee: Session['fee']): Session => ({ id: 's', club: '123456', title: 's', place: '', date: '2026-12-09', rules: RULES, groups: [g], ended: true, createdBy: 'u', updatedAt: 0, fee })
+  it('chia đều cho người có chơi, làm tròn nghìn, tổng đúng bằng tiền bàn', () => {
+    const sh = feeShares(mk({ amount: 200000, payer: null, split: 'equal' }))
+    expect(Object.keys(sh).sort()).toEqual(['h', 'l', 'm', 't'])
+    expect(Object.values(sh).every((v) => v % 1000 === 0)).toBe(true)
+    expect(Object.values(sh).reduce((a, b) => a + b, 0)).toBe(200000)
+  })
+  it('chia theo số ván: Tùng, Hải 3 ván, Long 2 ván, Minh 1 ván', () => {
+    expect(feeShares(mk({ amount: 180000, payer: null, split: 'games' }))).toEqual({ t: 60000, h: 60000, l: 40000, m: 20000 })
+  })
+  it('người trả tiền bàn được nhận lại phần người khác; ai có tiền bàn cũng phải thanh toán', () => {
+    const s = mk({ amount: 180000, payer: 'm', split: 'games' })
+    expect(feeMoney(s)).toEqual({ t: -60000, h: -60000, l: -40000, m: 160000 })
+    const p = payStatus(s)
+    expect(p.due.sort()).toEqual(['h', 'l', 'm', 't'])
+    expect(p.moneyLeft).toBe(160000)
+  })
+})
+
+describe('thanh toán nhiều buổi', () => {
+  const mk = (id: string, res: Record<string, Result>, extra: Partial<Session> = {}): Session => {
+    const g = finishGame(newGroup('A', 'Bàn', Object.keys(res).map((k) => P(k, k))), res, RULES)
+    return { id, club: '123456', title: id, place: '', date: '2026-12-09', rules: RULES, groups: [g], ended: true, createdBy: 'u', updatedAt: 0, ...extra }
+  }
+  const a = mk('a', { t: R(0), h: R(3) }, { fee: { amount: 100000, payer: 't', split: 'equal' } })
+  const b = mk('b', { h: R(0), t: R(1), m: R(2) })
+  it('cộng lá và tiền bàn của các buổi đã chọn', () => {
+    const c = combinePay([a, b])
+    expect(c.la).toEqual({ t: 2, h: 0, m: -2 })
+    expect(c.money).toEqual({ t: 50000, h: -50000, m: 0 })
+    expect(c.sessionsOf).toEqual({ t: ['a', 'b'], h: ['a', 'b'], m: ['b'] })
+  })
+  it('đánh dấu một người ở mọi buổi; buổi đã trả rồi thì không cộng nữa', () => {
+    const marked = [a, b].map((s) => setPaid(s, 'h', true))
+    expect(marked.every((s) => payStatus(s).paid.has('h'))).toBe(true)
+    expect(combinePay(marked).isDone('h')).toBe(true)
+    const c = combinePay([setPaid(a, 't', true), b])
+    expect(c.la.t).toBe(-1)
+    expect(c.money.t).toBe(0)
   })
 })
