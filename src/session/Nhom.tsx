@@ -30,6 +30,11 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   return (
     <>
       <h1 className="display m-0 text-[1.6471rem] leading-tight font-bold">Người & luật</h1>
+      {rLocked && !s.ended && (
+        <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.7647rem] text-amber-ink">
+          Sửa luật hoặc ngoại lệ lúc này chỉ áp cho ván {gi + 1} trở đi. {gi} ván đã lưu giữ nguyên kết quả theo luật lúc chơi.
+        </p>
+      )}
 
       <Section title={`Đang chơi ván ${gi + 1}`} right={`${order.length}/${MAX_PLAYERS}`}>
         <Card className="overflow-hidden">
@@ -116,11 +121,6 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
       )}
 
       <Section title="Luật chơi" right={s.ended ? 'buổi đã xong' : rLocked ? `sửa thì áp từ ván ${gi + 1}` : undefined}>
-        {rLocked && !s.ended && (
-          <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.7647rem] text-amber-ink">
-            Sửa luật hoặc ngoại lệ lúc này chỉ áp cho ván {gi + 1} trở đi. {gi} ván đã lưu giữ nguyên kết quả theo luật lúc chơi.
-          </p>
-        )}
         <Card className="p-4">
           <RulesForm
             value={s.rules}
