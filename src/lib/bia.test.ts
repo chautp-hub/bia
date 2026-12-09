@@ -139,6 +139,12 @@ describe('nhập kết quả', () => {
     expect(toggleMom({ ...base, n: 2 }, RULES)).toEqual({ ...base, n: 5, m: true })
     expect(toggleMom({ ...base, n: 5, m: true }, RULES)).toEqual({ ...base, n: null, m: false })
   })
+  it('móm thì xoá lỗ 10 chung, lỗ 10 riêng về 0', () => {
+    const holes = { ...base, n: 3, c: 2, r: 1 }
+    expect(toggleMom(holes, RULES)).toEqual({ n: 5, m: true, c: 0, r: 0 })
+    expect(setCards(holes, 5, RULES)).toEqual({ n: 5, m: true, c: 0, r: 0 })
+    expect(setCards(holes, 4, RULES)).toEqual({ ...holes, n: 4 })
+  })
   it('bắt nhập đủ, không quá số lá chia, đúng một người thắng', () => {
     expect(checkDraft(['a', 'b'], { a: { ...base, n: 0 }, b: { ...base, n: null } }, RULES, name)).toMatch('B')
     expect(checkDraft(['a', 'b'], { a: { ...base, n: 0 }, b: { ...base, n: 6 } }, RULES, name)).toMatch('nhiều hơn 5')
@@ -341,6 +347,17 @@ describe('clubStats', () => {
     expect(st.games).toBe(1)
     expect(st.people.m).toBeUndefined()
     expect(st.best).toEqual({ id: 'h', la: 4, date: '2026-12-02' })
+  })
+  it('số buổi từng người; lá bàn chỉ tính buổi quy tiền bàn ra lá', () => {
+    const st = clubStats([s1, s2])
+    expect(st.people.t.sessions).toBe(2)
+    expect(st.people.m.sessions).toBe(1)
+    expect(st.people.t.feeLa).toBe(0)
+    // Buổi 2 quy ra lá: 60.000đ, 1 lá = 10.000đ, Tùng trả quán: Hải góp 3 lá cho Tùng.
+    const s3: Session = { ...s2, rate: 10000, fee: { amount: 60000, payer: 't', split: 'equal', mode: 'la' } }
+    const st2 = clubStats([s1, s3])
+    expect(st2.people.t.feeLa).toBe(3)
+    expect(st2.people.h.feeLa).toBe(-3)
   })
 })
 describe('thanh toán sau buổi', () => {
