@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useSessions } from '../data/store'
+import { InstallPill } from '../InstallGuide'
 import type { Club, Session } from '../data/types'
 import { clubTotals, payStatus, started } from '../lib/bia'
 import { viDate } from '../lib/dates'
@@ -57,7 +58,7 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title={club.name} code={club.id} sub={`${club.members.length} thành viên · ${sessions.length} buổi chơi`} />
-      <main className="flex flex-col gap-5 px-5 pt-4 pb-10">
+      <main className="flex flex-col gap-5 px-5 pt-4 pb-28">
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <Link to={`/g/${club.id}/them`} className="btn-primary no-underline">
             + Thêm buổi chơi
@@ -109,6 +110,7 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
           </>
         )}
       </main>
+      <InstallPill />
     </div>
   )
 }
