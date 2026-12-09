@@ -124,14 +124,15 @@ describe('buổi chơi', () => {
   })
   it('ghi ván như app: ngoại lệ, luật theo ván, sửa luật giữa buổi, cả bàn móm', async () => {
     await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
-    const ref = doc(db('khach'), 'clubs', CODE, 'sessions', 's5')
+    const kdb = db('khach')
+    const ref = doc(kdb, 'clubs', CODE, 'sessions', 's5')
     const P = (id: string, name: string) => ({ id, name, color: '#000' })
     const rules: Rules = { cards: 9, momFirst: true, momDouble: true, momMul: 2, clearMul: 3, exempt: { toan: { clear: true } } }
     const g0 = newGroup('A', 'Bàn', [P('chau', 'Châu'), P('jack', 'Jack'), P('toan', 'Toàn'), P('tom', 'Tôm')])
     await assertSucceeds(setDoc(ref, session('khach', { rules, groups: [g0] })))
     // Giống store.mutateSession: đọc, sửa, ghi lại trong transaction.
     const mutate = (fn: (s: Session) => Session) =>
-      runTransaction(db('khach'), async (tx) => {
+      runTransaction(kdb, async (tx) => {
         const snap = await tx.get(ref)
         const { id: _id, ...rest } = fn({ ...(snap.data() as Omit<Session, 'id'>), id: 's5' })
         tx.set(ref, { ...rest, updatedAt: Date.now() })
