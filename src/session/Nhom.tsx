@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { backend, updateGroup, updateSession, useUid } from '../data/store'
 import type { Club, Group, Player, Session } from '../data/types'
-import { addPlayer, currentGame, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, removePlayer, rulesLocked, totals } from '../lib/bia'
+import { addPlayer, changeRules, currentGame, exemptText, flipExempt, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, removePlayer, rulesLocked, totals } from '../lib/bia'
 import { Avatar, Card, Row, Section } from '../ui'
+import { ExemptButton, ExemptPanel } from './Exempt'
 import { RulesForm } from './RulesForm'
 
 /** Tab "Người & luật": ai đang chơi, ai nghỉ, thêm người giữa buổi (từ thành viên nhóm), luật, kết thúc buổi. */
@@ -11,6 +12,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const [err, setErr] = useState('')
   const [ending, setEnding] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [opened, setOpened] = useState<string | null>(null)
   const uid = useUid()
   const canDelete = !!uid && (club.admins.includes(uid) || s.createdBy === uid)
   const nav = useNavigate()
@@ -32,20 +34,37 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
 
       <Section title={`Đang chơi ván ${gi + 1}`} right={`${order.length}/${MAX_PLAYERS}`}>
         <Card className="overflow-hidden">
-          {playing.map((p) => (
-            <Row key={p.id}>
-              <Avatar p={p} size={28} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium">{p.name}</span>
-                {gi > 0 && <span className="text-[0.7647rem] text-muted">{record(p.id)}</span>}
-              </span>
-              {!s.ended && (
-                <button onClick={() => run((x) => removePlayer(x, p.id))} className="px-1 text-[0.8235rem] font-semibold text-danger">
-                  {hasPlayed(g, p.id) ? 'Nghỉ' : 'Bỏ'}
-                </button>
-              )}
-            </Row>
-          ))}
+          {playing.map((p) => {
+            const ex = s.rules.exempt?.[p.id]
+            const open = opened === p.id && !s.ended
+            const sub = [gi > 0 ? record(p.id) : '', exemptText(s.rules, p.id)].filter(Boolean).join(' · ')
+            return (
+              <div key={p.id} className="border-b border-hairline last:border-b-0">
+                <Row className="border-b-0">
+                  <Avatar p={p} size={28} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium">{p.name}</span>
+                    {sub && <span className="text-[0.7647rem] text-muted">{sub}</span>}
+                  </span>
+                  {!s.ended && <ExemptButton name={p.name} ex={ex} open={open} onClick={() => setOpened(open ? null : p.id)} />}
+                  {!s.ended && (
+                    <button onClick={() => run((x) => removePlayer(x, p.id))} className="px-1 text-[0.8235rem] font-semibold text-danger">
+                      {hasPlayed(g, p.id) ? 'Nghỉ' : 'Bỏ'}
+                    </button>
+                  )}
+                </Row>
+                {open && (
+                  <ExemptPanel
+                    name={p.name}
+                    ex={ex}
+                    rules={s.rules}
+                    note={gi > 0 ? 'Chỉ áp từ ván đang chơi.' : undefined}
+                    onFlip={(k) => catchErr(updateSession(s, (x) => changeRules(x, flipExempt(x.rules, p.id, k))))}
+                  />
+                )}
+              </div>
+            )
+          })}
           {playing.length === 0 && <Row className="text-[0.8235rem] text-muted">Chưa có ai chơi.</Row>}
         </Card>
         {!s.ended && order.length < MIN_PLAYERS && <p className="m-0 text-[0.7647rem] text-amber-ink">Cần ít nhất {MIN_PLAYERS} người mới chơi được ván {gi + 1}.</p>}
@@ -97,12 +116,17 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
         </Section>
       )}
 
-      <Section title="Luật chơi" right={rLocked ? 'đã khoá' : 'sửa được tới khi lưu ván đầu'}>
+      <Section title="Luật chơi" right={s.ended ? 'buổi đã xong' : rLocked ? `sửa thì áp từ ván ${gi + 1}` : undefined}>
+        {rLocked && !s.ended && (
+          <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.7647rem] text-amber-ink">
+            Sửa luật hoặc ngoại lệ lúc này chỉ áp cho ván {gi + 1} trở đi. {gi} ván đã lưu giữ nguyên kết quả theo luật lúc chơi.
+          </p>
+        )}
         <Card className="p-4">
           <RulesForm
             value={s.rules}
-            disabled={rLocked}
-            onChange={(rules) => catchErr(updateSession(s, (x) => (rulesLocked(x.groups) ? x : { ...x, rules })))}
+            disabled={s.ended}
+            onChange={(rules) => catchErr(updateSession(s, (x) => changeRules(x, { ...rules, ...(x.rules.exempt ? { exempt: x.rules.exempt } : {}) })))}
             rate={s.rate}
             onRate={(rate) => catchErr(updateSession(s, (x) => ({ ...x, rate })))}
           />

@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { backend } from '../data/store'
 import type { Club, Exempt, Rules } from '../data/types'
-import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, momMul, newGroup } from '../lib/bia'
+import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup } from '../lib/bia'
 import { today, viDate } from '../lib/dates'
+import { ExemptButton, ExemptPanel } from '../session/Exempt'
 import { RulesForm } from '../session/RulesForm'
-import { Avatar, Card, Chip, Empty, Field, inputCls, Row, Section } from '../ui'
+import { Avatar, Card, Empty, Field, inputCls, Row, Section } from '../ui'
 import { ClubLoader, FeltHeader } from './ClubParts'
 
 /** Một buổi = một bàn. Chơi nhiều bàn cùng lúc thì thêm nhiều buổi cùng ngày. */
@@ -81,7 +82,7 @@ function Body({ club }: { club: Club }) {
           </Card>
         </Section>
 
-        <Section title="Luật chơi" right="theo luật nhóm · khoá khi lưu ván đầu">
+        <Section title="Luật chơi" right="theo luật nhóm · sửa được trong buổi">
           <Card className="p-4">
             <RulesForm value={rules} onChange={setRules} rate={rate} onRate={setRate} />
           </Card>
@@ -100,7 +101,6 @@ function Body({ club }: { club: Club }) {
                   const on = order > 0
                   const full = !on && picked.length >= MAX_PLAYERS
                   const ex = exempt[m.id] ?? {}
-                  const hasEx = on && (ex.mom || ex.clear)
                   const open = on && opened === m.id
                   const flip = (k: keyof Exempt) => setExempt((cur) => ({ ...cur, [m.id]: { ...cur[m.id], [k]: !cur[m.id]?.[k] } }))
                   return (
@@ -115,17 +115,7 @@ function Body({ club }: { club: Club }) {
                           </span>
                         )}
                       </span>
-                      {on && (
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          aria-label={`Ngoại lệ cho ${m.name}`}
-                          onClick={() => setOpened(open ? null : m.id)}
-                          className={`h-9 shrink-0 rounded-md border px-2.5 text-[0.8235rem] font-semibold ${hasEx ? 'border-amber-ink bg-amber-soft text-amber-ink' : 'border-edge-strong bg-card text-ink'}`}
-                        >
-                          Ngoại lệ{hasEx ? ' •' : ''}
-                        </button>
-                      )}
+                      {on && <ExemptButton name={m.name} ex={ex} open={open} onClick={() => setOpened(open ? null : m.id)} />}
                       <button
                         type="button"
                         aria-pressed={on}
@@ -137,19 +127,7 @@ function Body({ club }: { club: Club }) {
                         {on ? '✓ Chơi' : 'Chơi'}
                       </button>
                     </Row>
-                    {open && (
-                      <div className="flex flex-col gap-2 bg-felt-soft/50 px-4 pt-1 pb-3">
-                        <span className="text-[0.7647rem] text-muted">Riêng {m.name}: bấm luật nào thì luật đó không tính khi người này thua, và cả khi người này thắng.</span>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Chip active={!!ex.mom} onClick={() => flip('mom')}>
-                            {ex.mom ? 'Móm: không nhân' : `Móm: nhân ${momMul(rules)}`}
-                          </Chip>
-                          <Chip active={!!ex.clear} onClick={() => flip('clear')}>
-                            {ex.clear ? 'Dọn bàn: không nhân' : `Dọn bàn: nhân ${rules.clearMul ?? 1}`}
-                          </Chip>
-                        </div>
-                      </div>
-                    )}
+                    {open && <ExemptPanel name={m.name} ex={ex} rules={rules} onFlip={flip} />}
                     </div>
                   )
                 })}

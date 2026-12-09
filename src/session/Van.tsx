@@ -8,9 +8,10 @@ import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Tit
 export function Van({ s, g }: { s: Session; g: Group }) {
   const [rawDraft, setDraft] = useState<Record<string, DraftResult> | null>(null)
   const [err, setErr] = useState('')
-  const rules = s.rules
   const gi = g.games.length - 1
   const game = g.games[gi]
+  // Ván mở lại để sửa thì tính theo luật lúc chơi ván đó.
+  const rules = game.rules ?? s.rules
   const prev = g.games[gi - 1]
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
   const player = (id: string) => g.players.find((p) => p.id === id) ?? { name: '?', color: '#888' }

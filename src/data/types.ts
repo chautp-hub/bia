@@ -27,6 +27,8 @@ export interface Game {
   order: string[]
   /** null khi ván chưa kết thúc. */
   res: Record<string, Result> | null
+  /** Luật lúc lưu ván. Sửa luật giữa buổi chỉ áp cho ván sau; ván đã lưu tính theo luật này. Ván cũ không có thì theo luật buổi. */
+  rules?: Rules
 }
 
 /** Người chơi và các ván của một buổi (mỗi buổi đúng một bàn). */
