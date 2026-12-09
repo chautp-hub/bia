@@ -74,7 +74,7 @@ export function AccountPill() {
           {busy ? 'Đang mở…' : 'Đăng nhập'}
         </button>
         {err && (
-          <Card className="absolute top-11 right-0 z-20 w-64 p-3 text-[0.8235rem] text-danger">
+          <Card className="absolute top-11 left-0 z-20 w-64 p-3 text-[0.8235rem] text-danger">
             {err}
           </Card>
         )}
@@ -90,7 +90,7 @@ export function AccountPill() {
       </button>
       {open && <button type="button" aria-label="Đóng" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setOpen(false)} />}
       {open && (
-        <Card className="absolute top-11 right-0 z-20 flex w-64 flex-col gap-2.5 p-3.5 text-ink">
+        <Card className="absolute top-11 left-0 z-20 flex w-64 flex-col gap-2.5 p-3.5 text-ink">
           <span className="flex items-center gap-2">
             <GoogleMark />
             <span className="min-w-0 flex-1 truncate text-[0.8824rem] font-semibold">{acc.name}</span>
