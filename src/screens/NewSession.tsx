@@ -139,7 +139,7 @@ function Body({ club }: { club: Club }) {
                     </Row>
                     {open && (
                       <div className="flex flex-col gap-2 bg-felt-soft/50 px-4 pt-1 pb-3">
-                        <span className="text-[0.7647rem] text-muted">Riêng {m.name}: bấm luật nào thì người này không bị nhân hệ số luật đó.</span>
+                        <span className="text-[0.7647rem] text-muted">Riêng {m.name}: bấm luật nào thì luật đó không tính khi người này thua, và cả khi người này thắng.</span>
                         <div className="grid grid-cols-2 gap-2">
                           <Chip active={!!ex.mom} onClick={() => flip('mom')}>
                             {ex.mom ? 'Móm: không nhân' : `Móm: nhân ${momMul(rules)}`}

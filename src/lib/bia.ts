@@ -63,12 +63,19 @@ export function victimOf(order: string[], p: string): string {
 /**
  * Số lá người thua mất cho người thắng. Người móm: số lá ở ô (ít nhất số lá chia, được tăng thêm) nhân hệ số móm.
  * Người thắng dọn bàn (`clear`): số lá của mọi người nhân hệ số dọn bàn, người móm cũng chỉ nhân hệ số dọn bàn.
+ * Ngoại lệ (`rules.exempt`) áp cho cả hai phía: người thua được miễn thì không bị nhân, người thắng được miễn
+ * thì cũng không được nhân (người miễn dọn bàn thắng thì không tính dọn bàn; người miễn móm thắng thì móm không nhân).
  */
-export function lossOf(r: Result, rules: Rules, clear = false, id?: string): number {
-  // Ngoại lệ của từng người: không nhân hệ số móm, hoặc không nhân hệ số dọn bàn.
+export function lossOf(r: Result, rules: Rules, clear = false, id?: string, winner?: string): number {
   const ex = id ? rules.exempt?.[id] : undefined
-  if (clear && !ex?.clear) return r.n * (rules.clearMul ?? 1)
-  return r.m && !ex?.mom ? r.n * momMul(rules) : r.n
+  const wx = winner ? rules.exempt?.[winner] : undefined
+  if (clear && !ex?.clear && !wx?.clear) return r.n * (rules.clearMul ?? 1)
+  return r.m && !ex?.mom && !wx?.mom ? r.n * momMul(rules) : r.n
+}
+
+/** Người thắng có được tính dọn bàn không: phải bấm Dọn bàn và không được miễn dọn bàn. */
+export function clearsTable(res: Record<string, Result>, w: string, rules: Rules) {
+  return !!res[w]?.d && !rules.exempt?.[w]?.clear
 }
 
 /** Số lá lớn nhất nhập được cho người móm (cả bộ bài). */
@@ -79,10 +86,10 @@ export function scoreGame(order: string[], res: Record<string, Result>, rules: R
   const N = order.length
   const d: Record<string, number> = Object.fromEntries(order.map((id) => [id, 0]))
   const w = winnerOf(order, res)
-  const clear = !!res[w].d
+  const clear = clearsTable(res, w, rules)
   for (const p of order) {
     if (p === w) continue
-    const loss = lossOf(res[p], rules, clear, p)
+    const loss = lossOf(res[p], rules, clear, p, w)
     d[p] -= loss
     d[w] += loss
   }
