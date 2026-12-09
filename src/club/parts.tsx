@@ -1,7 +1,7 @@
 import { Link, NavLink } from 'react-router'
 import { canCreateSession, useAccount } from '../data/account'
 import type { Club, Player, Session } from '../data/types'
-import { payStatus, totals } from '../lib/bia'
+import { payStatus, playBalance } from '../lib/bia'
 import { Avatar, Card } from '../ui'
 
 /** Nút thêm buổi: chỉ tài khoản Google tạo được buổi; chỉ có mã mời thì chỉ xem. */
@@ -71,8 +71,7 @@ export function Balls({ people, max = 5 }: { people: Pick<Player, 'name' | 'colo
 
 /** Người nhiều lá nhất của buổi, nếu đã có ván. */
 function leader(s: Session) {
-  const bal: Record<string, number> = {}
-  for (const g of s.groups) for (const [id, v] of Object.entries(totals(g, s.rules).balance)) bal[id] = (bal[id] ?? 0) + v
+  const bal = playBalance(s)
   const top = Object.entries(bal).sort((a, b) => b[1] - a[1])[0]
   if (!top || top[1] <= 0) return null
   const p = s.groups.flatMap((g) => g.players).find((x) => x.id === top[0])

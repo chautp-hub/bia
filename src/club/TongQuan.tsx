@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { Club, Player, Session } from '../data/types'
-import { clubStats, payStatus, totals } from '../lib/bia'
+import { clubStats, payStatus, playBalance } from '../lib/bia'
 import { today, viDate } from '../lib/dates'
 import { Avatar, Balance, Card, Empty, Row, Section } from '../ui'
 import { AddSessionButton, Balls, monthStart, PayBadge, personOf, played, Stat, useCreator } from './parts'
@@ -31,7 +31,7 @@ function Creator({ s, club, dark }: { s: Session; club: Club; dark?: boolean }) 
 /** Buổi đang chơi: thẻ nỉ xanh nổi bật, ván thứ mấy, lá từng người, người tạo, nút vào bàn. */
 function Playing({ club, s }: { club: Club; s: Session }) {
   const g = s.groups[0]
-  const bal = totals(g, s.rules).balance
+  const bal = playBalance(s)
   const order = [...g.players].sort((a, b) => (bal[b.id] ?? 0) - (bal[a.id] ?? 0))
   const n = played(s)
   const sub = [s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
@@ -78,8 +78,7 @@ function Playing({ club, s }: { club: Club; s: Session }) {
 /** Buổi đã chơi xong gần nhất: ô ngày, tên, số ván, người nhất, người tạo, tình trạng thanh toán. */
 function LastSession({ club, s, name }: { club: Club; s: Session; name: Who }) {
   const [, m, d] = s.date.split('-')
-  const t = totals(s.groups[0], s.rules)
-  const top = Object.entries(t.balance).sort((a, b) => b[1] - a[1])[0]
+  const top = Object.entries(playBalance(s)).sort((a, b) => b[1] - a[1])[0]
   const people = s.groups.flatMap((g) => g.players)
   return (
     <Link to={`/g/${club.id}/b/${s.id}`} className="no-underline text-ink">

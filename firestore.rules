@@ -74,6 +74,7 @@ service cloud.firestore {
             && d.ended is bool
             && d.groups is list && d.groups.size() == 1
             && (!('paid' in d) || (d.paid is list && d.paid.size() <= 20))
+            && (!('paper' in d) || (d.paper is map && d.paper.size() <= 20))
             && (!('fee' in d) || (d.fee.amount is int && d.fee.amount >= 0 && d.fee.amount <= 100000000
               && d.fee.split in ['equal', 'games']
               && (d.fee.payer == null || d.fee.payer is string)

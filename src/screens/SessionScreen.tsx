@@ -5,6 +5,7 @@ import type { Club } from '../data/types'
 import { describeRules } from '../lib/bia'
 import { viDate } from '../lib/dates'
 import { BangLa } from '../session/BangLa'
+import { Giay } from '../session/Giay'
 import { Nhom } from '../session/Nhom'
 import { Van } from '../session/Van'
 import { Empty } from '../ui'
@@ -57,8 +58,8 @@ function Body({ club }: { club: Club }) {
         {tab === 'bang-la' ? (
           <BangLa s={session} g={group} />
         ) : tab === 'giay' ? (
-          // Chơi giấy: chưa làm, để trống chờ yêu cầu.
-          <Empty title="Chơi giấy">Sắp có.</Empty>
+          // Đổi bảng đã lưu (máy khác lưu) thì nạp lại ô nhập.
+          <Giay key={JSON.stringify(session.paper ?? {})} s={session} g={group} />
         ) : tab === 'ban' ? (
           <Nhom s={session} g={group} club={club} />
         ) : (
