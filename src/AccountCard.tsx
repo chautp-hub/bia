@@ -45,26 +45,62 @@ export function GoogleButton({ label = 'Đăng nhập bằng Google' }: { label?
   )
 }
 
-/** Thẻ tài khoản ở màn đầu: đã đăng nhập thì hiện tên, chưa thì có nút đăng nhập. */
-export function AccountCard() {
+/**
+ * Tài khoản ở góc trên màn đầu. Chưa đăng nhập: nút nhỏ "Đăng nhập". Đã đăng nhập: chữ cái đầu,
+ * bấm vào mở thẻ nhỏ có email và nút đăng xuất.
+ */
+export function AccountPill() {
   const acc = useAccount()
-  if (acc?.google)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const pill = 'flex h-9 items-center gap-2 rounded-full bg-white/95 pr-3.5 pl-1.5 text-[0.8235rem] font-semibold text-ink shadow-sm'
+
+  if (!acc?.google) {
+    const login = () => {
+      if (inAppBrowser()) return setErr('Google không cho đăng nhập trong Zalo / Facebook. Bấm ⋯ rồi mở bằng Safari hoặc Chrome.')
+      setBusy(true)
+      setErr('')
+      signInGoogle()
+        .catch((e: Error) => setErr(e.message))
+        .finally(() => setBusy(false))
+    }
     return (
-      <Card className="flex items-center gap-3 px-4 py-3">
-        <GoogleMark />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[0.9412rem] font-semibold">{acc.name}</span>
-          <span className="text-[0.7647rem] text-muted">Đã đăng nhập · tạo được nhóm mới</span>
-        </span>
-        <button type="button" className="text-[0.8235rem] font-semibold text-muted underline" onClick={() => void signOutGoogle()}>
-          Đăng xuất
+      <div className="relative">
+        <button type="button" className={pill} disabled={busy} onClick={login}>
+          <span className="grid size-6 place-items-center rounded-full bg-white">
+            <GoogleMark />
+          </span>
+          {busy ? 'Đang mở…' : 'Đăng nhập'}
         </button>
-      </Card>
+        {err && (
+          <Card className="absolute top-11 right-0 z-20 w-64 p-3 text-[0.8235rem] text-danger">
+            {err}
+          </Card>
+        )}
+      </div>
     )
+  }
+
+  const first = (acc.name.trim()[0] ?? 'G').toUpperCase()
   return (
-    <div className="flex flex-col gap-1.5">
-      <GoogleButton />
-      <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Chỉ cần đăng nhập nếu muốn tạo nhóm. Vào nhóm của người khác thì chỉ cần mã mời.</p>
+    <div className="relative">
+      <button type="button" aria-label="Tài khoản" aria-expanded={open} className="grid size-9 place-items-center rounded-full bg-white/95 text-[0.9412rem] font-bold text-felt shadow-sm" onClick={() => setOpen(!open)}>
+        {first}
+      </button>
+      {open && <button type="button" aria-label="Đóng" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setOpen(false)} />}
+      {open && (
+        <Card className="absolute top-11 right-0 z-20 flex w-64 flex-col gap-2.5 p-3.5 text-ink">
+          <span className="flex items-center gap-2">
+            <GoogleMark />
+            <span className="min-w-0 flex-1 truncate text-[0.8824rem] font-semibold">{acc.name}</span>
+          </span>
+          <span className="text-[0.7647rem] text-muted">Đã đăng nhập Google · tạo được nhóm mới</span>
+          <button type="button" className="btn-secondary h-10! text-[0.8235rem]!" onClick={() => void signOutGoogle()}>
+            Đăng xuất
+          </button>
+        </Card>
+      )}
     </div>
   )
 }

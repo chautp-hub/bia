@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { AccountCard } from '../AccountCard'
+import { AccountPill } from '../AccountCard'
 import { useAccount } from '../data/account'
 import { recentClubs } from '../data/store'
 import { InstallRow } from '../InstallGuide'
@@ -36,12 +36,17 @@ export function Home() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <header className="felt flex items-end gap-3 px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-5 text-white">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="display m-0 text-[2.2rem] leading-none font-bold">Sổ ván bi-a bài</h1>
-          <p className="m-0 mt-1.5 text-[0.8824rem] text-[#cfe3d7]">Tự xếp thứ tự đánh, tự cộng lá cho cả nhóm.</p>
+      <header className="felt flex flex-col gap-2 px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-5 text-white">
+        <div className="flex justify-end pt-2">
+          <AccountPill />
         </div>
-        <HeaderArt />
+        <div className="flex items-end gap-3">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 className="display m-0 text-[2.2rem] leading-none font-bold">Sổ ván bi-a bài</h1>
+            <p className="m-0 mt-1.5 text-[0.8824rem] text-[#cfe3d7]">Tự xếp thứ tự đánh, tự cộng lá cho cả nhóm.</p>
+          </div>
+          <HeaderArt />
+        </div>
       </header>
       <div className="rail" />
       <main className="flex flex-col gap-5 px-5 pt-5 pb-10">
@@ -59,7 +64,14 @@ export function Home() {
               ))}
             </Card>
           ) : (
-            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi, hoặc đăng nhập Google để tạo nhóm mới.</p>
+            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi ở bên dưới.</p>
+          )}
+          {acc?.google ? (
+            <Link to="/tao-nhom" className="btn-secondary no-underline">
+              + Tạo nhóm mới
+            </Link>
+          ) : (
+            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Muốn tạo nhóm riêng thì bấm Đăng nhập ở góc trên. Vào nhóm của người khác chỉ cần mã mời.</p>
           )}
         </Section>
 
@@ -78,14 +90,6 @@ export function Home() {
           </form>
         </Section>
 
-        <Section title="Tài khoản">
-          <AccountCard />
-          {acc?.google && (
-            <Link to="/tao-nhom" className="btn-secondary no-underline">
-              + Tạo nhóm mới
-            </Link>
-          )}
-        </Section>
         <InstallRow />
         {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa chia sẻ mã mời cho máy khác được.</Empty>}
       </main>
