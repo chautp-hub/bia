@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -166,11 +166,6 @@ describe('vòng đời nhóm', () => {
     expect(g.games).toHaveLength(2)
     expect(g.games[1].order).toEqual(['t', 'h'])
   })
-  it('hoàn tác trả lại kết quả cũ', () => {
-    const u = undoGame(g)
-    expect(u?.res).toEqual({ h: R(2), t: R(0) })
-    expect(u?.group.games).toHaveLength(1)
-  })
   it('tổng và gộp nợ', () => {
     const t = totals(g, RULES)
     expect(t.balance).toEqual({ t: 2, h: -2 })
@@ -199,6 +194,40 @@ describe('lưu lặp, xoá ván', () => {
   })
 })
 
+describe('sửa ván đã lưu', () => {
+  const three = () => newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')])
+  it('sửa ván vừa lưu: đổi kết quả, xếp lại thứ tự ván đang chơi', () => {
+    let g = finishGame(three(), { t: R(0), h: R(2), m: R(4) }, RULES)
+    expect(g.games[1].order).toEqual(['t', 'h', 'm'])
+    g = editGame(g, 0, { t: R(3), h: R(0), m: R(1) }, RULES, JSON.stringify(g.games[0].res))
+    expect(g.games).toHaveLength(2)
+    expect(g.games[0].res).toEqual({ t: R(3), h: R(0), m: R(1) })
+    expect(g.games[1].order).toEqual(['h', 'm', 't'])
+    expect(totals(g, RULES).balance).toEqual({ t: -3, h: 4, m: -1 })
+  })
+  it('đã đổi tay thứ tự ván đang chơi thì giữ nguyên', () => {
+    let g = finishGame(three(), { t: R(0), h: R(2), m: R(4) }, RULES)
+    g = swap(g, 1, 2)
+    g = editGame(g, 0, { t: R(3), h: R(0), m: R(1) }, RULES)
+    expect(g.games[1].order).toEqual(['t', 'm', 'h'])
+  })
+  it('sửa ván cũ hơn: các ván sau giữ nguyên', () => {
+    let g = finishGame(three(), { t: R(0), h: R(2), m: R(4) }, RULES)
+    g = finishGame(g, { t: R(0), h: R(1), m: R(1) }, RULES)
+    const order = g.games[2].order
+    g = editGame(g, 0, { t: R(1), h: R(0), m: R(4) }, RULES)
+    expect(g.games[1].res).toEqual({ t: R(0), h: R(1), m: R(1) })
+    expect(g.games[2].order).toEqual(order)
+  })
+  it('ván đã bị sửa hoặc xoá ở máy khác thì báo lỗi, không ghi đè', () => {
+    let g = finishGame(three(), { t: R(0), h: R(2), m: R(4) }, RULES)
+    const before = JSON.stringify(g.games[0].res)
+    g = editGame(g, 0, { t: R(0), h: R(3), m: R(4) }, RULES)
+    expect(() => editGame(g, 0, { t: R(1), h: R(0), m: R(4) }, RULES, before)).toThrow(GameChanged)
+    expect(() => editGame(g, 1, { t: R(1), h: R(0), m: R(4) }, RULES)).toThrow(GameChanged)
+  })
+})
+
 describe('sửa luật giữa buổi', () => {
   it('ván đã lưu giữ luật cũ, ván sau theo luật mới; mở lại ván cũ vẫn giữ luật cũ', () => {
     const mom2: Rules = { ...RULES, cards: 9, momMul: 2 }
@@ -213,8 +242,8 @@ describe('sửa luật giữa buổi', () => {
     expect(s.groups[0].games[0].rules?.momMul).toBe(2)
     let g2 = finishGame(s.groups[0], { t: R(0), h: R(9, true) }, s.rules)
     expect(totals(g2, s.rules).balance).toEqual({ t: 27, h: -27 })
-    // Mở lại ván 2 rồi lưu lại: vẫn luật lúc chơi (×1) dù luật buổi đổi tiếp.
-    g2 = finishGame(undoGame(g2)!.group, { t: R(0), h: R(9, true) }, { ...mom1, momMul: 3 })
+    // Sửa lại ván 2: vẫn luật lúc chơi (×1) dù luật buổi đổi tiếp.
+    g2 = editGame(g2, 1, { t: R(0), h: R(9, true) }, { ...mom1, momMul: 3 })
     expect(totals(g2, s.rules).balance).toEqual({ t: 27, h: -27 })
   })
 })

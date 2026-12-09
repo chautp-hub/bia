@@ -7,12 +7,7 @@ import { Avatar, Card } from '../ui'
 /** Nút thêm buổi: chỉ tài khoản Google tạo được buổi; chỉ có mã mời thì chỉ xem. */
 export function AddSessionButton({ code }: { code: string }) {
   const acc = useAccount()
-  if (!canCreateSession(acc))
-    return (
-      <p className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
-        <b>Đang chỉ xem.</b> Đăng nhập Google (ở màn hình đầu) để tạo buổi chơi và ghi ván.
-      </p>
-    )
+  if (!canCreateSession(acc)) return null
   return (
     <Link to={`/g/${code}/them`} className="btn-primary no-underline">
       + Thêm buổi chơi

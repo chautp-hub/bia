@@ -141,7 +141,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
 
       {own && (
       <Section title="Buổi chơi">
-        <p className="m-0 px-0.5 text-[0.7647rem] text-muted">{s.ended ? 'Buổi đã kết thúc. Mở lại ở tab Tổng hợp.' : 'Kết thúc buổi ở tab Tổng hợp.'}</p>
+        <p className="m-0 px-0.5 text-[0.7647rem] text-muted">{s.ended ? 'Buổi đã kết thúc. Mở lại ở tab Kết quả.' : 'Kết thúc buổi ở tab Kết quả.'}</p>
         {deleting ? (
           <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
             <Card className="flex flex-col gap-3 p-4">

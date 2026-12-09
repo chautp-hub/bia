@@ -5,17 +5,16 @@ import type { Club } from '../data/types'
 import { describeRules } from '../lib/bia'
 import { viDate } from '../lib/dates'
 import { BangLa } from '../session/BangLa'
-import { LichSu } from '../session/LichSu'
 import { Nhom } from '../session/Nhom'
 import { Van } from '../session/Van'
 import { Empty } from '../ui'
 import { ClubLoader, FeltHeader } from './ClubParts'
 
 const TABS = [
-  // Chơi Live: viên bi có chấm số; Tổng hợp: hai lá bài xoè.
+  // Chơi Live: viên bi có chấm số; Chơi giấy: tờ giấy có dòng kẻ; Kết quả: hai lá bài xoè.
   { to: '', label: 'Chơi Live', icon: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" /><path d="M7.5 7.8a6 6 0 0 1 2.6-1.6" /></> },
-  { to: 'lich-su', label: 'Chi tiết', icon: <path d="M4 6h16M4 12h16M4 18h10" /> },
-  { to: 'bang-la', label: 'Tổng hợp', icon: <><rect x="3.5" y="5" width="10" height="14" rx="1.6" transform="rotate(-10 8.5 12)" /><rect x="10.5" y="5" width="10" height="14" rx="1.6" transform="rotate(8 15.5 12)" /><path d="M15.6 10.2l-1.6 2 1.6 2 1.6-2z" /></> },
+  { to: 'giay', label: 'Chơi giấy', icon: <><rect x="5" y="3.5" width="14" height="17" rx="1.6" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></> },
+  { to: 'bang-la', label: 'Kết quả', icon: <><rect x="3.5" y="5" width="10" height="14" rx="1.6" transform="rotate(-10 8.5 12)" /><rect x="10.5" y="5" width="10" height="14" rx="1.6" transform="rotate(8 15.5 12)" /><path d="M15.6 10.2l-1.6 2 1.6 2 1.6-2z" /></> },
   { to: 'ban', label: 'Người & luật', icon: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.5a5 5 0 0 1 5 5" /></> },
 ]
 
@@ -49,16 +48,17 @@ function Body({ club }: { club: Club }) {
       />
 
       <main className="flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-24">
-        {!ownsSession(acc, session) && (
+        {/* Chưa đăng nhập thì chỉ xem, không cần nhắc; đã đăng nhập mà là buổi của người khác thì nói rõ vì sao không ghi được. */}
+        {acc?.google && !ownsSession(acc, session) && (
           <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
-            <b>Chỉ xem.</b>{' '}
-            {acc?.google ? 'Buổi này do người khác tạo, chỉ người tạo mới ghi ván và sửa được.' : 'Chỉ người tạo buổi mới ghi ván và sửa được. Đăng nhập Google để tự tạo buổi chơi.'}
+            <b>Chỉ xem.</b> Buổi này do người khác tạo, chỉ người tạo mới ghi ván và sửa được.
           </p>
         )}
         {tab === 'bang-la' ? (
           <BangLa s={session} g={group} />
-        ) : tab === 'lich-su' ? (
-          <LichSu s={session} g={group} />
+        ) : tab === 'giay' ? (
+          // Chơi giấy: chưa làm, để trống chờ yêu cầu.
+          <Empty title="Chơi giấy">Sắp có.</Empty>
         ) : tab === 'ban' ? (
           <Nhom s={session} g={group} club={club} />
         ) : (

@@ -3,8 +3,9 @@ import { Link } from 'react-router'
 import { useOwnsSession } from '../data/account'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
-import { AlreadySaved, checkDraft, clearsTable, emptyDraft, exemptText, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
+import { AlreadySaved, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, victimOf } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
+import { GameList } from './GameList'
 
 /** Lỗi ghi dữ liệu, nói dễ hiểu. */
 function saveError(e: Error & { code?: string }) {
@@ -17,40 +18,66 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const [rawDraft, setDraft] = useState<Record<string, DraftResult> | null>(null)
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  /** Đang sửa ván đã lưu nào (null: đang nhập ván đang chơi) và kết quả lúc mở form để biết máy khác có sửa chen không. */
+  const [editing, setEditing] = useState<{ i: number; before: string } | null>(null)
   const own = useOwnsSession(s)
   const gi = g.games.length - 1
   const game = g.games[gi]
-  // Ván mở lại để sửa thì tính theo luật lúc chơi ván đó.
-  const rules = game.rules ?? s.rules
+  // Ván đang nhập trong form: ván đang chơi, hoặc ván đã lưu đang sửa (tính theo luật lúc chơi ván đó).
+  const ti = editing?.i ?? gi
+  const tgame = g.games[ti] ?? game
+  const trules = tgame.rules ?? s.rules
+  const close = () => {
+    setDraft(null)
+    setEditing(null)
+  }
+  const startEdit = (i: number) => {
+    const x = g.games[i]
+    if (!x?.res) return
+    setErr('')
+    setEditing({ i, before: JSON.stringify(x.res) })
+    setDraft(Object.fromEntries(Object.entries(x.res).map(([k, r]) => [k, { ...r }])))
+    scrollTo(0, 0)
+  }
   const prev = g.games[gi - 1]
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
   const player = (id: string) => g.players.find((p) => p.id === id) ?? { name: '?', color: '#888' }
   const run = (fn: (g: Group) => Group) => updateGroup(s, g.id, fn).catch((e: Error) => setErr(saveError(e)))
 
-  if (s.ended)
-    return (
+  const list = <GameList s={s} g={g} onEdit={startEdit} />
+  const errBox = err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">{err}</p>
+  const ended = (
+    <>
       <Empty title="Buổi đã chơi xong">
-        {gi} ván đã lưu. Xem kết quả và mở lại buổi để chơi tiếp ở tab Tổng hợp.
+        {gi} ván đã lưu. Xem kết quả và mở lại buổi để chơi tiếp ở tab Kết quả.
       </Empty>
-    )
-  if (game.order.length < MIN_PLAYERS)
-    return (
+      {errBox}
+      {list}
+    </>
+  )
+  const short = (
+    <>
       <Empty title={`Ván ${gi + 1} chưa đủ người`}>
         Cần ít nhất {MIN_PLAYERS} người. Thêm người hoặc cho người đang nghỉ vào lại ở <Link to={`/g/${s.club}/b/${s.id}/ban`}>tab Người & luật</Link>.
       </Empty>
-    )
+      {errBox}
+      {list}
+    </>
+  )
 
-  if (rawDraft && own) {
+  if (rawDraft && own && (editing || (!s.ended && game.order.length >= MIN_PLAYERS))) {
+    const order = tgame.order
+    const rules = trules
     // Máy khác vừa thêm người vào ván khi đang nhập: người mới có ô trống, người đã nghỉ thì bỏ qua.
-    const draft: Record<string, DraftResult> = { ...emptyDraft(game.order), ...Object.fromEntries(Object.entries(rawDraft).filter(([k]) => game.order.includes(k))) }
-    const problem = checkDraft(game.order, draft, rules, name)
-    const score = problem ? null : scoreGame(game.order, toResults(draft), rules)
+    const draft: Record<string, DraftResult> = { ...emptyDraft(order), ...Object.fromEntries(Object.entries(rawDraft).filter(([k]) => order.includes(k))) }
+    const problem = checkDraft(order, draft, rules, name)
+    const score = problem ? null : scoreGame(order, toResults(draft), rules)
     const set = (id: string, r: DraftResult) => setDraft({ ...draft, [id]: r })
     return (
       <>
-        <Title no={gi + 1} title="Nhập kết quả" sub={`Chia ${rules.cards} lá · còn ${rules.cards} lá là móm`} />
+        <Title no={ti + 1} title={editing ? 'Sửa kết quả' : 'Nhập kết quả'} sub={editing ? `Sửa ván ${ti + 1} đã lưu · chia ${rules.cards} lá` : `Chia ${rules.cards} lá · còn ${rules.cards} lá là móm`} />
         <Card className="overflow-hidden">
-          {game.order.map((id, i) => {
+          {order.map((id, i) => {
             const r = draft[id]
             return (
               <div key={id} className="border-b border-hairline px-4 py-3 last:border-b-0">
@@ -99,14 +126,14 @@ export function Van({ s, g }: { s: Session; g: Group }) {
             <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">{problem}</p>
           ) : (
             <Card className="overflow-hidden">
-              {game.order.map((id) => {
+              {order.map((id) => {
                 const all = toResults(draft)
                 const r = all[id]
-                const w = game.order.find((x) => all[x].n === 0) ?? ''
+                const w = order.find((x) => all[x].n === 0) ?? ''
                 const clear = clearsTable(all, w, rules)
                 const k = rules.clearMul ?? 1
                 const notes = [
-                  r.n === 0 ? (clear ? `thắng, dọn bàn ×${k}` : 'thắng') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)} lá` : clear && rules.exempt?.[id]?.clear ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id, w)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(game.order, id))} ×${r.r}` : ''].filter(Boolean)
+                  r.n === 0 ? (clear ? `thắng, dọn bàn ×${k}` : 'thắng') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)} lá` : clear && rules.exempt?.[id]?.clear ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id, w)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(order, id))} ×${r.r}` : ''].filter(Boolean)
                 return (
                   <Row key={id}>
                     <Avatar p={player(id)} size={28} />
@@ -123,7 +150,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
         </Section>
         {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">Chưa lưu được ván: {err}</p>}
         <SaveBar>
-          <button className="btn-secondary w-1/3!" onClick={() => setDraft(null)}>
+          <button className="btn-secondary w-1/3!" onClick={close}>
             Hủy
           </button>
           <button
@@ -135,26 +162,31 @@ export function Van({ s, g }: { s: Session; g: Group }) {
               setSaving(true)
               setErr('')
               try {
-                await updateGroup(s, g.id, (x) => finishGame(x, res, rules, gi))
-                setDraft(null)
+                if (editing) await updateGroup(s, g.id, (x) => editGame(x, editing.i, res, rules, editing.before))
+                else await updateGroup(s, g.id, (x) => finishGame(x, res, rules, gi))
+                close()
                 scrollTo(0, 0)
               } catch (e) {
                 // Ván này đã lưu từ lần bấm trước: đóng form, không lưu thêm ván lặp.
-                if (e instanceof AlreadySaved) {
-                  setDraft(null)
-                  setErr(` Không lưu thêm lần nữa.`)
+                // Ván đang sửa vừa bị máy khác sửa / xoá: đóng form, không ghi đè.
+                if (e instanceof AlreadySaved || e instanceof GameChanged) {
+                  close()
+                  setErr(`Chưa lưu: ${(e as Error).message}${e instanceof AlreadySaved ? ' Không lưu thêm lần nữa.' : ''}`)
                 } else setErr(saveError(e as Error))
               } finally {
                 setSaving(false)
               }
             }}
           >
-            {saving ? 'Đang lưu…' : `Lưu & tạo ván ${gi + 2}`}
+            {saving ? 'Đang lưu…' : editing ? `Lưu sửa ván ${ti + 1}` : `Lưu & tạo ván ${gi + 2}`}
           </button>
         </SaveBar>
       </>
     )
   }
+
+  if (s.ended) return ended
+  if (game.order.length < MIN_PLAYERS) return short
 
   const ties = tieGroups(game.order, prev?.res ?? null)
   const tied = new Set(ties.flat())
@@ -199,25 +231,13 @@ export function Van({ s, g }: { s: Session; g: Group }) {
         + Thêm người / cho nghỉ
       </Link>
       )}
-      {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
+      {errBox}
       {own && (
       <button className="btn-primary" onClick={() => setDraft(emptyDraft(game.order))}>
         Kết thúc ván {gi + 1} · nhập kết quả
       </button>
       )}
-      {own && gi > 0 && (
-        <button
-          className="btn-secondary"
-          onClick={async () => {
-            const u = undoGame(g)
-            if (!u) return
-            await run(() => u.group)
-            setDraft(Object.fromEntries(Object.entries(u.res).map(([k, r]) => [k, { ...r }])))
-          }}
-        >
-          Hoàn tác ván {gi}
-        </button>
-      )}
+      {list}
     </>
   )
 }

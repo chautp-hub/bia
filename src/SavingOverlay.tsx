@@ -41,7 +41,7 @@ export function SavingOverlay() {
           <span className="size-8 animate-spin rounded-full border-4 border-felt-soft border-t-felt" aria-hidden />
           <span className="display text-[1.1765rem] font-semibold">Đang lưu…</span>
           <span className="text-[0.8235rem] text-muted">
-            {step === 3 ? 'Lâu quá chưa lưu xong. Đóng thì nhớ vào tab Chi tiết xem ván đã có chưa rồi hãy nhập lại.' : step > 1 ? 'Mạng đang chậm, app vẫn đang lưu. Chờ thêm chút, đừng tắt app và đừng nhập lại.' : 'Chờ lưu xong rồi làm tiếp nhé.'}
+            {step === 3 ? 'Lâu quá chưa lưu xong. Đóng thì nhớ xem danh sách ván ở tab Chơi Live đã có ván đó chưa rồi hãy nhập lại.' : step > 1 ? 'Mạng đang chậm, app vẫn đang lưu. Chờ thêm chút, đừng tắt app và đừng nhập lại.' : 'Chờ lưu xong rồi làm tiếp nhé.'}
           </span>
           {step === 3 && (
             <button className="btn-secondary" onClick={() => setStep(4)}>

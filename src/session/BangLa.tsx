@@ -283,7 +283,7 @@ function EndSession({ s }: { s: Session }) {
   )
 }
 
-/** Tab Tổng hợp của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
+/** Tab Kết quả của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
 export function BangLa({ s, g }: { s: Session; g: Group }) {
   const own = useOwnsSession(s)
   const { balance, wins, moms, games, played } = totals(g, s.rules)
@@ -304,7 +304,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
   const col = 'w-12 shrink-0 text-right'
   return (
     <>
-      <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Tổng hợp'} sub={`Cộng dồn ${played} ván đã lưu`} />
+      <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Kết quả'} sub={`Cộng dồn ${played} ván đã lưu`} />
       <Card className="flex items-center justify-between px-4 py-3">
         <span className="text-[0.7647rem] text-muted">
           {ids.length} người · {played} ván

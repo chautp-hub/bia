@@ -176,14 +176,34 @@ export function deleteGame(group: Group, i: number): Group {
   return { ...group, games: group.games.filter((_, k) => k !== i) }
 }
 
-/** Bỏ ván đang chơi, mở lại ván vừa lưu. Trả về kết quả cũ để điền lại form. */
-export function undoGame(group: Group): { group: Group; res: Record<string, Result> } | null {
-  if (group.games.length < 2) return null
-  const games = group.games.slice(0, -1)
-  const last = games[games.length - 1]
-  if (!last.res) return null
-  games[games.length - 1] = { ...last, res: null }
-  return { group: { ...group, games }, res: last.res }
+/** Ván vừa bị máy khác sửa hoặc xoá trong lúc đang sửa. */
+export class GameChanged extends Error {}
+
+/** Thứ tự tự xếp sau ván `prev`, chỉ giữ người đang có trong `cur`; người mới vào sau đứng cuối như cũ. */
+function autoOrder(prev: Group['games'][number], res: Record<string, Result>, rules: Rules, cur: string[]) {
+  const next = nextOrder(prev.order, res, rules).filter((id) => cur.includes(id))
+  return [...next, ...cur.filter((id) => !next.includes(id))]
+}
+
+/**
+ * Sửa kết quả một ván đã lưu (nhập sai). Giữ nguyên thứ tự đánh và luật lúc chơi ván đó.
+ * `before`: kết quả lúc mở form (JSON); ván đã bị sửa / xoá ở máy khác thì báo `GameChanged`.
+ * Sửa ván vừa lưu gần nhất thì ván đang chơi được xếp lại thứ tự theo kết quả mới,
+ * trừ khi thứ tự đó đã được đổi tay (↑↓).
+ */
+export function editGame(group: Group, i: number, res: Record<string, Result>, rules: Rules, before?: string): Group {
+  const old = group.games[i]
+  if (!old?.res || i >= group.games.length - 1) throw new GameChanged(`Ván ${i + 1} không còn để sửa.`)
+  if (before !== undefined && JSON.stringify(old.res) !== before) throw new GameChanged(`Ván ${i + 1} vừa được sửa hoặc xoá ở máy khác. Mở lại để xem kết quả mới.`)
+  const r = old.rules ?? rules
+  const games = group.games.slice()
+  games[i] = { ...old, res, rules: r }
+  const last = games.length - 1
+  if (i === last - 1 && !games[last].res) {
+    const cur = games[last].order
+    if (JSON.stringify(autoOrder(old, old.res, r, cur)) === JSON.stringify(cur)) games[last] = { ...games[last], order: autoOrder(old, res, r, cur) }
+  }
+  return { ...group, games }
 }
 
 export function swap(group: Group, i: number, j: number): Group {
