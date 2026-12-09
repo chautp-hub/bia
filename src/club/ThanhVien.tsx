@@ -31,7 +31,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
               }}
             >
               <input className={inputCls} aria-label="Tên nhóm" maxLength={60} value={clubName ?? club.name} onChange={(e) => setClubName(e.target.value)} />
-              <button className="btn-primary w-24! shrink-0" disabled={clubName === null || !clubName.trim() || clubName.trim() === club.name}>
+              <button className="btn-primary h-auto! w-24! shrink-0" disabled={clubName === null || !clubName.trim() || clubName.trim() === club.name}>
                 Lưu
               </button>
             </form>
@@ -45,7 +45,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
                 editing?.id === m.id ? (
                   <form
                     key={m.id}
-                    className="flex items-center gap-2 border-b border-hairline px-3 py-2 last:border-b-0"
+                    className="flex items-stretch gap-2 border-b border-hairline px-3 py-2 last:border-b-0"
                     onSubmit={(e) => {
                       e.preventDefault()
                       const n = editing.name.trim().slice(0, 30)
@@ -57,7 +57,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
                     }}
                   >
                     <input autoFocus className={inputCls} aria-label={`Tên mới của ${m.name}`} value={editing.name} onChange={(e) => setEditing({ id: m.id, name: e.target.value })} />
-                    <button className="btn-primary w-20! shrink-0">Lưu</button>
+                    <button className="btn-primary h-auto! w-20! shrink-0">Lưu</button>
                     <button type="button" className="shrink-0 px-1 text-[0.8235rem] font-semibold text-muted" onClick={() => setEditing(null)}>
                       Huỷ
                     </button>
@@ -114,7 +114,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
               }}
             >
               <input className={inputCls} value={add} maxLength={30} placeholder="Tên thành viên mới" aria-label="Tên thành viên mới" onChange={(e) => setAdd(e.target.value)} />
-              <button className="btn-primary w-24! shrink-0">Thêm</button>
+              <button className="btn-primary h-auto! w-24! shrink-0">Thêm</button>
             </form>
           )}
           {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}

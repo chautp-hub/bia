@@ -192,7 +192,8 @@ export function SaveBar({ children }: { children: ReactNode }) {
   )
 }
 
-export const inputCls = 'h-12 w-full rounded-lg border border-field bg-card px-3.5 text-[1rem] text-ink outline-none focus:border-felt focus:ring-2 focus:ring-felt-soft'
+/** Cao bằng .btn-primary / .btn-secondary (3.0588rem) để ô nhập và nút đứng cạnh nhau luôn bằng nhau. */
+export const inputCls = 'h-[3.0588rem] w-full rounded-lg border border-field bg-card px-3.5 text-[1rem] text-ink outline-none focus:border-felt focus:ring-2 focus:ring-felt-soft'
 
 export function Row({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`flex min-h-[3.1765rem] items-center gap-3 border-b border-hairline px-4 py-2 last:border-b-0 ${className}`}>{children}</div>
