@@ -144,7 +144,10 @@ function KeToan({ s, g, p }: { s: Session; g: Group; p: Who }) {
   const people = g.players.filter((x) => pay.balance[x.id] !== undefined)
   const inSum = moves.reduce((n, m) => n + Math.max(0, -m.la), 0)
   const outSum = moves.reduce((n, m) => n + Math.max(0, m.la), 0)
-  const part = (la: number, money: number) => [la ? `${Math.abs(la)} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
+  // Có đặt "1 lá bằng" thì ghi kèm số tiền quy đổi, ví dụ "53 lá (530.000đ)".
+  const rate = s.rate ?? 0
+  const laText = (la: number) => `${Math.abs(la)} lá${rate ? ` (${formatMoney(Math.abs(la) * rate)})` : ''}`
+  const part = (la: number, money: number) => [la ? laText(la) : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
   return (
     <Section title="Kế toán buổi chơi" right="gồm cả lá bàn">
       <Card className="flex flex-col gap-2 p-4">
@@ -159,7 +162,7 @@ function KeToan({ s, g, p }: { s: Session; g: Group; p: Who }) {
         </Field>
         {acc && (
           <span className="text-[0.7647rem] text-muted">
-            {p(acc).name} thu {inSum} lá, trả ra {outSum} lá
+            {p(acc).name} thu {laText(inSum)}, trả ra {laText(outSum)}
             {pay.balance[acc] ? `, phần của mình ${signed(pay.balance[acc])} lá` : ''}
             {pay.money[acc] ? ` · tiền bàn của mình ${pay.money[acc] > 0 ? 'nhận' : 'trả'} ${formatMoney(pay.money[acc])}` : ''}.
           </span>
