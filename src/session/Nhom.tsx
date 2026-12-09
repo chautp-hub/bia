@@ -10,7 +10,6 @@ import { RulesForm } from './RulesForm'
 /** Tab "Người & luật": ai đang chơi, ai nghỉ, thêm người giữa buổi (từ thành viên nhóm), luật, kết thúc buổi. */
 export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const [err, setErr] = useState('')
-  const [ending, setEnding] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [opened, setOpened] = useState<string | null>(null)
   const uid = useUid()
@@ -68,7 +67,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           {playing.length === 0 && <Row className="text-[0.8235rem] text-muted">Chưa có ai chơi.</Row>}
         </Card>
         {!s.ended && order.length < MIN_PLAYERS && <p className="m-0 text-[0.7647rem] text-amber-ink">Cần ít nhất {MIN_PLAYERS} người mới chơi được ván {gi + 1}.</p>}
-        {gi > 0 && !s.ended && <p className="m-0 text-[0.7647rem] text-muted">Thêm, cho nghỉ lúc nào cũng được; các ván đã lưu giữ nguyên. Người mới vào đánh cuối, đổi tay ở tab Ván.</p>}
+        {gi > 0 && !s.ended && <p className="m-0 text-[0.7647rem] text-muted">Thêm, cho nghỉ lúc nào cũng được; các ván đã lưu giữ nguyên. Người mới vào đánh cuối, đổi tay ở tab Chơi Live.</p>}
       </Section>
 
       {resting.length > 0 && (
@@ -139,39 +138,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
       </Section>
 
       <Section title="Buổi chơi">
-        {s.ended ? (
-          <button className="btn-secondary" onClick={() => catchErr(updateSession(s, (x) => ({ ...x, ended: false })))}>
-            Mở lại buổi để chơi tiếp
-          </button>
-        ) : ending ? (
-          // Xác nhận ngay trong app: hộp confirm() của trình duyệt bị chặn trong Zalo, Messenger và một số app trên điện thoại.
-          <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
-          <Card className="flex flex-col gap-3 p-4">
-            <span className="text-[0.8824rem] font-semibold">Kết thúc buổi?</span>
-            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Mở lại được nếu cần.</span>
-            <div className="flex gap-2">
-              <button className="btn-secondary flex-1" onClick={() => setEnding(false)}>
-                Chơi tiếp
-              </button>
-              <button
-                className="btn-primary flex-1 bg-danger!"
-                onClick={() => {
-                  setEnding(false)
-                  updateSession(s, (x) => ({ ...x, ended: true }))
-                    .then(() => nav(`/g/${s.club}/b/${s.id}/bang-la`))
-                    .catch((e: Error) => setErr(e.message))
-                }}
-              >
-                Kết thúc
-              </button>
-            </div>
-          </Card>
-          </div>
-        ) : (
-          <button className="btn-secondary text-danger!" onClick={() => setEnding(true)}>
-            Kết thúc buổi chơi
-          </button>
-        )}
+        <p className="m-0 px-0.5 text-[0.7647rem] text-muted">{s.ended ? 'Buổi đã kết thúc. Mở lại ở tab Tổng hợp.' : 'Kết thúc buổi ở tab Tổng hợp.'}</p>
         {deleting ? (
           <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
             <Card className="flex flex-col gap-3 p-4">

@@ -11,10 +11,10 @@ import { Empty } from '../ui'
 import { ClubLoader, FeltHeader } from './ClubParts'
 
 const TABS = [
-  // Ván: viên bi có chấm số; Bảng lá: hai lá bài xoè.
-  { to: '', label: 'Ván', icon: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" /><path d="M7.5 7.8a6 6 0 0 1 2.6-1.6" /></> },
-  { to: 'bang-la', label: 'Bảng lá', icon: <><rect x="3.5" y="5" width="10" height="14" rx="1.6" transform="rotate(-10 8.5 12)" /><rect x="10.5" y="5" width="10" height="14" rx="1.6" transform="rotate(8 15.5 12)" /><path d="M15.6 10.2l-1.6 2 1.6 2 1.6-2z" /></> },
-  { to: 'lich-su', label: 'Lịch sử', icon: <path d="M4 6h16M4 12h16M4 18h10" /> },
+  // Chơi Live: viên bi có chấm số; Tổng hợp: hai lá bài xoè.
+  { to: '', label: 'Chơi Live', icon: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" /><path d="M7.5 7.8a6 6 0 0 1 2.6-1.6" /></> },
+  { to: 'bang-la', label: 'Tổng hợp', icon: <><rect x="3.5" y="5" width="10" height="14" rx="1.6" transform="rotate(-10 8.5 12)" /><rect x="10.5" y="5" width="10" height="14" rx="1.6" transform="rotate(8 15.5 12)" /><path d="M15.6 10.2l-1.6 2 1.6 2 1.6-2z" /></> },
+  { to: 'lich-su', label: 'Chi tiết', icon: <path d="M4 6h16M4 12h16M4 18h10" /> },
   { to: 'ban', label: 'Người & luật', icon: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.5a5 5 0 0 1 5 5" /></> },
 ]
 

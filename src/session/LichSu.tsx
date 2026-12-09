@@ -23,7 +23,7 @@ export function LichSu({ s, g }: { s: Session; g: Group }) {
   }
   return (
     <>
-      <h1 className="display m-0 text-[1.6471rem] leading-tight font-bold">Lịch sử {g.name}</h1>
+      <h1 className="display m-0 text-[1.6471rem] leading-tight font-bold">Chi tiết từng ván</h1>
       {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">Không xoá được ván: {err}</p>}
       {done.map(({ x, i }) => {
         const res = x.res!

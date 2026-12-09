@@ -231,10 +231,59 @@ function ThanhToan({ s, p }: { s: Session; p: Who }) {
   )
 }
 
-/** Bảng lá của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
+/** Kết thúc buổi (có hỏi lại), hoặc mở lại buổi đã kết thúc. */
+function EndSession({ s }: { s: Session }) {
+  const [ending, setEnding] = useState(false)
+  const [err, setErr] = useState('')
+  const set = (ended: boolean) => {
+    setEnding(false)
+    setErr('')
+    updateSession(s, (x) => ({ ...x, ended }))
+      .then(() => scrollTo(0, 0))
+      .catch((e: Error) => setErr(e.message))
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {s.ended ? (
+        <button className="btn-secondary" onClick={() => set(false)}>
+          Mở lại buổi để chơi tiếp
+        </button>
+      ) : ending ? (
+        // Xác nhận ngay trong app: hộp confirm() của trình duyệt bị chặn trong Zalo, Messenger và một số app trên điện thoại.
+        <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
+          <Card className="flex flex-col gap-3 p-4">
+            <span className="text-[0.8824rem] font-semibold">Kết thúc buổi?</span>
+            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Mở lại được nếu cần.</span>
+            <div className="flex gap-2">
+              <button className="btn-secondary flex-1" onClick={() => setEnding(false)}>
+                Chơi tiếp
+              </button>
+              <button className="btn-primary flex-1 bg-danger!" onClick={() => set(true)}>
+                Kết thúc
+              </button>
+            </div>
+          </Card>
+        </div>
+      ) : (
+        <button className="btn-secondary text-danger!" onClick={() => setEnding(true)}>
+          Kết thúc buổi chơi
+        </button>
+      )}
+      {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
+    </div>
+  )
+}
+
+/** Tab Tổng hợp của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
 export function BangLa({ s, g }: { s: Session; g: Group }) {
   const { balance, wins, moms, games, played } = totals(g, s.rules)
-  if (!played) return <Empty title="Chưa có ván nào">Kết thúc ván 1 để bắt đầu cộng lá.</Empty>
+  if (!played)
+    return (
+      <>
+        <Empty title="Chưa có ván nào">Kết thúc ván 1 để bắt đầu cộng lá.</Empty>
+        <EndSession s={s} />
+      </>
+    )
   const la = feeLa(s)
   const withFee = Object.keys(la).length > 0
   const total = (id: string) => balance[id] + (la[id] ?? 0)
@@ -245,7 +294,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
   const col = 'w-12 shrink-0 text-right'
   return (
     <>
-      <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Bảng lá'} sub={`Cộng dồn ${played} ván đã lưu`} />
+      <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Tổng hợp'} sub={`Cộng dồn ${played} ván đã lưu`} />
       <Card className="flex items-center justify-between px-4 py-3">
         <span className="text-[0.7647rem] text-muted">
           {ids.length} người · {played} ván
@@ -293,6 +342,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
       </Section>
       <TienBan s={s} g={g} p={p} />
       <KeToan s={s} g={g} p={p} />
+      <EndSession s={s} />
     </>
   )
 }
