@@ -37,7 +37,7 @@ export function Home() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <header className="felt flex flex-col gap-2 px-5 pt-[max(env(safe-area-inset-top),0.75rem)] pb-5 text-white">
-        <div className="flex justify-end pt-2">
+        <div className="flex justify-start pt-2">
           <AccountPill />
         </div>
         <div className="flex items-end gap-3">
@@ -71,7 +71,7 @@ export function Home() {
               + Tạo nhóm mới
             </Link>
           ) : (
-            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Muốn tạo nhóm riêng thì bấm Đăng nhập ở góc trên. Vào nhóm của người khác chỉ cần mã mời.</p>
+            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Muốn tạo nhóm riêng thì bấm Đăng nhập ở góc trái phía trên. Vào nhóm của người khác chỉ cần mã mời.</p>
           )}
         </Section>
 
