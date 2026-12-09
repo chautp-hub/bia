@@ -31,6 +31,6 @@ git remote add origin https://github.com/chautp-hub/bia.git
 git push -u origin main
 ```
 
-Vào tab **Actions** của repo, đợi 2 đến 3 phút hiện dấu xanh. App ở https://nhomgabia.web.app (đặt trong `firebase.json`, mục `hosting.site`).
+Vào tab **Actions** của repo, đợi 2 đến 3 phút hiện dấu xanh. App ở https://bia-ga.web.app (đặt trong `firebase.json`, mục `hosting.site`).
 
 Lần sau sửa code: `git add .`, `git commit -m "..."`, `git push` là tự lên.
