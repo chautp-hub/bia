@@ -48,10 +48,10 @@ function Body({ club }: { club: Club }) {
       />
 
       <main className="flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-24">
-        {!ownsSession(acc, session) && (
+        {/* Chưa đăng nhập thì chỉ xem, không cần nhắc; đã đăng nhập mà là buổi của người khác thì nói rõ vì sao không ghi được. */}
+        {acc?.google && !ownsSession(acc, session) && (
           <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
-            <b>Chỉ xem.</b>{' '}
-            {acc?.google ? 'Buổi này do người khác tạo, chỉ người tạo mới ghi ván và sửa được.' : 'Chỉ người tạo buổi mới ghi ván và sửa được. Đăng nhập Google để tự tạo buổi chơi.'}
+            <b>Chỉ xem.</b> Buổi này do người khác tạo, chỉ người tạo mới ghi ván và sửa được.
           </p>
         )}
         {tab === 'bang-la' ? (
