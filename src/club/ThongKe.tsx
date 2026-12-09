@@ -47,12 +47,12 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
         <Empty title="Chưa có ván nào trong khoảng này">Chọn khoảng thời gian dài hơn ở trên.</Empty>
       ) : (
         <>
-          <Section title="Từng người" right="tổng lá = thắng/thua + lá bàn">
+          <Section title="Từng người" right="tổng lá = lá chơi + lá bàn">
             <Card className="overflow-hidden">
               <div className="flex items-center gap-2 border-b border-hairline px-3.5 py-2 text-[0.7059rem] font-semibold text-muted">
                 <span className="flex-1">Người chơi</span>
                 <span className="w-9 text-right">Buổi</span>
-                <span className="w-12 text-right leading-tight">Thắng/ thua</span>
+                <span className="w-12 text-right">Lá chơi</span>
                 <span className="w-11 text-right">Lá bàn</span>
                 <span className="w-12 text-right">Tổng lá</span>
               </div>
