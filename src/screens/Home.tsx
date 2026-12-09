@@ -75,7 +75,7 @@ export function Home() {
             <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi ở trên.</p>
           )}
           {acc?.google ? (
-            <Link to="/tao-nhom" className="flex h-12 items-center justify-center rounded-lg border-[1.5px] border-dashed border-edge-strong font-semibold text-felt no-underline">
+            <Link to="/tao-nhom" className="flex h-12 items-center justify-center rounded-lg border-[1.5px] border-dashed border-edge-strong font-semibold text-felt-ink no-underline">
               + Tạo nhóm mới
             </Link>
           ) : (

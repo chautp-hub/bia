@@ -34,11 +34,11 @@ export function SavingOverlay() {
       aria-modal="true"
       aria-busy="true"
       aria-label="Đang lưu"
-      className={`fixed inset-0 z-[100] flex items-center justify-center px-8 transition-colors ${step ? 'bg-black/35' : 'bg-transparent'}`}
+      className={`fixed inset-0 z-[100] flex items-center justify-center px-8 motion-safe:transition-colors ${step ? 'bg-black/35' : 'bg-transparent'}`}
     >
       {step > 0 && (
         <div className="flex w-full max-w-xs flex-col items-center gap-3 rounded-2xl bg-card p-5 text-center shadow-lg">
-          <span className="size-8 animate-spin rounded-full border-4 border-felt-soft border-t-felt" aria-hidden />
+          <span className="size-8 rounded-full motion-safe:animate-spin border-4 border-felt-soft border-t-felt" aria-hidden />
           <span className="display text-[1.1765rem] font-semibold">Đang lưu…</span>
           <span className="text-[0.8235rem] text-muted">
             {step === 3 ? 'Lâu quá chưa lưu xong. Đóng thì nhớ xem danh sách ván ở tab Chơi Live đã có ván đó chưa rồi hãy nhập lại.' : step > 1 ? 'Mạng đang chậm, app vẫn đang lưu. Chờ thêm chút, đừng tắt app và đừng nhập lại.' : 'Chờ lưu xong rồi làm tiếp nhé.'}

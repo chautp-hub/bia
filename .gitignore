@@ -4,3 +4,5 @@ dev-dist
 .env.local
 .firebase
 *-debug.log
+
+*.tsbuildinfo

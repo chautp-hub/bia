@@ -41,7 +41,7 @@ export function InviteButton({ code }: { code: string }) {
     }
   }
   return (
-    <button onClick={share} className="rounded-md bg-felt-2 px-2.5 py-1 text-[0.7647rem] font-semibold text-white">
+    <button onClick={share} className="hit rounded-md bg-felt-2 px-2.5 py-1 text-[0.7647rem] font-semibold text-white">
       {copied ? 'Đã chép link mời' : `Mã mời ${code}`}
     </button>
   )
@@ -54,7 +54,7 @@ export function FeltHeader({ back, title, sub, code, children }: { back?: { to: 
       <header className="felt px-5 pt-[max(env(safe-area-inset-top),1.1765rem)] pb-3.5 text-white">
         <div className="flex min-h-7 items-center justify-between gap-2 text-[0.7647rem] text-[#b3cfbf]">
           {back ? (
-            <Link to={back.to} className="text-[#b3cfbf] no-underline">
+            <Link to={back.to} className="hit text-[#b3cfbf] no-underline">
               ‹ {back.label}
             </Link>
           ) : (

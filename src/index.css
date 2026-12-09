@@ -22,13 +22,16 @@
   --color-ink: #17201b;
   --color-muted: #5d6a63;
   --color-edge: #d3ddd7;
-  --color-edge-strong: #b9c8bf;
+  /* Viền chip, nút phụ: đủ 3:1 trên nền trắng (Apple HIG / WCAG cho viền điều khiển). */
+  --color-edge-strong: #86968d;
   --color-field: #85958c;
   --color-hairline: #e5ebe7;
 
   --color-felt: #0f5236;
   --color-felt-2: #1a6a49;
   --color-felt-soft: #dfece5;
+  /* Chữ màu nỉ trên nền sáng; giao diện tối đổi sang xanh sáng cho đọc được. */
+  --color-felt-ink: #0f5236;
 
   --color-rail: #6b3f1f;
   --color-ivory: #f3e6c4;
@@ -46,6 +49,7 @@
 }
 
 html {
+  color-scheme: light dark;
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -95,6 +99,50 @@ body {
   :focus-visible {
     outline: 2px solid var(--color-chalk);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Giao diện tối theo cài đặt của máy (Apple HIG: màu phải dùng được cả sáng lẫn tối).
+ * Mặt nỉ đầu trang, nút chính giữ nguyên xanh đậm; các nền, chữ, viền đổi sang tông tối.
+ * Tương phản đã tính: chữ trên nền thẻ 13,9:1, chữ phụ 7,1:1, lá dương 8,1:1, lá âm 8,2:1, link 7,6:1.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #0e1311;
+    --color-card: #18201c;
+    --color-ink: #e6ece8;
+    --color-muted: #9fada5;
+    --color-edge: #2a342f;
+    --color-edge-strong: #66756d;
+    --color-field: #6f7f76;
+    --color-hairline: #212a25;
+    --color-felt-soft: #1b2c24;
+    --color-felt-ink: #7fd3a8;
+    --color-suit: #ff6b76;
+    --color-chalk: #7ab3f0;
+    --color-go: #5cc99a;
+    --color-go-soft: #15291f;
+    --color-amber-ink: #f2a65a;
+    --color-amber-soft: #2e2215;
+    --color-danger: #ef5f56;
+  }
+}
+
+/*
+ * Vùng bấm tối thiểu 44 × 44 (Apple HIG) cho link chữ nhỏ mà không làm to chữ hay đẩy bố cục:
+ * một lớp trong suốt phủ quanh chữ, căn giữa.
+ */
+@utility hit {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 }
 

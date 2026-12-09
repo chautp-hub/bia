@@ -92,9 +92,9 @@ function SessionRow({ code, s }: { code: string; s: Session }) {
       to={`/g/${code}/b/${s.id}`}
       className={`flex items-center gap-3 border-b border-hairline px-3 py-2.5 text-ink no-underline last:border-b-0 ${live ? 'bg-go-soft/60 shadow-[inset_3px_0_0_var(--color-go)]' : ''}`}
     >
-      <span className={`flex w-10 shrink-0 flex-col items-center rounded-lg py-1 ${live ? 'felt text-white' : 'bg-felt-soft text-felt'}`}>
+      <span className={`flex w-10 shrink-0 flex-col items-center rounded-lg py-1 ${live ? 'felt text-white' : 'bg-felt-soft text-felt-ink'}`}>
         <span className="display text-[1.1765rem] leading-none font-bold">{d}</span>
-        <span className="text-[0.5882rem] font-semibold opacity-80">TH {Number(m)}</span>
+        <span className="text-[0.6471rem] font-semibold opacity-80">TH {Number(m)}</span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[0.9412rem] leading-snug font-semibold">{s.title}</span>

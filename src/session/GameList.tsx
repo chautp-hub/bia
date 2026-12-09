@@ -69,11 +69,11 @@ export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: n
                 </div>
               </div>
             ) : (
-              <div className="flex justify-end gap-1 px-2.5 pt-1">
-                <button onClick={() => onEdit(i)} className="px-1.5 text-[0.7647rem] font-semibold text-chalk">
+              <div className="flex justify-end gap-4 px-1">
+                <button onClick={() => onEdit(i)} className="h-11 px-2 text-[0.7647rem] font-semibold text-chalk">
                   Sửa ván này
                 </button>
-                <button onClick={() => setAsking(i)} className="px-1.5 text-[0.7647rem] font-semibold text-danger">
+                <button onClick={() => setAsking(i)} className="h-11 px-2 text-[0.7647rem] font-semibold text-danger">
                   Xoá ván này
                 </button>
               </div>

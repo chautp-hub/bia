@@ -12,7 +12,7 @@ export function ExemptButton({ name, ex, open, onClick, disabled }: { name: stri
       aria-label={`Ngoại lệ cho ${name}`}
       disabled={disabled}
       onClick={onClick}
-      className={`h-9 shrink-0 rounded-md border px-2.5 text-[0.8235rem] font-semibold disabled:opacity-40 ${has ? 'border-amber-ink bg-amber-soft text-amber-ink' : 'border-edge-strong bg-card text-ink'}`}
+      className={`h-11 shrink-0 rounded-md border px-2.5 text-[0.8235rem] font-semibold disabled:opacity-40 ${has ? 'border-amber-ink bg-amber-soft text-amber-ink' : 'border-edge-strong bg-card text-ink'}`}
     >
       Ngoại lệ{has ? ' •' : ''}
     </button>

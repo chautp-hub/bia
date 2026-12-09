@@ -29,7 +29,7 @@ export function PaidButton({ ok, verb, onClick, disabled }: { ok: boolean; verb:
     <button
       aria-pressed={ok}
       disabled={disabled}
-      className={`min-h-9 min-w-[6.2rem] shrink-0 rounded-full border px-3 disabled:cursor-default text-[0.8235rem] font-semibold ${ok ? 'border-go bg-go text-white' : 'border-edge-strong bg-card text-ink'}`}
+      className={`min-h-11 min-w-[6.2rem] shrink-0 rounded-full border px-3 disabled:cursor-default text-[0.8235rem] font-semibold ${ok ? 'border-go bg-go text-white' : 'border-edge-strong bg-card text-ink'}`}
       onClick={onClick}
     >
       {ok ? `✓ Đã ${verb}` : `Chưa ${verb}`}
@@ -42,7 +42,7 @@ export function PersonSelect({ value, people, none, label, onChange }: { value: 
   return (
     <select
       aria-label={label}
-      className="h-11 w-full min-w-0 rounded-lg border border-field bg-card px-2.5 text-[1rem] text-ink outline-none focus:border-felt focus:ring-2 focus:ring-felt-soft"
+      className="h-[2.7059rem] w-full min-w-0 rounded-lg border border-field bg-card px-2.5 text-[1rem] text-ink outline-none focus:border-felt focus:ring-2 focus:ring-felt-soft"
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value || null)}
     >

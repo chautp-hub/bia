@@ -87,10 +87,11 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
                         </>
                       ) : (
                         <>
-                          <button className="px-1 text-[0.8235rem] font-semibold text-chalk" onClick={() => setEditing({ id: m.id, name: m.name })}>
+                          <button className="h-11 min-w-11 px-2 text-[0.8235rem] font-semibold text-chalk" onClick={() => setEditing({ id: m.id, name: m.name })}>
                             Sửa
                           </button>
-                          <button className="px-1 text-[0.8235rem] font-semibold text-danger" onClick={() => setRemoving(m.id)}>
+                          {/* Cách xa nút Sửa để khỏi bấm nhầm. */}
+                          <button className="ml-3 h-11 min-w-11 px-2 text-[0.8235rem] font-semibold text-danger" onClick={() => setRemoving(m.id)}>
                             Bỏ
                           </button>
                         </>
