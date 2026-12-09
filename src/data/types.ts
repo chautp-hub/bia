@@ -58,6 +58,8 @@ export interface Club {
   admins: string[]
   /** Tài khoản (máy) đã vào nhóm bằng mã mời. */
   uids: string[]
+  /** Tên tài khoản Google của chủ nhóm (người tạo). Nhóm cũ không có. */
+  ownerName?: string
   updatedAt: number
 }
 

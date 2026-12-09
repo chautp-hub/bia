@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { updateGroup, updateSession } from '../data/store'
+import { backend, updateGroup, updateSession, useUid } from '../data/store'
 import type { Club, Group, Player, Session } from '../data/types'
 import { addPlayer, currentGame, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, removePlayer, rulesLocked, totals } from '../lib/bia'
 import { Avatar, Card, Row, Section } from '../ui'
@@ -10,6 +10,9 @@ import { RulesForm } from './RulesForm'
 export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const [err, setErr] = useState('')
   const [ending, setEnding] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const uid = useUid()
+  const canDelete = !!uid && (club.admins.includes(uid) || s.createdBy === uid)
   const nav = useNavigate()
   const rLocked = rulesLocked(s.groups)
   const catchErr = (p: Promise<unknown>) => p.catch((e: Error) => setErr(e.message))
@@ -96,7 +99,13 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
 
       <Section title="Luật chơi" right={rLocked ? 'đã khoá' : 'sửa được tới khi lưu ván đầu'}>
         <Card className="p-4">
-          <RulesForm value={s.rules} disabled={rLocked} onChange={(rules) => catchErr(updateSession(s, (x) => (rulesLocked(x.groups) ? x : { ...x, rules })))} />
+          <RulesForm
+            value={s.rules}
+            disabled={rLocked}
+            onChange={(rules) => catchErr(updateSession(s, (x) => (rulesLocked(x.groups) ? x : { ...x, rules })))}
+            rate={s.rate}
+            onRate={(rate) => catchErr(updateSession(s, (x) => ({ ...x, rate })))}
+          />
         </Card>
         <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
           <span>Hết ván: còn bao nhiêu lá thì âm bấy nhiêu, người thắng cộng tổng số đó.</span>
@@ -138,6 +147,37 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           <button className="btn-secondary text-danger!" onClick={() => setEnding(true)}>
             Kết thúc buổi chơi
           </button>
+        )}
+        {deleting ? (
+          <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
+            <Card className="flex flex-col gap-3 p-4">
+              <span className="text-[0.8824rem] font-semibold">Xoá buổi "{s.title}"?</span>
+              <span className="text-[0.8235rem] text-muted">Mọi ván, tiền bàn và thanh toán của buổi này mất hẳn, không lấy lại được. Mọi máy trong nhóm đều không còn thấy buổi này.</span>
+              <div className="flex gap-2">
+                <button className="btn-secondary flex-1" onClick={() => setDeleting(false)}>
+                  Không xoá
+                </button>
+                <button
+                  className="btn-primary flex-1 bg-danger!"
+                  onClick={() => {
+                    setDeleting(false)
+                    backend
+                      .deleteSession(s.club, s.id)
+                      .then(() => nav(`/g/${s.club}`, { replace: true }))
+                      .catch((e: Error) => setErr(e.message))
+                  }}
+                >
+                  Xoá hẳn
+                </button>
+              </div>
+            </Card>
+          </div>
+        ) : canDelete ? (
+          <button className="btn-secondary text-danger!" onClick={() => setDeleting(true)}>
+            Xoá buổi chơi
+          </button>
+        ) : (
+          <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Chỉ chủ nhóm hoặc người tạo buổi mới xoá được buổi này.</p>
         )}
         {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
       </Section>

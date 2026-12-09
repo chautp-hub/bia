@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
-import { arrayUnion, collection, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
 import type { Club, Group, Session } from './types'
@@ -22,6 +22,7 @@ export interface Backend {
   watchSession(code: string, id: string, cb: (s: Session | null, err?: string) => void): () => void
   createSession(code: string, s: NewSession): Promise<string>
   mutateSession(code: string, id: string, fn: (s: Session) => Session): Promise<void>
+  deleteSession(code: string, id: string): Promise<void>
 }
 
 const sixDigits = () => String(Math.floor(100000 + Math.random() * 900000))
@@ -66,11 +67,14 @@ const firebaseBackend: Backend = {
   uid: firebaseUid,
   async createClub(c) {
     const uid = await firebaseUid()
+    const u = auth!.currentUser
+    if (!u || u.isAnonymous) throw new Error('Cần đăng nhập Google để tạo nhóm.')
+    const ownerName = u.displayName ?? u.email ?? ''
     for (let i = 0; i < 5; i++) {
       const code = sixDigits()
       const ok = await runTransaction(db!, async (tx) => {
         if ((await tx.get(clubRef(code))).exists()) return false
-        tx.set(clubRef(code), { ...c, createdBy: uid, admins: [uid], uids: [uid], updatedAt: Date.now() })
+        tx.set(clubRef(code), { ...c, ownerName, createdBy: uid, admins: [uid], uids: [uid], updatedAt: Date.now() })
         return true
       })
       if (ok) return code
@@ -131,6 +135,9 @@ const firebaseBackend: Backend = {
       tx.set(sessionRef(code, id), { ...strip(fn({ ...(snap.data() as Omit<Session, 'id'>), id })), updatedAt: Date.now() })
     })
   },
+  async deleteSession(code, id) {
+    await deleteDoc(sessionRef(code, id))
+  },
 }
 
 /* ---------- Trên máy này (không có Firebase) ---------- */
@@ -165,7 +172,7 @@ const localBackend: Backend = {
     const d = read()
     let code = sixDigits()
     while (d.clubs[code]) code = sixDigits()
-    d.clubs[code] = { ...c, id: code, createdBy: 'local', admins: ['local'], uids: ['local'], updatedAt: Date.now() }
+    d.clubs[code] = { ...c, ownerName: 'Bạn (thử trên máy)', id: code, createdBy: 'local', admins: ['local'], uids: ['local'], updatedAt: Date.now() }
     write(d)
     return code
   },
@@ -193,6 +200,11 @@ const localBackend: Backend = {
     const k = `${code}/${id}`
     if (!d.sessions[k]) throw new Error('Buổi chơi không còn.')
     d.sessions[k] = { ...fn(d.sessions[k]), id, club: code, updatedAt: Date.now() }
+    write(d)
+  },
+  async deleteSession(code, id) {
+    const d = read()
+    delete d.sessions[`${code}/${id}`]
     write(d)
   },
 }

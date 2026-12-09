@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { GoogleButton } from '../AccountCard'
+import { useAccount } from '../data/account'
 import { backend, newId, remember } from '../data/store'
 import type { Player } from '../data/types'
 import { newMember } from '../lib/bia'
@@ -15,6 +17,7 @@ export function CreateClub() {
   const [list, setList] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const acc = useAccount()
 
   async function create(e: React.FormEvent) {
     e.preventDefault()
@@ -33,9 +36,20 @@ export function CreateClub() {
     }
   }
 
+  if (!acc?.google)
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
+        <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title="Tạo nhóm mới" />
+        <div className="flex flex-col gap-3 px-5 pt-4 pb-10">
+          <p className="m-0 text-[0.8824rem] text-muted">Cần đăng nhập Google để tạo nhóm. Bạn sẽ là chủ nhóm. Người khác vào nhóm chỉ cần mã mời, không phải đăng nhập.</p>
+          <GoogleButton />
+        </div>
+      </div>
+    )
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title="Tạo nhóm mới" sub="Máy này sẽ là quản trị của nhóm" />
+      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title="Tạo nhóm mới" sub={`Chủ nhóm: ${acc.name}`} />
       <form onSubmit={create} className="flex flex-col gap-4 px-5 pt-4 pb-10">
         <Section title="Thông tin nhóm">
           <Card className="flex flex-col gap-3.5 p-4">

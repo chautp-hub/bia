@@ -16,9 +16,9 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <FeltHeader back={{ to: `/g/${club.id}`, label: club.name }} title={isAdmin ? 'Quản trị nhóm' : 'Thành viên nhóm'} code={club.id} sub={isAdmin ? 'Máy này là quản trị' : undefined} />
+      <FeltHeader back={{ to: `/g/${club.id}`, label: club.name }} title={isAdmin ? 'Quản trị nhóm' : 'Thành viên nhóm'} code={club.id} sub={isAdmin ? 'Bạn là chủ nhóm' : club.ownerName ? `Chủ nhóm: ${club.ownerName}` : undefined} />
       <main className="flex flex-col gap-5 px-5 pt-4 pb-10">
-        {!isAdmin && <Empty title="Chỉ xem">Chỉ quản trị (người tạo nhóm) sửa được tên nhóm và danh sách thành viên.</Empty>}
+        {!isAdmin && <Empty title="Chỉ xem">Chỉ chủ nhóm (người tạo nhóm) sửa được tên nhóm và danh sách thành viên.</Empty>}
 
         {isAdmin && (
           <Section title="Tên nhóm">

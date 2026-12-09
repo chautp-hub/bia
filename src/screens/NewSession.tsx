@@ -15,6 +15,7 @@ function Body({ club }: { club: Club }) {
   const [title, setTitle] = useState('')
   const [place, setPlace] = useState('')
   const [rules, setRules] = useState<Rules>(DEFAULT_RULES)
+  const [rate, setRate] = useState(0)
   /** Người đã chọn theo thứ tự bấm: thứ tự này là thứ tự đánh ván đầu. */
   const [picked, setPicked] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -34,6 +35,7 @@ function Body({ club }: { club: Club }) {
         title: title.trim() || `Buổi ${viDate(date)}`,
         place: place.trim(),
         rules,
+        ...(rate ? { rate } : {}),
         groups: [newGroup('A', 'Bàn', players)],
         ended: false,
       })
@@ -64,7 +66,7 @@ function Body({ club }: { club: Club }) {
 
         <Section title="Luật chơi" right="khoá khi lưu ván đầu">
           <Card className="p-4">
-            <RulesForm value={rules} onChange={setRules} />
+            <RulesForm value={rules} onChange={setRules} rate={rate} onRate={setRate} />
           </Card>
         </Section>
 
