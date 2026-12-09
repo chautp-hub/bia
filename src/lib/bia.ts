@@ -16,7 +16,13 @@ import type { DraftResult, Group, Player, Result, Rules, Session } from '../data
 
 export const MAX_PLAYERS = 6
 export const MIN_PLAYERS = 2
-export const DEFAULT_RULES: Rules = { cards: 9, momFirst: true, momDouble: false }
+export const DEFAULT_RULES: Rules = { cards: 9, momFirst: true, momDouble: false, momMul: 1, clearMul: 1 }
+
+/** Hệ số nhân lớn nhất cho móm và dọn bàn. */
+export const MAX_MUL = 10
+
+/** Móm nhân mấy (buổi cũ chỉ có momDouble). */
+export const momMul = (r: Rules) => r.momMul ?? (r.momDouble ? 2 : 1)
 
 export const COLORS = ['#1a5da8', '#c8241f', '#13714a', '#9a4a0b', '#6b4fa0', '#0e6b66', '#3b4148']
 
@@ -56,7 +62,7 @@ export function victimOf(order: string[], p: string): string {
 
 /** Số lá người thua mất cho người thắng. */
 export function lossOf(r: Result, rules: Rules): number {
-  return r.m ? rules.cards * (rules.momDouble ? 2 : 1) : r.n
+  return r.m ? rules.cards * momMul(rules) : r.n
 }
 
 /** Số lá âm dương của từng người trong một ván. Tổng luôn bằng 0. */
@@ -437,5 +443,5 @@ export function formatLa(v: number) {
 }
 
 export function describeRules(r: Rules) {
-  return `${r.cards} lá · móm đánh ${r.momFirst ? 'sau người thắng' : 'cuối'} · móm ${r.momDouble ? '×2' : 'mất ' + r.cards + ' lá'}${r.clearTriple ? ' · dọn bàn ×3' : ''}`
+  return `${r.cards} lá · móm đánh ${r.momFirst ? 'sau người thắng' : 'cuối'} · móm ${momMul(r) > 1 ? '×' + momMul(r) : 'mất ' + r.cards + ' lá'}${(r.clearMul ?? 1) > 1 ? ' · dọn bàn ×' + r.clearMul : ''}`
 }

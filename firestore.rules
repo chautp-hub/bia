@@ -32,7 +32,8 @@ service cloud.firestore {
       function validDefaults(x) {
         return x.rules.cards is int && x.rules.cards >= 1 && x.rules.cards <= 20
           && x.rules.momFirst is bool && x.rules.momDouble is bool
-          && (!('clearTriple' in x.rules) || x.rules.clearTriple is bool)
+          && (!('momMul' in x.rules) || (x.rules.momMul is int && x.rules.momMul >= 1 && x.rules.momMul <= 10))
+          && (!('clearMul' in x.rules) || (x.rules.clearMul is int && x.rules.clearMul >= 1 && x.rules.clearMul <= 10))
           && (!('rate' in x) || (x.rate is int && x.rate >= 0 && x.rate <= 100000000))
           && (!('split' in x) || x.split in ['equal', 'games'])
           && (!('mode' in x) || x.mode in ['cash', 'la']);
@@ -63,7 +64,8 @@ service cloud.firestore {
             && d.club == code
             && d.rules.cards is int && d.rules.cards >= 1 && d.rules.cards <= 20
             && d.rules.momFirst is bool && d.rules.momDouble is bool
-            && (!('clearTriple' in d.rules) || d.rules.clearTriple is bool)
+            && (!('momMul' in d.rules) || (d.rules.momMul is int && d.rules.momMul >= 1 && d.rules.momMul <= 10))
+            && (!('clearMul' in d.rules) || (d.rules.clearMul is int && d.rules.clearMul >= 1 && d.rules.clearMul <= 10))
             && d.title is string && d.title.size() <= 80
             && d.place is string && d.place.size() <= 80
             && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
