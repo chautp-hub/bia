@@ -24,6 +24,8 @@ const session = (uid: string, extra: object = {}) => ({
   ...extra,
 })
 const db = (uid: string | null) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore()
+/** Tài khoản đã gắn Google. */
+const gdb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'google.com', identities: { 'google.com': [uid + '-g'] } } }).firestore()
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-bia', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
@@ -38,11 +40,16 @@ beforeEach(async () => {
 })
 
 describe('nhóm chơi', () => {
-  it('tạo nhóm: mình là quản trị và thành viên duy nhất', async () => {
-    await assertSucceeds(setDoc(doc(db('u1'), 'clubs', '654321'), club('u1')))
-    await assertFails(setDoc(doc(db('u1'), 'clubs', '654322'), { ...club('u1'), admins: ['u1', 'u2'] }))
-    await assertFails(setDoc(doc(db('u1'), 'clubs', 'abc'), club('u1')))
+  it('tạo nhóm: phải đăng nhập Google; mình là chủ nhóm và thành viên duy nhất', async () => {
+    await assertSucceeds(setDoc(doc(gdb('u1'), 'clubs', '654321'), { ...club('u1'), ownerName: 'Tùng' }))
+    await assertFails(setDoc(doc(gdb('u1'), 'clubs', '654322'), { ...club('u1'), admins: ['u1', 'u2'] }))
+    await assertFails(setDoc(doc(gdb('u1'), 'clubs', 'abc'), club('u1')))
     await assertFails(setDoc(doc(db(null), 'clubs', '654323'), club('u1')))
+  })
+  it('tài khoản ẩn danh (chỉ có mã mời) không tạo được nhóm', async () => {
+    await assertFails(setDoc(doc(db('u1'), 'clubs', '654324'), club('u1')))
+    const anon = env.authenticatedContext('u2', { firebase: { sign_in_provider: 'anonymous', identities: {} } }).firestore()
+    await assertFails(setDoc(doc(anon, 'clubs', '654325'), club('u2')))
   })
   it('có mã thì đọc được nhóm và tự vào nhóm, nhưng không liệt kê được các nhóm', async () => {
     await assertSucceeds(getDoc(doc(db('khach'), 'clubs', CODE)))
@@ -92,9 +99,22 @@ describe('buổi chơi', () => {
     await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { club: '999999' })))
     await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { rules: { cards: 0, momFirst: true, momDouble: false } })))
   })
-  it('chỉ quản trị xoá được buổi', async () => {
+  it('quy đổi lá, cách góp tiền bàn, kế toán: đúng dạng mới lưu được', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    const ref = doc(db('khach'), 'clubs', CODE, 'sessions', 's1')
+    const fee = { amount: 200000, payer: 't', split: 'equal', mode: 'la' }
+    await assertSucceeds(setDoc(ref, session('admin', { rate: 10000, fee, accountant: 'h' })))
+    await assertSucceeds(setDoc(ref, session('admin', { rate: 0, fee: { ...fee, mode: 'cash' }, accountant: null })))
+    await assertFails(setDoc(ref, session('admin', { rate: -5 })))
+    await assertFails(setDoc(ref, session('admin', { rate: '10k' })))
+    await assertFails(setDoc(ref, session('admin', { fee: { ...fee, mode: 'vàng' } })))
+    await assertFails(setDoc(ref, session('admin', { accountant: 5 })))
+  })
+  it('xoá buổi: chủ nhóm hoặc người tạo buổi', async () => {
     await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
     await assertFails(deleteDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1')))
+    await setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's2'), session('khach'))
+    await assertSucceeds(deleteDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's2')))
     await assertSucceeds(deleteDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's1')))
   })
 })

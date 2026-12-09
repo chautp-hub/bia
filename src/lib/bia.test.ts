@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { accountantMoves, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -228,6 +228,31 @@ describe('tiền bàn', () => {
     const p = payStatus(s)
     expect(p.due.sort()).toEqual(['h', 'l', 'm', 't'])
     expect(p.moneyLeft).toBe(160000)
+  })
+  it('quy ra lá: 180.000đ, 1 lá = 10.000đ thành 18 lá, chia theo ván, cộng vào số dư', () => {
+    const s = { ...mk({ amount: 180000, payer: 'm', split: 'games', mode: 'la' }), rate: 10000 }
+    expect(feeInLa(s)).toBe(true)
+    expect(feeLa(s)).toEqual({ t: -6, h: -6, l: -4, m: 16 })
+    expect(feeMoney(s)).toEqual({})
+    const plain = payStatus(mk(undefined)).balance
+    const p = payStatus(s)
+    for (const id of ['t', 'h', 'l', 'm']) expect(p.balance[id]).toBe((plain[id] ?? 0) + feeLa(s)[id])
+    expect(Object.values(p.balance).reduce((a, b) => a + b, 0)).toBe(0)
+  })
+  it('chọn quy ra lá nhưng chưa đặt quy đổi thì vẫn tính tiền mặt', () => {
+    const s = mk({ amount: 180000, payer: 'm', split: 'games', mode: 'la' })
+    expect(feeLa(s)).toEqual({})
+    expect(feeMoney(s).m).toBe(160000)
+  })
+})
+
+describe('kế toán buổi chơi', () => {
+  it('ai khác kế toán mà còn lá hay tiền thì có một dòng chuyển', () => {
+    const moves = accountantMoves({ a: -5, b: 3, k: 2, z: 0 }, { a: -10000, b: 0, k: 10000 }, 'k')
+    expect(moves).toEqual([
+      { id: 'a', la: -5, money: -10000 },
+      { id: 'b', la: 3, money: 0 },
+    ])
   })
 })
 

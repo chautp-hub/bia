@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { updateSession } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
-import { currentGame, feeShares, formatMoney, payStatus, settle, togglePaid, totals } from '../lib/bia'
-import { Avatar, Balance, Card, Chip, Empty, Field, inputCls, Row, Section, Segmented, Title } from '../ui'
+import { accountantMoves, currentGame, feeInLa, feeLa, feeShares, formatMoney, payStatus, togglePaid, totals } from '../lib/bia'
+import { Avatar, Balance, Card, Empty, Field, Row, Section, Segmented, Title } from '../ui'
+import { MoneyInput } from './RulesForm'
 
 type Who = (id: string) => Pick<Player, 'name' | 'color'>
 
@@ -34,56 +35,70 @@ export function PaidButton({ ok, verb, onClick }: { ok: boolean; verb: string; o
   )
 }
 
-const NO_FEE: TableFee = { amount: 0, payer: null, split: 'equal' }
+/** Ô chọn một người chơi, đầu danh sách là lựa chọn "chưa ai". */
+export function PersonSelect({ value, people, none, label, onChange }: { value: string | null | undefined; people: Player[]; none: string; label: string; onChange: (id: string | null) => void }) {
+  return (
+    <select
+      aria-label={label}
+      className="h-11 w-full min-w-0 rounded-lg border border-field bg-card px-2.5 text-[1rem] text-ink outline-none focus:border-felt focus:ring-2 focus:ring-felt-soft"
+      value={value ?? ''}
+      onChange={(e) => onChange(e.target.value || null)}
+    >
+      <option value="">{none}</option>
+      {people.map((x) => (
+        <option key={x.id} value={x.id}>
+          {x.name}
+        </option>
+      ))}
+    </select>
+  )
+}
 
-/** Tiền bàn của buổi: số tiền, ai đã trả cho quán, chia đều hay theo số ván. Sửa được lúc nào cũng được. */
+const NO_FEE: TableFee = { amount: 0, payer: null, split: 'equal' }
+const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`)
+
+/** Tiền bàn của buổi: số tiền, ai đã trả cho quán, góp tiền mặt hay quy ra lá, chia đều hay theo số ván. */
 function TienBan({ s, g, p }: { s: Session; g: Group; p: Who }) {
   const fee = s.fee ?? NO_FEE
-  const [text, setText] = useState(fee.amount ? String(fee.amount) : '')
   const [err, setErr] = useState('')
   const save = (next: Partial<TableFee>) => updateSession(s, (x) => ({ ...x, fee: { ...(x.fee ?? NO_FEE), ...next } })).catch((e: Error) => setErr(e.message))
-  const typed = Number(text) || 0
-  const commit = () => {
-    if (typed !== fee.amount) void save({ amount: typed })
-  }
+  const inLa = feeInLa(s)
+  const rate = s.rate ?? 0
   const shares = feeShares(s)
+  const la = feeLa(s)
   const ids = Object.keys(shares)
+  const totalLa = inLa ? Math.round(fee.amount / rate) : 0
 
   return (
-    <Section title="Tiền bàn" right={fee.amount ? formatMoney(fee.amount) : 'chưa nhập'}>
+    <Section title="Tiền bàn" right={fee.amount ? formatMoney(fee.amount) + (inLa ? ` = ${totalLa} lá` : '') : 'chưa nhập'}>
       <Card className="flex flex-col gap-3.5 p-4">
-        <Field label="Tổng tiền bàn (đồng)" hint={typed ? `= ${formatMoney(typed)}${typed !== fee.amount ? ' · chưa lưu' : ''}` : 'Ví dụ 240000'}>
-          <div className="flex gap-2">
-            <input
-              className={inputCls}
-              inputMode="numeric"
-              placeholder="0"
-              aria-label="Tổng tiền bàn"
-              value={text}
-              onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 9))}
-              onBlur={commit}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur()
-              }}
-            />
-            {typed !== fee.amount && (
-              <button type="button" className="btn-primary w-20! shrink-0" onClick={commit}>
-                Lưu
-              </button>
-            )}
-          </div>
-        </Field>
-        <Field label="Ai đã trả tiền bàn cho quán" group>
-          <div className="flex flex-wrap gap-1.5">
-            <Chip active={!fee.payer} onClick={() => void save({ payer: null })}>
-              Chưa ai trả
-            </Chip>
-            {g.players.map((x) => (
-              <Chip key={x.id} active={fee.payer === x.id} onClick={() => void save({ payer: x.id })}>
-                {x.name}
-              </Chip>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field group label="Tổng tiền bàn">
+            <MoneyInput label="Tổng tiền bàn" value={fee.amount} onSave={(amount) => void save({ amount })} />
+          </Field>
+          <Field group label="Ai trả tiền bàn">
+            <PersonSelect label="Ai trả tiền bàn" none="Chưa ai trả" value={fee.payer} people={g.players} onChange={(payer) => void save({ payer })} />
+          </Field>
+        </div>
+        <Field
+          label="Góp tiền bàn bằng"
+          group
+          hint={
+            fee.mode === 'la' && !rate
+              ? 'Chưa đặt "1 lá bằng" ở tab Người & luật nên vẫn tính tiền mặt.'
+              : inLa
+                ? `1 lá = ${formatMoney(rate)}: ${formatMoney(fee.amount)} thành ${totalLa} lá, cộng vào số dư của từng người.`
+                : undefined
+          }
+        >
+          <Segmented
+            value={fee.mode ?? 'cash'}
+            onChange={(mode) => void save({ mode })}
+            options={[
+              { value: 'cash', label: 'Tiền mặt' },
+              { value: 'la', label: 'Quy ra lá' },
+            ]}
+          />
         </Field>
         <Field label="Cách chia" group>
           <Segmented
@@ -103,14 +118,79 @@ function TienBan({ s, g, p }: { s: Session; g: Group; p: Who }) {
               <Avatar p={p(id)} size={28} />
               <span className="flex flex-1 flex-col">
                 <span className="text-[0.8824rem] font-medium">{p(id).name}</span>
-                {fee.payer === id && <span className="text-[0.7059rem] text-go">đã trả quán {formatMoney(fee.amount)}, nhận lại {formatMoney(fee.amount - shares[id])}</span>}
+                {fee.payer === id && (
+                  <span className="text-[0.7059rem] text-go">
+                    {inLa ? `đã trả quán, nhận lại ${la[id]} lá` : `đã trả quán ${formatMoney(fee.amount)}, nhận lại ${formatMoney(fee.amount - shares[id])}`}
+                  </span>
+                )}
               </span>
-              <span className="font-bold">{formatMoney(shares[id])}</span>
+              <span className="font-bold">{inLa ? `${-(la[id] - (fee.payer === id ? totalLa : 0))} lá` : formatMoney(shares[id])}</span>
             </Row>
           ))}
         </Card>
       )}
-      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại tiền góp.</p>}
+      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại phần góp.</p>}
+      {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
+    </Section>
+  )
+}
+
+/** Kế toán buổi chơi: người âm chuyển cho kế toán, kế toán chuyển cho người dương; gồm cả lá bàn (và tiền bàn nếu góp tiền mặt). */
+function KeToan({ s, g, p }: { s: Session; g: Group; p: Who }) {
+  const [err, setErr] = useState('')
+  const pay = payStatus(s)
+  const acc = s.accountant && pay.balance[s.accountant] !== undefined ? s.accountant : null
+  const moves = acc ? accountantMoves(pay.balance, pay.money, acc) : []
+  const people = g.players.filter((x) => pay.balance[x.id] !== undefined)
+  const inSum = moves.reduce((n, m) => n + Math.max(0, -m.la), 0)
+  const outSum = moves.reduce((n, m) => n + Math.max(0, m.la), 0)
+  const part = (la: number, money: number) => [la ? `${Math.abs(la)} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
+  return (
+    <Section title="Kế toán buổi chơi" right="gồm cả lá bàn">
+      <Card className="flex flex-col gap-2 p-4">
+        <Field label="Kế toán là" group>
+          <PersonSelect
+            label="Kế toán buổi chơi"
+            none="Chưa chọn"
+            value={acc}
+            people={people}
+            onChange={(accountant) => updateSession(s, (x) => ({ ...x, accountant })).catch((e: Error) => setErr(e.message))}
+          />
+        </Field>
+        {acc && (
+          <span className="text-[0.7647rem] text-muted">
+            {p(acc).name} thu {inSum} lá, trả ra {outSum} lá
+            {pay.balance[acc] ? `, phần của mình ${signed(pay.balance[acc])} lá` : ''}
+            {pay.money[acc] ? ` · tiền bàn của mình ${pay.money[acc] > 0 ? 'nhận' : 'trả'} ${formatMoney(pay.money[acc])}` : ''}.
+          </span>
+        )}
+      </Card>
+      {acc && moves.length > 0 && (
+        <Card className="overflow-hidden">
+          {moves.map((m) => {
+            const give = { la: Math.max(0, -m.la), money: Math.max(0, -m.money) }
+            const get = { la: Math.max(0, m.la), money: Math.max(0, m.money) }
+            return (
+              <Row key={m.id}>
+                <Avatar p={p(m.id)} size={28} />
+                <span className="flex flex-1 flex-col text-[0.8824rem]">
+                  {(give.la > 0 || give.money > 0) && (
+                    <span>
+                      <b>{p(m.id).name}</b> → {p(acc).name}: <b>{part(give.la, give.money)}</b>
+                    </span>
+                  )}
+                  {(get.la > 0 || get.money > 0) && (
+                    <span>
+                      {p(acc).name} → <b>{p(m.id).name}</b>: <b>{part(get.la, get.money)}</b>
+                    </span>
+                  )}
+                </span>
+              </Row>
+            )
+          })}
+        </Card>
+      )}
+      {!acc && <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Chọn một người làm kế toán: app tính mỗi người phải đưa kế toán bao nhiêu, kế toán phải trả ai bao nhiêu (đã gồm lá bàn).</p>}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </Section>
   )
@@ -155,10 +235,14 @@ function ThanhToan({ s, p }: { s: Session; p: Who }) {
 export function BangLa({ s, g }: { s: Session; g: Group }) {
   const { balance, wins, moms, games, played } = totals(g, s.rules)
   if (!played) return <Empty title="Chưa có ván nào">Kết thúc ván 1 để bắt đầu cộng lá.</Empty>
-  const ids = g.players.map((p) => p.id).filter((id) => games[id]).sort((a, b) => balance[b] - balance[a])
-  const transfers = settle(balance)
+  const la = feeLa(s)
+  const withFee = Object.keys(la).length > 0
+  const total = (id: string) => balance[id] + (la[id] ?? 0)
+  const ids = g.players.map((p) => p.id).filter((id) => games[id]).sort((a, b) => total(b) - total(a))
   const p = (id: string) => g.players.find((x) => x.id === id) ?? { id, name: '?', color: '#888' }
   const resting = new Set(s.ended ? [] : g.players.map((x) => x.id).filter((id) => !currentGame(g).order.includes(id)))
+  const acc = s.accountant ? g.players.find((x) => x.id === s.accountant) : undefined
+  const col = 'w-12 shrink-0 text-right'
   return (
     <>
       <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Bảng lá'} sub={`Cộng dồn ${played} ván đã lưu`} />
@@ -166,15 +250,23 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
         <span className="text-[0.7647rem] text-muted">
           {ids.length} người · {played} ván
         </span>
-        <span className="text-[0.7647rem] font-semibold text-chalk">{transfers.length ? `${transfers.length} lượt gộp nợ` : 'Không ai nợ ai'}</span>
+        <span className="text-[0.7647rem] font-semibold text-chalk">{acc ? `Kế toán: ${acc.name}` : 'Chưa chọn kế toán'}</span>
       </Card>
       {s.ended && <ThanhToan s={s} p={p} />}
-      <Section title="Số dư từng người">
+      <Section title="Số dư từng người" right={withFee ? 'đã cộng lá bàn' : undefined}>
         <Card className="overflow-hidden">
+          {withFee && (
+            <div className="flex items-center gap-3 border-b border-hairline px-4 py-2 text-[0.7059rem] font-semibold text-muted">
+              <span className="flex-1">Người chơi</span>
+              <span className={col}>Số dư</span>
+              <span className={col}>Lá bàn</span>
+              <span className={col}>Tổng</span>
+            </div>
+          )}
           {ids.map((id) => (
             <Row key={id}>
               <Avatar p={p(id)} size={28} />
-              <span className="flex flex-1 flex-col">
+              <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[0.8824rem] font-medium">
                   {p(id).name}
                   {resting.has(id) && <span className="ml-1.5 text-[0.7059rem] font-normal text-muted">đang nghỉ</span>}
@@ -184,26 +276,23 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
                   {moms[id] ? ` · móm ${moms[id]} lần` : ''}
                 </span>
               </span>
-              <Balance v={balance[id]} />
+              {withFee ? (
+                <>
+                  <span className={`${col} text-[0.8824rem] text-muted`}>{signed(balance[id])}</span>
+                  <span className={`${col} text-[0.8824rem] text-muted`}>{signed(la[id] ?? 0)}</span>
+                  <span className={col}>
+                    <Balance v={total(id)} />
+                  </span>
+                </>
+              ) : (
+                <Balance v={balance[id]} />
+              )}
             </Row>
           ))}
         </Card>
       </Section>
-      {transfers.length > 0 && (
-        <Section title="Gộp nợ gọn nhất" right="người âm trả người dương">
-          <Card className="overflow-hidden">
-            {transfers.map((t) => (
-              <Row key={t.from + t.to}>
-                <span className="flex-1 text-[0.8824rem] font-semibold">
-                  {p(t.from).name} → {p(t.to).name}
-                </span>
-                <span className="font-bold">{t.amount} lá</span>
-              </Row>
-            ))}
-          </Card>
-        </Section>
-      )}
       <TienBan s={s} g={g} p={p} />
+      <KeToan s={s} g={g} p={p} />
     </>
   )
 }

@@ -1,11 +1,14 @@
 rules_version = '2';
 
 // Nhóm chơi = clubs/{mã mời 6 số}; buổi chơi = clubs/{mã}/sessions/{id}, mỗi buổi đúng một bàn.
-// Ai có mã mời (đã đăng nhập ẩn danh) thì đọc được nhóm và tự thêm mình vào uids; từ đó xem, thêm, ghi được các buổi.
+// Tạo nhóm cần đăng nhập Google; người tạo là chủ nhóm (admins).
+// Ai có mã mời (đăng nhập ẩn danh là đủ) thì đọc được nhóm và tự thêm mình vào uids; từ đó xem, thêm, ghi được các buổi.
 // Chỉ quản trị (admins) sửa tên nhóm và danh sách thành viên. Không ai liệt kê được các nhóm.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    // Tài khoản có gắn Google (ẩn danh rồi đăng nhập Google vẫn giữ uid cũ).
+    function google() { return signedIn() && 'google.com' in request.auth.token.firebase.identities; }
 
     match /clubs/{code} {
       function isAdmin() { return signedIn() && request.auth.uid in resource.data.admins; }
@@ -21,12 +24,14 @@ service cloud.firestore {
           && d.name is string && d.name.size() >= 1 && d.name.size() <= 60
           && d.members is list && d.members.size() <= 60
           && d.admins is list && d.admins.size() >= 1 && d.admins.size() <= 10
-          && d.uids is list && d.uids.size() <= 300;
+          && d.uids is list && d.uids.size() <= 300
+          && (!('ownerName' in d) || (d.ownerName is string && d.ownerName.size() <= 100));
       }
 
       allow get: if signedIn();
       allow list: if false;
-      allow create: if signedIn()
+      // Chỉ tài khoản đã đăng nhập Google mới tạo được nhóm (và là chủ nhóm).
+      allow create: if google()
         && code.matches('^[0-9]{6}$')
         && validClub()
         && request.resource.data.createdBy == request.auth.uid
@@ -56,13 +61,17 @@ service cloud.firestore {
             && (!('paid' in d) || (d.paid is list && d.paid.size() <= 20))
             && (!('fee' in d) || (d.fee.amount is int && d.fee.amount >= 0 && d.fee.amount <= 100000000
               && d.fee.split in ['equal', 'games']
-              && (d.fee.payer == null || d.fee.payer is string)));
+              && (d.fee.payer == null || d.fee.payer is string)
+              && (!('mode' in d.fee) || d.fee.mode in ['cash', 'la'])))
+            && (!('rate' in d) || (d.rate is int && d.rate >= 0 && d.rate <= 100000000))
+            && (!('accountant' in d) || d.accountant == null || d.accountant is string);
         }
 
         allow read: if inClub();
         allow create: if inClub() && validSession() && request.resource.data.createdBy == request.auth.uid;
         allow update: if inClub() && validSession() && request.resource.data.createdBy == resource.data.createdBy;
-        allow delete: if signedIn() && request.auth.uid in club().admins;
+        // Xoá buổi: chủ nhóm, hoặc người đã tạo buổi đó.
+        allow delete: if signedIn() && (request.auth.uid in club().admins || resource.data.createdBy == request.auth.uid);
       }
     }
   }

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { AccountCard } from '../AccountCard'
+import { useAccount } from '../data/account'
 import { recentClubs } from '../data/store'
 import { InstallRow } from '../InstallGuide'
 import { firebaseEnabled } from '../lib/firebase'
@@ -30,6 +32,7 @@ export function Home() {
   const nav = useNavigate()
   const [code, setCode] = useState('')
   const recent = recentClubs()
+  const acc = useAccount()
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
@@ -56,7 +59,7 @@ export function Home() {
               ))}
             </Card>
           ) : (
-            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi, hoặc tạo nhóm mới.</p>
+            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi, hoặc đăng nhập Google để tạo nhóm mới.</p>
           )}
         </Section>
 
@@ -75,9 +78,14 @@ export function Home() {
           </form>
         </Section>
 
-        <Link to="/tao-nhom" className="btn-secondary no-underline">
-          + Tạo nhóm mới
-        </Link>
+        <Section title="Tài khoản">
+          <AccountCard />
+          {acc?.google && (
+            <Link to="/tao-nhom" className="btn-secondary no-underline">
+              + Tạo nhóm mới
+            </Link>
+          )}
+        </Section>
         <InstallRow />
         {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa chia sẻ mã mời cho máy khác được.</Empty>}
       </main>

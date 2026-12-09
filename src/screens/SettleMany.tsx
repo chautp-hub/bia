@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { updateSession, useSessions } from '../data/store'
 import type { Club, Session } from '../data/types'
-import { combinePay, formatMoney, payStatus, setPaid, settle } from '../lib/bia'
+import { accountantMoves, combinePay, formatMoney, payStatus, setPaid } from '../lib/bia'
 import { viDate } from '../lib/dates'
-import { owesText, PaidButton, payVerb } from '../session/BangLa'
+import { owesText, PaidButton, payVerb, PersonSelect } from '../session/BangLa'
 import { Avatar, Card, Empty, Row, Section } from '../ui'
 import { ClubLoader, FeltHeader } from './ClubParts'
 
@@ -19,6 +19,7 @@ function Body({ club }: { club: Club }) {
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState('')
+  const [accountant, setAccountant] = useState<string | null>(null)
   if (loading) return null
   const chosen = picked ?? new Set(ended.filter((s) => !payStatus(s).done).map((s) => s.id))
   const selected = ended.filter((s) => chosen.has(s.id))
@@ -38,8 +39,11 @@ function Body({ club }: { club: Club }) {
   const openLa = Object.fromEntries(now.open.map((id) => [id, now.la[id]]))
   const openMoney = Object.fromEntries(now.open.map((id) => [id, now.money[id]]))
   const noPayer = selected.filter((s) => (s.fee?.amount ?? 0) > 0 && !s.fee?.payer)
-  const laMoves = settle(openLa)
-  const moneyMoves = settle(openMoney)
+  // Kế toán: mặc định là kế toán chung của các buổi đã chọn (nếu các buổi cùng một người).
+  const accs = [...new Set(selected.map((s) => s.accountant).filter(Boolean))]
+  const acc = accountant ?? (accs.length === 1 && now.people.includes(accs[0]!) ? accs[0]! : null)
+  const moves = acc ? accountantMoves(openLa, openMoney, acc) : []
+  const part = (la: number, money: number) => [la ? `${la} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
 
   async function mark(id: string) {
     const on = !now.isDone(id)
@@ -120,26 +124,43 @@ function Body({ club }: { club: Club }) {
                   {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
                 </Section>
 
-                {laMoves.length + moneyMoves.length > 0 && (
-                  <Section title="Gộp nợ gọn nhất" right="người âm trả người dương">
-                    <Card className="overflow-hidden">
-                      {laMoves.map((t) => (
-                        <Row key={'la' + t.from + t.to}>
-                          <span className="flex-1 text-[0.8824rem] font-semibold">
-                            {who(t.from).name} → {who(t.to).name}
-                          </span>
-                          <span className="font-bold">{t.amount} lá</span>
-                        </Row>
-                      ))}
-                      {moneyMoves.map((t) => (
-                        <Row key={'tien' + t.from + t.to}>
-                          <span className="flex-1 text-[0.8824rem] font-semibold">
-                            {who(t.from).name} → {who(t.to).name}
-                          </span>
-                          <span className="font-bold">{formatMoney(t.amount)}</span>
-                        </Row>
-                      ))}
+                {now.open.length > 0 && (
+                  <Section title="Kế toán" right="thu của người âm, trả người dương">
+                    <Card className="p-4">
+                      <PersonSelect
+                        label="Kế toán"
+                        none="Chọn người làm kế toán"
+                        value={acc}
+                        people={people.map((id) => ({ id, ...who(id) }))}
+                        onChange={setAccountant}
+                      />
                     </Card>
+                    {acc && moves.length > 0 && (
+                      <Card className="overflow-hidden">
+                        {moves.map((m) => {
+                          const give = part(Math.max(0, -m.la), Math.max(0, -m.money))
+                          const get = part(Math.max(0, m.la), Math.max(0, m.money))
+                          return (
+                            <Row key={m.id}>
+                              <Avatar p={who(m.id)} size={28} />
+                              <span className="flex flex-1 flex-col text-[0.8824rem]">
+                                {give && (
+                                  <span>
+                                    <b>{who(m.id).name}</b> → {who(acc).name}: <b>{give}</b>
+                                  </span>
+                                )}
+                                {get && (
+                                  <span>
+                                    {who(acc).name} → <b>{who(m.id).name}</b>: <b>{get}</b>
+                                  </span>
+                                )}
+                              </span>
+                            </Row>
+                          )
+                        })}
+                      </Card>
+                    )}
+                    <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Chỉ tính người chưa thanh toán. Lá bàn đã nằm trong số lá; tiền bàn góp tiền mặt ghi riêng bằng đồng.</p>
                   </Section>
                 )}
               </>

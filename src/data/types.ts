@@ -58,6 +58,8 @@ export interface Club {
   admins: string[]
   /** Tài khoản (máy) đã vào nhóm bằng mã mời. */
   uids: string[]
+  /** Tên tài khoản Google của chủ nhóm (người tạo). Nhóm cũ không có. */
+  ownerName?: string
   updatedAt: number
 }
 
@@ -68,6 +70,8 @@ export interface TableFee {
   payer: string | null
   /** Chia đều cho người có chơi, hay theo số ván mỗi người chơi. */
   split: 'equal' | 'games'
+  /** Góp bằng tiền mặt, hay quy ra lá (theo `Session.rate`) và cộng vào số dư. Mặc định tiền mặt. */
+  mode?: 'cash' | 'la'
 }
 
 export interface Session {
@@ -87,6 +91,10 @@ export interface Session {
   paid?: string[]
   /** Tiền bàn; buổi cũ không có. */
   fee?: TableFee
+  /** Quy đổi: 1 lá bằng bao nhiêu đồng. Không có hoặc 0 là chưa quy đổi. */
+  rate?: number
+  /** Kế toán buổi chơi: người thu lá của người âm và trả cho người dương. */
+  accountant?: string | null
   createdBy: string
   updatedAt: number
 }
