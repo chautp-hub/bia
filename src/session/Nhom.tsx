@@ -1,60 +1,96 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { updateGroup, updateSession } from '../data/store'
-import type { Club, Group, Session } from '../data/types'
-import { addPlayer, MAX_PLAYERS, removePlayer, rulesLocked, started } from '../lib/bia'
-import { Avatar, Card, Chip, Row, Section } from '../ui'
+import type { Club, Group, Player, Session } from '../data/types'
+import { addPlayer, currentGame, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, removePlayer, rulesLocked, totals } from '../lib/bia'
+import { Avatar, Card, Row, Section } from '../ui'
 import { RulesForm } from './RulesForm'
 
-/** Tab "Người & luật": người chơi của buổi (chọn từ thành viên nhóm), luật, kết thúc buổi. */
+/** Tab "Người & luật": ai đang chơi, ai nghỉ, thêm người giữa buổi (từ thành viên nhóm), luật, kết thúc buổi. */
 export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const [err, setErr] = useState('')
-  const locked = started(g)
   const rLocked = rulesLocked(s.groups)
   const catchErr = (p: Promise<unknown>) => p.catch((e: Error) => setErr(e.message))
-  const free = club.members.filter((m) => !g.players.some((p) => p.id === m.id))
+  const run = (fn: (x: Group) => Group) => catchErr(updateGroup(s, g.id, fn))
+  const gi = g.games.length - 1
+  const order = currentGame(g).order
+  const { games } = totals(g, s.rules)
+  const playing = order.map((id) => g.players.find((p) => p.id === id)).filter((p): p is Player => !!p)
+  const resting = g.players.filter((p) => !order.includes(p.id))
+  const outside = club.members.filter((m) => !g.players.some((p) => p.id === m.id))
+  const full = order.length >= MAX_PLAYERS
+  const record = (id: string) => (games[id] ? `đã chơi ${games[id]} ván` : 'chưa chơi ván nào')
 
   return (
     <>
       <h1 className="display m-0 text-[1.6471rem] leading-tight font-bold">Người & luật</h1>
 
-      <Section title="Người chơi" right={`${g.players.length}/${MAX_PLAYERS}`}>
+      <Section title={`Đang chơi ván ${gi + 1}`} right={`${order.length}/${MAX_PLAYERS}`}>
         <Card className="overflow-hidden">
-          {g.players.map((p) => (
+          {playing.map((p) => (
             <Row key={p.id}>
               <Avatar p={p} size={28} />
-              <span className="flex-1 font-medium">{p.name}</span>
-              {!locked && (
-                <button onClick={() => catchErr(updateGroup(s, g.id, (x) => removePlayer(x, p.id)))} className="text-[0.8235rem] font-semibold text-danger">
-                  Bỏ
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-medium">{p.name}</span>
+                {gi > 0 && <span className="text-[0.7647rem] text-muted">{record(p.id)}</span>}
+              </span>
+              {!s.ended && (
+                <button onClick={() => run((x) => removePlayer(x, p.id))} className="px-1 text-[0.8235rem] font-semibold text-danger">
+                  {hasPlayed(g, p.id) ? 'Nghỉ' : 'Bỏ'}
                 </button>
               )}
             </Row>
           ))}
-          {g.players.length === 0 && <Row className="text-[0.8235rem] text-muted">Chưa có ai chơi.</Row>}
+          {playing.length === 0 && <Row className="text-[0.8235rem] text-muted">Chưa có ai chơi.</Row>}
         </Card>
-        {locked ? (
-          <p className="m-0 text-[0.7647rem] text-muted">Đã lưu ván nên khoá danh sách để số lá không lệch.</p>
-        ) : (
-          g.players.length < MAX_PLAYERS && (
-            <>
-              {free.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5" aria-label="Thêm thành viên vào buổi">
-                  {free.map((m) => (
-                    <Chip key={m.id} active={false} onClick={() => catchErr(updateGroup(s, g.id, (x) => addPlayer(x, m)))}>
-                      + {m.name}
-                    </Chip>
-                  ))}
-                </div>
-              ) : (
-                <p className="m-0 text-[0.7647rem] text-muted">
-                  Mọi thành viên đã vào buổi. Thêm thành viên mới ở <Link to={`/g/${club.id}/quan-tri`}>Quản trị</Link>.
-                </p>
-              )}
-            </>
-          )
-        )}
+        {!s.ended && order.length < MIN_PLAYERS && <p className="m-0 text-[0.7647rem] text-amber-ink">Cần ít nhất {MIN_PLAYERS} người mới chơi được ván {gi + 1}.</p>}
+        {gi > 0 && !s.ended && <p className="m-0 text-[0.7647rem] text-muted">Thêm, cho nghỉ lúc nào cũng được; các ván đã lưu giữ nguyên. Người mới vào đánh cuối, đổi tay ở tab Ván.</p>}
       </Section>
+
+      {resting.length > 0 && (
+        <Section title="Đang nghỉ" right="kết quả cũ vẫn tính">
+          <Card className="overflow-hidden">
+            {resting.map((p) => (
+              <Row key={p.id}>
+                <Avatar p={p} size={28} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-medium text-muted">{p.name}</span>
+                  <span className="text-[0.7647rem] text-muted">{record(p.id)}</span>
+                </span>
+                {!s.ended && (
+                  <button disabled={full} onClick={() => run((x) => addPlayer(x, p))} className="px-1 text-[0.8235rem] font-semibold text-chalk disabled:opacity-40">
+                    Vào lại
+                  </button>
+                )}
+              </Row>
+            ))}
+          </Card>
+        </Section>
+      )}
+
+      {!s.ended && (
+        <Section title="Thêm người vào chơi" right={full ? `ván đã đủ ${MAX_PLAYERS} người` : undefined}>
+          {outside.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5" aria-label="Thêm thành viên vào buổi">
+              {outside.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={full}
+                  onClick={() => run((x) => addPlayer(x, m))}
+                  className="h-9 shrink-0 rounded-md border border-edge-strong bg-card px-3 text-[0.8235rem] font-semibold text-ink disabled:opacity-40"
+                >
+                  + {m.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="m-0 text-[0.7647rem] text-muted">
+              Mọi thành viên đã vào buổi. Thêm thành viên mới ở <Link to={`/g/${club.id}/quan-tri`}>Quản trị</Link>.
+            </p>
+          )}
+        </Section>
+      )}
 
       <Section title="Luật chơi" right={rLocked ? 'đã khoá' : 'sửa được tới khi lưu ván đầu'}>
         <Card className="p-4">

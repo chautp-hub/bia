@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { addPlayer, checkDraft, clubTotals, DEFAULT_RULES, newGroup, finishGame, nextOrder, removePlayer, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { addPlayer, checkDraft, clubTotals, currentGame, DEFAULT_RULES, newGroup, finishGame, nextOrder, removePlayer, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -104,7 +104,6 @@ describe('vòng đời nhóm', () => {
     expect(rulesLocked([g])).toBe(true)
     expect(g.games).toHaveLength(2)
     expect(g.games[1].order).toEqual(['t', 'h'])
-    expect(addPlayer(g, P('l', 'Long'))).toBe(g)
   })
   it('hoàn tác trả lại kết quả cũ', () => {
     const u = undoGame(g)
@@ -116,6 +115,47 @@ describe('vòng đời nhóm', () => {
     expect(t.balance).toEqual({ t: 2, h: -2 })
     expect(t.wins).toEqual({ t: 1, h: 0 })
     expect(settle(t.balance)).toEqual([{ from: 'h', to: 't', amount: 2 }])
+  })
+})
+
+describe('thêm, bớt người giữa buổi', () => {
+  // Ván 1: Tùng, Hải, Minh. Ván 2: Long vào, Minh nghỉ. Ván 3: Minh quay lại.
+  let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')])
+  g = finishGame(g, { t: R(0), h: R(2), m: R(4) }, RULES)
+  it('người mới vào cuối thứ tự ván đang chơi, người nghỉ ra khỏi ván nhưng vẫn ở lại buổi', () => {
+    g = addPlayer(g, P('l', 'Long'))
+    g = removePlayer(g, 'm')
+    expect(currentGame(g).order).toEqual(['t', 'h', 'l'])
+    expect(g.players.map((p) => p.id)).toEqual(['t', 'h', 'm', 'l'])
+    expect(g.games[0].order).toEqual(['t', 'h', 'm'])
+  })
+  it('thứ tự ván sau chỉ gồm người đang chơi', () => {
+    g = finishGame(g, { t: R(3), h: R(0), l: R(1) }, RULES)
+    expect(currentGame(g).order).toEqual(['h', 'l', 't'])
+    g = addPlayer(g, P('m', 'Minh'))
+    expect(currentGame(g).order).toEqual(['h', 'l', 't', 'm'])
+    expect(g.players).toHaveLength(4)
+    g = finishGame(g, { h: R(1), l: R(2), t: R(3), m: R(0) }, RULES)
+  })
+  it('bảng lá giữ kết quả cũ, đếm đúng số ván từng người, tổng vẫn bằng 0', () => {
+    const t = totals(g, RULES)
+    expect(t.played).toBe(3)
+    expect(t.games).toEqual({ t: 3, h: 3, m: 2, l: 2 })
+    // Ván 1: t +6, h −2, m −4. Ván 2: h +4, t −3, l −1. Ván 3: m +6, h −1, l −2, t −3.
+    expect(t.balance).toEqual({ t: 0, h: 1, m: 2, l: -3 })
+  })
+  it('người chưa chơi ván nào thì bỏ hẳn khỏi buổi; người đã chơi thì không', () => {
+    let x = addPlayer(g, P('n', 'Nam'))
+    x = removePlayer(x, 'n')
+    expect(x.players.some((p) => p.id === 'n')).toBe(false)
+    x = removePlayer(x, 't')
+    expect(x.players.some((p) => p.id === 't')).toBe(true)
+    expect(currentGame(x).order).not.toContain('t')
+  })
+  it('không thêm quá 6 người vào một ván', () => {
+    let x = newGroup('A', 'Bàn', ['1', '2', '3', '4', '5', '6'].map((i) => P(i, i)))
+    x = addPlayer(x, P('7', '7'))
+    expect(currentGame(x).order).toHaveLength(6)
   })
 })
 
