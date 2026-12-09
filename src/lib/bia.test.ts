@@ -65,6 +65,16 @@ describe('scoreGame', () => {
     // Miễn cả hai: dọn bàn mà người móm chỉ mất đúng số lá.
     expect(scoreGame(order, { ...res, tung: { ...R(0), d: true } }, { ...rules, exempt: { hai: { mom: true, clear: true } } }).hai).toBe(-5)
   })
+  it('ngoại lệ cả khi người đó thắng: miễn dọn bàn thì không tính dọn bàn, miễn móm thì móm không nhân', () => {
+    const res = { long: R(1), hai: R(5, true), phuc: R(3), tung: { ...R(0), d: true }, minh: R(3) }
+    const base: Rules = { ...RULES, momMul: 2, clearMul: 3 }
+    // Tùng thắng, miễn dọn bàn: bấm Dọn bàn cũng không tính; Hải móm vẫn ×2.
+    expect(scoreGame(order, res, { ...base, exempt: { tung: { clear: true } } })).toEqual({ long: -1, hai: -10, phuc: -3, tung: 17, minh: -3 })
+    // Tùng thắng, miễn móm, không dọn bàn: Hải móm chỉ mất 5.
+    expect(scoreGame(order, { ...res, tung: R(0) }, { ...base, exempt: { tung: { mom: true } } }).hai).toBe(-5)
+    // Tùng thắng, miễn móm nhưng dọn bàn: dọn bàn vẫn tính ×3.
+    expect(scoreGame(order, res, { ...base, exempt: { tung: { mom: true } } }).hai).toBe(-15)
+  })
   it('nhập ván: móm lấy số lá chia, được tăng, không giảm dưới số lá chia', () => {
     const mom = toggleMom({ n: null, m: false, c: 0, r: 0 }, RULES)
     expect(mom.n).toBe(5)

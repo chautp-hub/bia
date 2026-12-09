@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
-import { checkDraft, emptyDraft, exemptText, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
+import { checkDraft, clearsTable, emptyDraft, exemptText, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 
 export function Van({ s, g }: { s: Session; g: Group }) {
@@ -51,7 +51,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                     {exemptText(rules, id) && <span className="text-[0.7059rem] text-amber-ink">{exemptText(rules, id)}</span>}
                   </span>
                   {r.n === 0 && <span className="rounded-sm bg-go-soft px-2 py-0.5 text-[0.7647rem] font-bold text-go">Thắng</span>}
-                  {r.n === 0 && (
+                  {r.n === 0 && !rules.exempt?.[id]?.clear && (
                     <Chip active={!!r.d} onClick={() => set(id, toggleClear(r))}>
                       Dọn bàn
                     </Chip>
@@ -91,10 +91,11 @@ export function Van({ s, g }: { s: Session; g: Group }) {
               {game.order.map((id) => {
                 const all = toResults(draft)
                 const r = all[id]
-                const clear = Object.values(all).some((x) => x.d)
+                const w = game.order.find((x) => all[x].n === 0) ?? ''
+                const clear = clearsTable(all, w, rules)
                 const k = rules.clearMul ?? 1
                 const notes = [
-                  r.n === 0 ? (r.d ? `thắng, dọn bàn ×${k}` : 'thắng') : r.m ? `móm, mất ${lossOf(r, rules, clear, id)} lá` : clear && rules.exempt?.[id]?.clear ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(game.order, id))} ×${r.r}` : ''].filter(Boolean)
+                  r.n === 0 ? (clear ? `thắng, dọn bàn ×${k}` : 'thắng') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)} lá` : clear && rules.exempt?.[id]?.clear ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id, w)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(game.order, id))} ×${r.r}` : ''].filter(Boolean)
                 return (
                   <Row key={id}>
                     <Avatar p={player(id)} size={28} />
