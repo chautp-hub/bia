@@ -1,4 +1,4 @@
-import type { DraftResult, Group, Player, Result, Rules, Session } from '../data/types'
+import type { DraftResult, Exempt, Game, Group, Player, Result, Rules, Session } from '../data/types'
 
 /**
  * Luật bi-a bài của nhóm. Mọi hàm ở đây là hàm thuần, có test trong bia.test.ts.
@@ -157,7 +157,8 @@ export function toResults(draft: Record<string, DraftResult>): Record<string, Re
 export function finishGame(group: Group, res: Record<string, Result>, rules: Rules): Group {
   const games = group.games.slice()
   const cur = games[games.length - 1]
-  games[games.length - 1] = { ...cur, res }
+  // Ván mở lại để sửa thì giữ luật lúc chơi ván đó.
+  games[games.length - 1] = { ...cur, res, rules: cur.rules ?? rules }
   games.push({ order: nextOrder(cur.order, res, rules), res: null })
   return { ...group, games }
 }
@@ -184,8 +185,32 @@ export function swap(group: Group, i: number, j: number): Group {
 
 /** Đã có ván nào lưu chưa. */
 export const started = (g: Group) => g.games.some((x) => x.res)
-/** Luật chỉ sửa được khi chưa nhóm nào lưu ván. */
+/** Đã có ván lưu: sửa luật thì chỉ áp cho ván sau. */
 export const rulesLocked = (groups: Group[]) => groups.some(started)
+
+/** Bật/tắt một ngoại lệ của một người; bỏ hẳn người/khoá `exempt` khi không còn gì. */
+export function flipExempt(rules: Rules, id: string, k: keyof Exempt): Rules {
+  const cur = { ...rules.exempt?.[id] }
+  if (cur[k]) delete cur[k]
+  else cur[k] = true
+  const exempt = { ...rules.exempt }
+  if (cur.mom || cur.clear) exempt[id] = cur
+  else delete exempt[id]
+  const { exempt: _e, ...rest } = rules
+  return Object.keys(exempt).length ? { ...rest, exempt } : rest
+}
+
+/** Luật đã dùng cho một ván đã lưu. */
+export const gameRules = (s: Session, g: Game) => g.rules ?? s.rules
+
+/**
+ * Sửa luật giữa buổi: ván đã lưu nào chưa ghi luật thì ghi luật cũ vào để giữ nguyên kết quả,
+ * rồi đổi luật buổi (áp cho ván đang chơi và các ván sau).
+ */
+export function changeRules(s: Session, rules: Rules): Session {
+  const groups = s.groups.map((g) => ({ ...g, games: g.games.map((x) => (x.res && !x.rules ? { ...x, rules: s.rules } : x)) }))
+  return { ...s, groups, rules }
+}
 
 /** Ván đang chơi (chưa có kết quả): luôn là ván cuối. */
 export const currentGame = (g: Group) => g.games[g.games.length - 1]
@@ -315,7 +340,7 @@ export function totals(group: Group, rules: Rules) {
   for (const g of group.games) {
     if (!g.res) continue
     played++
-    const d = scoreGame(g.order, g.res, rules)
+    const d = scoreGame(g.order, g.res, g.rules ?? rules)
     for (const k in d) {
       balance[k] = (balance[k] ?? 0) + d[k]
       games[k] = (games[k] ?? 0) + 1

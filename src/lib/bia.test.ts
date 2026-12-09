@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { accountantMoves, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { accountantMoves, changeRules, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -176,6 +176,26 @@ describe('vòng đời nhóm', () => {
     expect(t.balance).toEqual({ t: 2, h: -2 })
     expect(t.wins).toEqual({ t: 1, h: 0 })
     expect(settle(t.balance)).toEqual([{ from: 'h', to: 't', amount: 2 }])
+  })
+})
+
+describe('sửa luật giữa buổi', () => {
+  it('ván đã lưu giữ luật cũ, ván sau theo luật mới; mở lại ván cũ vẫn giữ luật cũ', () => {
+    const mom2: Rules = { ...RULES, cards: 9, momMul: 2 }
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
+    g = finishGame(g, { t: R(0), h: R(9, true) }, mom2)
+    // Buổi cũ: ván đã lưu trước khi có luật theo ván thì chưa ghi luật.
+    const { rules: _r, ...legacy } = g.games[0]
+    let s = { rules: mom2, groups: [{ ...g, games: [legacy, g.games[1]] }] } as unknown as Session
+    const mom1: Rules = { ...mom2, momMul: 1 }
+    s = changeRules(s, mom1)
+    expect(s.rules.momMul).toBe(1)
+    expect(s.groups[0].games[0].rules?.momMul).toBe(2)
+    let g2 = finishGame(s.groups[0], { t: R(0), h: R(9, true) }, s.rules)
+    expect(totals(g2, s.rules).balance).toEqual({ t: 27, h: -27 })
+    // Mở lại ván 2 rồi lưu lại: vẫn luật lúc chơi (×1) dù luật buổi đổi tiếp.
+    g2 = finishGame(undoGame(g2)!.group, { t: R(0), h: R(9, true) }, { ...mom1, momMul: 3 })
+    expect(totals(g2, s.rules).balance).toEqual({ t: 27, h: -27 })
   })
 })
 
