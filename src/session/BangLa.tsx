@@ -29,7 +29,7 @@ export function PaidButton({ ok, verb, onClick, disabled }: { ok: boolean; verb:
     <button
       aria-pressed={ok}
       disabled={disabled}
-      className={`min-h-9 min-w-[6.2rem] shrink-0 rounded-full border px-3 disabled:cursor-default text-[0.8235rem] font-semibold ${ok ? 'border-go bg-go text-white' : 'border-edge-strong bg-card text-ink'}`}
+      className={`min-h-11 min-w-[6.2rem] shrink-0 rounded-full border px-3 disabled:cursor-default text-[0.8235rem] font-semibold ${ok ? 'border-go bg-go text-white' : 'border-edge-strong bg-card text-ink'}`}
       onClick={onClick}
     >
       {ok ? `✓ Đã ${verb}` : `Chưa ${verb}`}
@@ -42,7 +42,7 @@ export function PersonSelect({ value, people, none, label, onChange }: { value: 
   return (
     <select
       aria-label={label}
-      className="h-11 w-full min-w-0 rounded-lg border border-field bg-card px-2.5 text-[1rem] text-ink outline-none focus:border-felt focus:ring-2 focus:ring-felt-soft"
+      className="h-[2.7059rem] w-full min-w-0 rounded-lg border border-field bg-card px-2.5 text-[1rem] text-ink outline-none focus:border-felt focus:ring-2 focus:ring-felt-soft"
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value || null)}
     >
@@ -240,12 +240,13 @@ function ThanhToan({ s, p, own }: { s: Session; p: Who; own: boolean }) {
   )
 }
 
-/** Kết thúc buổi (có hỏi lại), hoặc mở lại buổi đã kết thúc. */
+/**
+ * Kết thúc buổi, hoặc mở lại buổi đã kết thúc. Không hỏi lại: mở lại được ngay nên bấm nhầm thì mở lại
+ * (Apple HIG: không hỏi xác nhận cho thao tác hoàn tác được).
+ */
 function EndSession({ s }: { s: Session }) {
-  const [ending, setEnding] = useState(false)
   const [err, setErr] = useState('')
   const set = (ended: boolean) => {
-    setEnding(false)
     setErr('')
     updateSession(s, (x) => ({ ...x, ended }))
       .then(() => scrollTo(0, 0))
@@ -257,26 +258,13 @@ function EndSession({ s }: { s: Session }) {
         <button className="btn-secondary" onClick={() => set(false)}>
           Mở lại buổi để chơi tiếp
         </button>
-      ) : ending ? (
-        // Xác nhận ngay trong app: hộp confirm() của trình duyệt bị chặn trong Zalo, Messenger và một số app trên điện thoại.
-        <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
-          <Card className="flex flex-col gap-3 p-4">
-            <span className="text-[0.8824rem] font-semibold">Kết thúc buổi?</span>
-            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Mở lại được nếu cần.</span>
-            <div className="flex gap-2">
-              <button className="btn-secondary flex-1" onClick={() => setEnding(false)}>
-                Chơi tiếp
-              </button>
-              <button className="btn-primary flex-1 bg-danger!" onClick={() => set(true)}>
-                Kết thúc
-              </button>
-            </div>
-          </Card>
-        </div>
       ) : (
-        <button className="btn-secondary text-danger!" onClick={() => setEnding(true)}>
-          Kết thúc buổi chơi
-        </button>
+        <>
+          <button className="btn-secondary text-danger!" onClick={() => set(true)}>
+            Kết thúc buổi chơi
+          </button>
+          <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Bấm nhầm thì mở lại ngay ở đây.</p>
+        </>
       )}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </div>

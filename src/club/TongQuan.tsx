@@ -35,12 +35,12 @@ function Playing({ club, s }: { club: Club; s: Session }) {
   const n = played(s)
   const sub = [s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
   return (
-    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-2xl border border-go/25 bg-go-soft px-3.5 py-3 text-ink no-underline shadow-[inset_4px_0_0_var(--color-go)]">
+    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-2xl border border-felt-ink/20 bg-felt-soft px-3.5 py-3 text-ink no-underline shadow-[inset_4px_0_0_var(--color-felt-ink)]">
       <span className="flex items-center gap-2">
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[0.6471rem] font-bold tracking-wide text-go">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[0.6471rem] font-bold tracking-wide text-suit">
           <span className="relative flex size-1.5">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-go opacity-60" />
-            <span className="relative inline-flex size-1.5 rounded-full bg-go" />
+            <span className="absolute inline-flex size-full rounded-full bg-suit opacity-60 motion-safe:animate-ping" />
+            <span className="relative inline-flex size-1.5 rounded-full bg-suit" />
           </span>
           ĐANG CHƠI
         </span>
@@ -84,7 +84,7 @@ function LastSession({ club, s, name }: { club: Club; s: Session; name: Who }) {
     <Link to={`/g/${club.id}/b/${s.id}`} className="no-underline text-ink">
       <Card className="flex flex-col gap-2.5 p-4">
         <span className="flex items-start gap-3">
-          <span className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-felt-soft py-1.5 text-felt">
+          <span className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-felt-soft py-1.5 text-felt-ink">
             <span className="display text-[1.4118rem] leading-none font-bold">{d}</span>
             <span className="text-[0.6471rem] font-semibold opacity-80">TH {Number(m)}</span>
           </span>
@@ -159,7 +159,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
       </div>
 
       {board.length > 0 && (
-        <Section title={`Xếp hạng tháng ${Number(today().slice(5, 7))}`} right={<Link to={`/g/${club.id}/thong-ke`}>Xem thống kê ›</Link>}>
+        <Section title={`Xếp hạng tháng ${Number(today().slice(5, 7))}`} right={<Link className="hit" to={`/g/${club.id}/thong-ke`}>Xem thống kê ›</Link>}>
           <Card className="overflow-hidden">
             {board.map(({ id, p }, i) => (
               <Row key={id} className={p ? '' : 'opacity-60'}>

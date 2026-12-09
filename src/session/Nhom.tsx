@@ -54,7 +54,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
                   </span>
                   {edit && <ExemptButton name={p.name} ex={ex} open={open} onClick={() => setOpened(open ? null : p.id)} />}
                   {edit && (
-                    <button onClick={() => run((x) => removePlayer(x, p.id))} className="px-1 text-[0.8235rem] font-semibold text-danger">
+                    <button onClick={() => run((x) => removePlayer(x, p.id))} className="h-11 min-w-11 px-2 text-[0.8235rem] font-semibold text-danger">
                       {hasPlayed(g, p.id) ? 'Nghỉ' : 'Bỏ'}
                     </button>
                   )}
@@ -108,7 +108,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
                   type="button"
                   disabled={full}
                   onClick={() => run((x) => addPlayer(x, m))}
-                  className="h-9 shrink-0 rounded-md border border-edge-strong bg-card px-3 text-[0.8235rem] font-semibold text-ink disabled:opacity-40"
+                  className="h-11 shrink-0 rounded-md border border-edge-strong bg-card px-3 text-[0.8235rem] font-semibold text-ink disabled:opacity-40"
                 >
                   + {m.name}
                 </button>

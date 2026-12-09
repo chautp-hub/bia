@@ -12,7 +12,7 @@ export function MoneyInput({ value, onSave, label, placeholder = '0' }: { value:
   useEffect(() => setDraft(fmt(value)), [value])
   const commit = () => digits(draft) !== value && onSave(digits(draft))
   return (
-    <div className="flex h-11 items-center rounded-lg border border-field bg-card pr-3 focus-within:border-felt focus-within:ring-2 focus-within:ring-felt-soft">
+    <div className="flex h-[2.7059rem] items-center rounded-lg border border-field bg-card pr-3 focus-within:border-felt focus-within:ring-2 focus-within:ring-felt-soft">
       <input
         aria-label={label}
         inputMode="numeric"

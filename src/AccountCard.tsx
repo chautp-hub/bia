@@ -54,7 +54,7 @@ export function AccountPill() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const pill = 'flex h-8 items-center gap-2 rounded-full bg-white/15 pr-3 pl-1 text-[0.8235rem] font-medium text-white'
+  const pill = 'hit flex h-8 items-center gap-2 rounded-full bg-white/15 pr-3 pl-1 text-[0.8235rem] font-medium text-white'
 
   if (!acc?.google) {
     const login = () => {
@@ -89,7 +89,7 @@ export function AccountPill() {
         type="button"
         aria-label={`Tài khoản ${acc.name}`}
         aria-expanded={open}
-        className="flex h-8 max-w-[15rem] items-center gap-2 rounded-full bg-white/15 pr-3 pl-1 text-[0.8235rem] font-medium text-white"
+        className="hit flex h-8 max-w-[15rem] items-center gap-2 rounded-full bg-white/15 pr-3 pl-1 text-[0.8235rem] font-medium text-white"
         onClick={() => setOpen(!open)}
       >
         <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-[0.7647rem] font-bold text-felt">{first}</span>

@@ -98,8 +98,8 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                     Móm
                   </Chip>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2 flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
                     Số lá còn
                     {r.m ? (
                       // Móm: bắt đầu từ số lá chia, chỉ bấm tăng thêm (không giảm dưới số lá chia).

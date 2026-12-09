@@ -136,7 +136,7 @@ function Body({ club }: { club: Club }) {
                         aria-label={`${m.name} chơi`}
                         disabled={full}
                         onClick={() => toggle(m.id)}
-                        className={`h-9 min-w-11 shrink-0 rounded-md border px-3 text-[0.8235rem] font-semibold disabled:opacity-40 ${on ? 'felt border-felt text-white' : 'border-edge-strong bg-card text-ink'}`}
+                        className={`h-11 min-w-11 shrink-0 rounded-md border px-3 text-[0.8235rem] font-semibold disabled:opacity-40 ${on ? 'felt border-felt text-white' : 'border-edge-strong bg-card text-ink'}`}
                       >
                         {on ? '✓ Chơi' : 'Chơi'}
                       </button>

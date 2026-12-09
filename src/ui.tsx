@@ -17,7 +17,7 @@ export function Avatar({ p, size = 32 }: { p: Pick<Player, 'name' | 'color'>; si
         background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,.55) 0 ${size * 0.1}px, transparent ${size * 0.22}px), radial-gradient(circle at 50% 50%, ${p.color} 55%, color-mix(in srgb, ${p.color} 70%, #000) 100%)`,
       }}
     >
-      <span className="display flex items-center justify-center rounded-full bg-white font-bold text-ink" style={{ width: size * 0.54, height: size * 0.54, fontSize: size * 0.32 }}>
+      <span className="display flex items-center justify-center rounded-full bg-white font-bold text-[#17201b]" style={{ width: size * 0.54, height: size * 0.54, fontSize: size * 0.32 }}>
         {initial}
       </span>
     </span>
@@ -87,7 +87,7 @@ export function Segmented<T extends string>({ value, options, onChange, disabled
 
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={`h-9 shrink-0 rounded-md border px-3 text-[0.8235rem] font-semibold ${active ? 'border-felt felt text-white' : 'border-edge-strong bg-card text-ink'}`}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={`h-11 shrink-0 rounded-md border px-3 text-[0.8235rem] font-semibold ${active ? 'border-felt felt text-white' : 'border-edge-strong bg-card text-ink'}`}>
       {children}
     </button>
   )
@@ -109,7 +109,8 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function PlayingCard({ value, size = 44 }: { value: number; size?: number }) {
   const { s, red } = SUITS[(Math.max(1, value) - 1) % 4]
   const h = size * 1.4
-  const color = red ? 'var(--color-suit)' : 'var(--color-ink)'
+  // Lá bài luôn trắng (cả giao diện tối) nên màu chất cố định.
+  const color = red ? '#c8202f' : '#17201b'
   const corner = (flip: boolean) => (
     <span
       className="display absolute flex flex-col items-center leading-[0.9] font-bold"
@@ -148,8 +149,8 @@ export function Title({ no, title, sub }: { no: number; title: string; sub?: str
 export function Stepper({ value, onChange, label, min = 0, max = 99, typed }: { value: number | null; onChange: (v: number | null) => void; label: string; min?: number; max?: number; typed?: boolean }) {
   const step = (d: number) => onChange(Math.min(max, Math.max(min, (value ?? (d > 0 ? min - 1 : min + 1)) + d)))
   return (
-    <div className="flex h-11 items-center rounded-lg border border-field bg-card focus-within:border-felt focus-within:ring-2 focus-within:ring-felt-soft">
-      <button type="button" onClick={() => step(-1)} aria-label={`Bớt ${label}`} className="h-full w-8 shrink-0 text-[1.1rem] text-muted">
+    <div className="flex h-[2.7059rem] items-center rounded-lg border border-field bg-card focus-within:border-felt focus-within:ring-2 focus-within:ring-felt-soft">
+      <button type="button" onClick={() => step(-1)} aria-label={`Bớt ${label}`} className="h-full w-11 shrink-0 text-[1.1rem] text-muted">
         −
       </button>
       {typed ? (
@@ -169,7 +170,7 @@ export function Stepper({ value, onChange, label, min = 0, max = 99, typed }: { 
           {value ?? 0}
         </span>
       )}
-      <button type="button" onClick={() => step(1)} aria-label={`Thêm ${label}`} className="h-full w-8 shrink-0 text-[1.1rem] text-muted">
+      <button type="button" onClick={() => step(1)} aria-label={`Thêm ${label}`} className="h-full w-11 shrink-0 text-[1.1rem] text-muted">
         +
       </button>
     </div>

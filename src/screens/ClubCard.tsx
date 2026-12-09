@@ -71,7 +71,7 @@ export function ClubCard({ sum, uid, featured }: { sum: ClubSummary; uid: string
       {members.length > 0 && (
         <span className="flex items-center">
           {members.slice(0, 5).map((m, i) => (
-            <span key={m.id} className={`rounded-full ${featured ? 'ring-2 ring-[#155a3e]' : 'ring-2 ring-white'}`} style={{ marginLeft: i ? -8 : 0 }}>
+            <span key={m.id} className={`rounded-full ${featured ? 'ring-2 ring-[#155a3e]' : 'ring-2 ring-card'}`} style={{ marginLeft: i ? -8 : 0 }}>
               <Avatar p={m} size={26} />
             </span>
           ))}
