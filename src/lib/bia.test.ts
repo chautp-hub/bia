@@ -341,6 +341,13 @@ describe('clubStats', () => {
     expect(Object.values(st.people).reduce((x, p) => x + p.balance, 0)).toBe(0)
     expect(st.best?.date).toBe('2026-11-20')
   })
+  it('đã trả / còn nợ: chỉ tính người âm ở buổi đã kết thúc', () => {
+    // Buổi 2: Tùng thua 4 lá.
+    expect(clubStats([s2]).people.t).toMatchObject({ paidLa: 0, owedLa: 4 })
+    expect(clubStats([{ ...s2, paid: ['t'] }]).people.t).toMatchObject({ paidLa: 4, owedLa: 0 })
+    expect(clubStats([s2]).people.h).toMatchObject({ paidLa: 0, owedLa: 0 })
+    expect(clubStats([{ ...s2, ended: false }]).people.t).toMatchObject({ paidLa: 0, owedLa: 0 })
+  })
   it('chỉ tính buổi từ ngày chọn', () => {
     const st = clubStats([s1, s2], '2026-12-01')
     expect(st.sessions).toBe(1)
