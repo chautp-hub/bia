@@ -21,7 +21,8 @@ function Creator({ s, club, dark }: { s: Session; club: Club; dark?: boolean }) 
       </svg>
       <span className="truncate">
         Tạo bởi <b className={dark ? 'font-semibold text-white' : 'font-semibold text-ink'}>{c.name || c.email}</b>
-        {c.email && c.name ? ` · ${c.email}` : ''}
+        {/* Google không có tên thì tên chính là gmail: không lặp lại. */}
+        {c.email && c.name && c.name !== c.email ? ` · ${c.email}` : ''}
       </span>
     </span>
   )
@@ -35,7 +36,7 @@ function Playing({ club, s }: { club: Club; s: Session }) {
   const n = played(s)
   const sub = [s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
   return (
-    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-2xl border border-felt-ink/20 bg-felt-soft px-3.5 py-3 text-ink no-underline shadow-[inset_4px_0_0_var(--color-felt-ink)]">
+    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-lg border border-edge bg-amber-soft px-3.5 py-3 text-ink no-underline">
       <span className="flex items-center gap-2">
         <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[0.6471rem] font-bold tracking-wide text-suit">
           <span className="relative flex size-1.5">
