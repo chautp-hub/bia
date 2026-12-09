@@ -240,13 +240,12 @@ function ThanhToan({ s, p, own }: { s: Session; p: Who; own: boolean }) {
   )
 }
 
-/**
- * Kết thúc buổi, hoặc mở lại buổi đã kết thúc. Không hỏi lại: mở lại được ngay nên bấm nhầm thì mở lại
- * (Apple HIG: không hỏi xác nhận cho thao tác hoàn tác được).
- */
+/** Kết thúc buổi (có hỏi lại), hoặc mở lại buổi đã kết thúc. */
 function EndSession({ s }: { s: Session }) {
+  const [ending, setEnding] = useState(false)
   const [err, setErr] = useState('')
   const set = (ended: boolean) => {
+    setEnding(false)
     setErr('')
     updateSession(s, (x) => ({ ...x, ended }))
       .then(() => scrollTo(0, 0))
@@ -258,13 +257,26 @@ function EndSession({ s }: { s: Session }) {
         <button className="btn-secondary" onClick={() => set(false)}>
           Mở lại buổi để chơi tiếp
         </button>
+      ) : ending ? (
+        // Xác nhận ngay trong app: hộp confirm() của trình duyệt bị chặn trong Zalo, Messenger và một số app trên điện thoại.
+        <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
+          <Card className="flex flex-col gap-3 p-4">
+            <span className="text-[0.8824rem] font-semibold">Kết thúc buổi?</span>
+            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Mở lại được nếu cần.</span>
+            <div className="flex gap-2">
+              <button className="btn-secondary flex-1" onClick={() => setEnding(false)}>
+                Chơi tiếp
+              </button>
+              <button className="btn-primary flex-1 bg-danger!" onClick={() => set(true)}>
+                Kết thúc
+              </button>
+            </div>
+          </Card>
+        </div>
       ) : (
-        <>
-          <button className="btn-secondary text-danger!" onClick={() => set(true)}>
-            Kết thúc buổi chơi
-          </button>
-          <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Bấm nhầm thì mở lại ngay ở đây.</p>
-        </>
+        <button className="btn-secondary text-danger!" onClick={() => setEnding(true)}>
+          Kết thúc buổi chơi
+        </button>
       )}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </div>
