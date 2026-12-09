@@ -36,9 +36,9 @@ function Playing({ club, s }: { club: Club; s: Session }) {
   const n = played(s)
   const sub = [s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
   return (
-    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-lg border border-edge bg-amber-soft px-3.5 py-3 text-ink no-underline">
+    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-lg border border-edge bg-card px-3.5 py-3 text-ink no-underline">
       <span className="flex items-center gap-2">
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[0.6471rem] font-bold tracking-wide text-suit">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-suit/10 px-2 py-0.5 text-[0.6471rem] font-bold tracking-wide text-suit">
           <span className="relative flex size-1.5">
             <span className="absolute inline-flex size-full rounded-full bg-suit opacity-60 motion-safe:animate-ping" />
             <span className="relative inline-flex size-1.5 rounded-full bg-suit" />
@@ -55,7 +55,7 @@ function Playing({ club, s }: { club: Club; s: Session }) {
         {order.map((p) => {
           const v = bal[p.id] ?? 0
           return (
-            <span key={p.id} className="flex items-center gap-1 rounded-full bg-card py-0.5 pr-2 pl-0.5 text-[0.7647rem]">
+            <span key={p.id} className="flex items-center gap-1 rounded-full bg-paper py-0.5 pr-2 pl-0.5 text-[0.7647rem]">
               <Avatar p={p} size={18} />
               <span className="font-medium">{p.name}</span>
               {n > 0 && <b className={v > 0 ? 'text-go' : v < 0 ? 'text-amber-ink' : 'text-muted'}>{signed(v)}</b>}

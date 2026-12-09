@@ -145,12 +145,16 @@ export function Title({ no, title, sub }: { no: number; title: string; sub?: str
   )
 }
 
-/** Ô số có nút −/+; `typed` cho gõ trực tiếp. */
-export function Stepper({ value, onChange, label, min = 0, max = 99, typed }: { value: number | null; onChange: (v: number | null) => void; label: string; min?: number; max?: number; typed?: boolean }) {
+/**
+ * Ô số có nút −/+; `typed` cho gõ trực tiếp. `compact`: nút hẹp 28px (mức tối thiểu của Apple) để ba ô
+ * nằm vừa một hàng trên điện thoại; mặc định nút rộng 44px.
+ */
+export function Stepper({ value, onChange, label, min = 0, max = 99, typed, compact }: { value: number | null; onChange: (v: number | null) => void; label: string; min?: number; max?: number; typed?: boolean; compact?: boolean }) {
+  const btn = `h-full ${compact ? 'w-7' : 'w-11'} shrink-0 text-[1.1rem] text-muted`
   const step = (d: number) => onChange(Math.min(max, Math.max(min, (value ?? (d > 0 ? min - 1 : min + 1)) + d)))
   return (
     <div className="flex h-[2.7059rem] items-center rounded-lg border border-field bg-card focus-within:border-felt focus-within:ring-2 focus-within:ring-felt-soft">
-      <button type="button" onClick={() => step(-1)} aria-label={`Bớt ${label}`} className="h-full w-11 shrink-0 text-[1.1rem] text-muted">
+      <button type="button" onClick={() => step(-1)} aria-label={`Bớt ${label}`} className={btn}>
         −
       </button>
       {typed ? (
@@ -170,7 +174,7 @@ export function Stepper({ value, onChange, label, min = 0, max = 99, typed }: { 
           {value ?? 0}
         </span>
       )}
-      <button type="button" onClick={() => step(1)} aria-label={`Thêm ${label}`} className="h-full w-11 shrink-0 text-[1.1rem] text-muted">
+      <button type="button" onClick={() => step(1)} aria-label={`Thêm ${label}`} className={btn}>
         +
       </button>
     </div>
