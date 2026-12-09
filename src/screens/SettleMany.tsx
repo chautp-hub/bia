@@ -127,9 +127,9 @@ function Body({ club }: { club: Club }) {
                       {noPayer.map((s) => s.title).join(', ')} chưa chọn người trả tiền bàn cho quán, nên {formatMoney(noPayer.reduce((n, s) => n + (s.fee?.amount ?? 0), 0))} tiền góp chưa biết đưa cho ai. Chọn ở tab Tổng hợp của buổi đó.
                     </p>
                   )}
-                  {others.length > 0 && (
+                  {me?.google && others.length > 0 && (
                     <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">
-                      Chỉ người tạo buổi mới đánh dấu thanh toán được. {others.map((s) => s.title).join(', ')} do người khác tạo{me?.google ? '' : ' (hoặc máy này chưa đăng nhập Google)'}, nên người có lá ở các buổi đó chỉ xem được.
+                      Chỉ người tạo buổi mới đánh dấu thanh toán được. {others.map((s) => s.title).join(', ')} do người khác tạo, nên người có lá ở các buổi đó chỉ xem được.
                     </p>
                   )}
                   <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Đánh dấu một người thì người đó được đánh dấu đã thanh toán ở từng buổi đã chọn. Bấm lại để bỏ.</p>
