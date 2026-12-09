@@ -1,29 +1,120 @@
 import { Link } from 'react-router'
-import type { Club, Session } from '../data/types'
+import type { Club, Player, Session } from '../data/types'
 import { clubStats, payStatus, totals } from '../lib/bia'
 import { today, viDate } from '../lib/dates'
 import { Avatar, Balance, Card, Empty, Row, Section } from '../ui'
-import { AddSessionButton, monthStart, PayBadge, personOf, played, Stat } from './parts'
+import { AddSessionButton, Balls, monthStart, PayBadge, personOf, played, Stat, useCreator } from './parts'
 
-/** Buổi đang chơi: ván thứ mấy, ai đang dẫn, nút vào bàn. */
-function Playing({ club, s, name }: { club: Club; s: Session; name: (id: string) => { name: string } }) {
+type Who = (id: string) => Pick<Player, 'name' | 'color'>
+
+const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`.replace('-', '−'))
+
+/** Dòng "Tạo bởi …" (tên · gmail). Buổi cũ không rõ người tạo thì không hiện. */
+function Creator({ s, club, dark }: { s: Session; club: Club; dark?: boolean }) {
+  const c = useCreator(s, club)
+  if (!c) return null
+  return (
+    <span className={`flex min-w-0 items-center gap-1.5 text-[0.7647rem] ${dark ? 'text-white/75' : 'text-muted'}`}>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0">
+        <circle cx="12" cy="8" r="3.6" />
+        <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+      </svg>
+      <span className="truncate">
+        Tạo bởi <b className={dark ? 'font-semibold text-white' : 'font-semibold text-ink'}>{c.name || c.email}</b>
+        {c.email && c.name ? ` · ${c.email}` : ''}
+      </span>
+    </span>
+  )
+}
+
+/** Buổi đang chơi: thẻ nỉ xanh nổi bật, ván thứ mấy, lá từng người, người tạo, nút vào bàn. */
+function Playing({ club, s }: { club: Club; s: Session }) {
   const g = s.groups[0]
   const bal = totals(g, s.rules).balance
-  const lead = Object.entries(bal).sort((a, b) => b[1] - a[1])[0]
+  const order = [...g.players].sort((a, b) => (bal[b.id] ?? 0) - (bal[a.id] ?? 0))
+  const n = played(s)
+  const sub = [s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
   return (
-    <Card className="flex flex-col gap-1 border-2 border-[#f2c21b] bg-[#fffaf0] p-4">
-      <span className="flex items-start gap-2">
-        <span className="flex-1 text-[0.9412rem] font-bold">● Đang chơi: {s.title}</span>
-        <span className="text-[0.7647rem] text-muted">ván {played(s) + 1}</span>
+    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-2xl border border-go/25 bg-go-soft px-3.5 py-3 text-ink no-underline shadow-[inset_4px_0_0_var(--color-go)]">
+      <span className="flex items-center gap-2">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[0.6471rem] font-bold tracking-wide text-go">
+          <span className="relative flex size-1.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-go opacity-60" />
+            <span className="relative inline-flex size-1.5 rounded-full bg-go" />
+          </span>
+          ĐANG CHƠI
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[1.0588rem] leading-snug font-bold">{s.title}</span>
+        <span className="shrink-0 text-[0.7647rem] text-muted">
+          <b className="text-ink">ván {n + 1}</b>
+        </span>
       </span>
-      <span className="text-[0.7941rem] text-muted">
-        {g.players.map((p) => p.name).join(', ')}
-        {lead && lead[1] > 0 ? ` · ${name(lead[0]).name} đang dẫn +${lead[1]} lá` : ''}
+
+      <span className="flex flex-wrap gap-1">
+        {order.map((p) => {
+          const v = bal[p.id] ?? 0
+          return (
+            <span key={p.id} className="flex items-center gap-1 rounded-full bg-card py-0.5 pr-2 pl-0.5 text-[0.7647rem]">
+              <Avatar p={p} size={18} />
+              <span className="font-medium">{p.name}</span>
+              {n > 0 && <b className={v > 0 ? 'text-go' : v < 0 ? 'text-amber-ink' : 'text-muted'}>{signed(v)}</b>}
+            </span>
+          )
+        })}
       </span>
-      <Link to={`/g/${club.id}/b/${s.id}`} className="btn-primary mt-2.5 no-underline">
-        Vào bàn
-      </Link>
-    </Card>
+
+      <span className="flex items-center gap-2">
+        <span className="flex min-w-0 flex-1 flex-col">
+          {sub && <span className="truncate text-[0.7647rem] text-muted">{sub}</span>}
+          <Creator s={s} club={club} />
+        </span>
+        <span className="felt flex h-9 shrink-0 items-center rounded-lg px-4 text-[0.8824rem] font-bold text-white">Vào bàn ›</span>
+      </span>
+    </Link>
+  )
+}
+
+/** Buổi đã chơi xong gần nhất: ô ngày, tên, số ván, người nhất, người tạo, tình trạng thanh toán. */
+function LastSession({ club, s, name }: { club: Club; s: Session; name: Who }) {
+  const [, m, d] = s.date.split('-')
+  const t = totals(s.groups[0], s.rules)
+  const top = Object.entries(t.balance).sort((a, b) => b[1] - a[1])[0]
+  const people = s.groups.flatMap((g) => g.players)
+  return (
+    <Link to={`/g/${club.id}/b/${s.id}`} className="no-underline text-ink">
+      <Card className="flex flex-col gap-2.5 p-4">
+        <span className="flex items-start gap-3">
+          <span className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-felt-soft py-1.5 text-felt">
+            <span className="display text-[1.4118rem] leading-none font-bold">{d}</span>
+            <span className="text-[0.6471rem] font-semibold opacity-80">TH {Number(m)}</span>
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-[1.0588rem] leading-snug font-bold">{s.title}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Balls people={people} max={6} />
+              <span className="truncate text-[0.7647rem] text-muted">
+                {[`${played(s)} ván`, `${people.length} người`, s.place].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+          </span>
+          <span className="self-center text-muted">›</span>
+        </span>
+        {top && top[1] > 0 && (
+          <span className="flex items-center gap-2 rounded-lg bg-go-soft/70 px-3 py-2 text-[0.8235rem]">
+            <span aria-hidden="true">🏆</span>
+            <Avatar p={name(top[0])} size={22} />
+            <span className="flex-1">
+              <b>{name(top[0]).name}</b> nhất buổi
+            </span>
+            <b className="text-go">+{top[1]} lá</b>
+          </span>
+        )}
+        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <Creator s={s} club={club} />
+          <PayBadge s={s} />
+        </span>
+      </Card>
+    </Link>
   )
 }
 
@@ -34,11 +125,12 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
   const unpaid = done.filter((s) => !payStatus(s).done)
   const owed = unpaid.reduce((n, s) => n + payStatus(s).owedLeft, 0)
   const month = clubStats(sessions, monthStart())
-  const board = Object.entries(month.people)
-    .sort((a, b) => b[1].balance - a[1].balance)
-    .slice(0, 3)
+  // Xếp hạng đủ cả nhóm: mọi thành viên (chưa chơi tháng này thì xếp cuối) và cả người chơi ngoài danh sách.
+  const ids = [...new Set([...club.members.map((m) => m.id), ...Object.keys(month.people)])]
+  const board = ids
+    .map((id) => ({ id, p: month.people[id] }))
+    .sort((a, b) => Number(!!b.p) - Number(!!a.p) || (b.p?.balance ?? 0) - (a.p?.balance ?? 0))
   const last = done[0]
-  const lastWinner = last && Object.entries(totals(last.groups[0], last.rules).wins).sort((a, b) => b[1] - a[1])[0]
 
   if (!sessions.length)
     return (
@@ -51,11 +143,9 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
   return (
     <>
       {playing.map((s) => (
-        <Playing key={s.id} club={club} s={s} name={name} />
+        <Playing key={s.id} club={club} s={s} />
       ))}
-      {!playing.length && (
-        <AddSessionButton code={club.id} />
-      )}
+      {!playing.length && <AddSessionButton code={club.id} />}
 
       <div className="grid grid-cols-2 gap-2">
         <Link to={`/g/${club.id}/thanh-toan`} className="flex no-underline text-ink">
@@ -71,12 +161,15 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
       {board.length > 0 && (
         <Section title={`Xếp hạng tháng ${Number(today().slice(5, 7))}`} right={<Link to={`/g/${club.id}/thong-ke`}>Xem thống kê ›</Link>}>
           <Card className="overflow-hidden">
-            {board.map(([id, v], i) => (
-              <Row key={id}>
-                <b className="w-4 text-center">{i + 1}</b>
+            {board.map(({ id, p }, i) => (
+              <Row key={id} className={p ? '' : 'opacity-60'}>
+                <b className="w-5 text-center">{p ? i + 1 : '–'}</b>
                 <Avatar p={name(id)} size={28} />
-                <span className="flex-1 font-medium">{name(id).name}</span>
-                <Balance v={v.balance} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium">{name(id).name}</span>
+                  <span className="text-[0.7059rem] text-muted">{p ? `${p.games} ván · thắng ${p.wins}` : 'chưa chơi tháng này'}</span>
+                </span>
+                {p ? <Balance v={p.balance} /> : <span className="text-[0.8235rem] text-muted">—</span>}
               </Row>
             ))}
           </Card>
@@ -85,18 +178,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
 
       {last && (
         <Section title="Buổi gần nhất">
-          <Link to={`/g/${club.id}/b/${last.id}`} className="no-underline text-ink">
-            <Card className="flex items-center gap-3 px-4 py-3">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[0.9412rem] font-semibold">{last.title}</span>
-                <span className="text-[0.7941rem] text-muted">
-                  {[last.title.includes(viDate(last.date)) ? '' : viDate(last.date), `${played(last)} ván`, lastWinner && lastWinner[1] ? `thắng nhiều nhất: ${name(lastWinner[0]).name}` : ''].filter(Boolean).join(' · ')}
-                </span>
-                <PayBadge s={last} />
-              </span>
-              <span className="text-muted">›</span>
-            </Card>
-          </Link>
+          <LastSession club={club} s={last} name={name} />
         </Section>
       )}
     </>

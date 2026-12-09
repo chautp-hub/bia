@@ -27,7 +27,7 @@ const session = (uid: string, extra: object = {}) => ({
 })
 const db = (uid: string | null) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore()
 /** Tài khoản đã gắn Google. */
-const gdb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'google.com', identities: { 'google.com': [uid + '-g'] } } }).firestore()
+const gdb = (uid: string) => env.authenticatedContext(uid, { email: uid + '@gmail.com', firebase: { sign_in_provider: 'google.com', identities: { 'google.com': [uid + '-g'] } } }).firestore()
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({ projectId: 'demo-bia', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
@@ -163,6 +163,19 @@ describe('buổi chơi', () => {
     // Sửa luật và ngoại lệ giữa buổi, rồi lưu ván 2 có dọn bàn.
     await assertSucceeds(mutate((s) => changeRules(s, flipExempt({ ...s.rules, momMul: 3 }, 'jack', 'mom'))))
     await assertSucceeds(save((d) => ({ ...d, jack: toggleClear({ ...d.jack, n: 0 }), chau: { ...d.chau, n: 3 }, toan: { ...d.toan, n: 2 }, tom: { ...d.tom, n: 1 } })))
+  })
+  it('người tạo buổi (gmail): chỉ ghi đúng email của mình, đã có thì không đổi; buổi cũ thì người tạo tự điền', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    const me = { name: 'Khách', email: 'khach@gmail.com' }
+    const ref = doc(gdb('khach'), 'clubs', CODE, 'sessions', 's2')
+    await assertFails(setDoc(ref, session('khach', { creator: { name: 'Khách', email: 'admin@gmail.com' } })))
+    await assertFails(setDoc(ref, session('khach', { creator: { ...me, x: 1 } })))
+    await assertSucceeds(setDoc(ref, session('khach', { creator: me })))
+    await assertSucceeds(setDoc(ref, session('khach', { creator: me, ended: true })))
+    await assertFails(setDoc(ref, session('khach', { creator: { ...me, name: 'Tên khác' } })))
+    await assertFails(setDoc(ref, session('khach')))
+    // Buổi cũ s1 (chủ nhóm tạo, chưa có creator): chủ nhóm điền được, người khác không.
+    await assertSucceeds(setDoc(doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1'), session('admin', { creator: { name: 'Chủ', email: 'admin@gmail.com' } })))
   })
   it('xoá buổi: chỉ người tạo buổi', async () => {
     await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
