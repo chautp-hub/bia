@@ -47,7 +47,22 @@ describe('scoreGame', () => {
     const res = { long: R(1), hai: R(5, true), phuc: R(3), tung: R(0), minh: R(3) }
     expect(scoreGame(order, res, RULES).hai).toBe(-5)
     expect(scoreGame(order, res, { ...RULES, momDouble: true })).toEqual({ long: -1, hai: -10, phuc: -3, tung: 17, minh: -3 })
-    expect(scoreGame(order, res, { ...RULES, cards: 7, momDouble: true }).hai).toBe(-14)
+    expect(scoreGame(order, { ...res, hai: R(7, true) }, { ...RULES, cards: 7, momDouble: true }).hai).toBe(-14)
+  })
+  it('móm được tăng số lá: nhân hệ số móm hoặc hệ số dọn bàn theo số lá ở ô', () => {
+    const res = { long: R(1), hai: R(8, true), phuc: R(3), tung: R(0), minh: R(3) }
+    expect(scoreGame(order, res, { ...RULES, momMul: 2 }).hai).toBe(-16)
+    expect(scoreGame(order, { ...res, tung: { ...R(0), d: true } }, { ...RULES, momMul: 2, clearMul: 3 }).hai).toBe(-24)
+  })
+  it('nhập ván: móm lấy số lá chia, được tăng, không giảm dưới số lá chia', () => {
+    const mom = toggleMom({ n: null, m: false, c: 0, r: 0 }, RULES)
+    expect(mom.n).toBe(5)
+    expect(setCards(mom, 7, RULES)).toMatchObject({ n: 7, m: true })
+    expect(setCards(mom, 3, RULES)).toMatchObject({ n: 5, m: true })
+    expect(toggleMom(setCards(mom, 7, RULES), RULES)).toMatchObject({ n: null, m: false })
+    const draft = { a: setCards(mom, 7, RULES), b: { n: 0, m: false, c: 0, r: 0 } }
+    expect(checkDraft(['a', 'b'], draft, RULES, (x) => x)).toBeNull()
+    expect(checkDraft(['a', 'b'], { ...draft, a: { n: 7, m: false, c: 0, r: 0 } }, RULES, (x) => x)).toMatch(/nhiều hơn/)
   })
   it('dọn bàn: lá mọi người nhân hệ số dọn bàn; móm chỉ nhân hệ số dọn bàn, bỏ hệ số móm; lỗ 10 không nhân', () => {
     const W = (c = 0, r = 0): Result => ({ n: 0, m: false, c, r, d: true })
