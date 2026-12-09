@@ -35,42 +35,41 @@ function Playing({ club, s }: { club: Club; s: Session }) {
   const n = played(s)
   const sub = [s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
   return (
-    <Link to={`/g/${club.id}/b/${s.id}`} className="felt flex flex-col gap-3 rounded-2xl p-4 text-white no-underline shadow-[0_6px_18px_-6px_rgba(11,63,41,0.55)]">
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.7059rem] font-bold tracking-wide">
-          <span className="relative flex size-2">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#7cf0ad] opacity-75" />
-            <span className="relative inline-flex size-2 rounded-full bg-[#7cf0ad]" />
+    <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-2xl border border-go/25 bg-go-soft px-3.5 py-3 text-ink no-underline shadow-[inset_4px_0_0_var(--color-go)]">
+      <span className="flex items-center gap-2">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[0.6471rem] font-bold tracking-wide text-go">
+          <span className="relative flex size-1.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-go opacity-60" />
+            <span className="relative inline-flex size-1.5 rounded-full bg-go" />
           </span>
           ĐANG CHƠI
         </span>
-        <span className="text-[0.8235rem] text-white/80">
-          {n ? `${n} ván xong · ` : ''}
-          <b className="text-white">ván {n + 1}</b>
+        <span className="min-w-0 flex-1 truncate text-[1.0588rem] leading-snug font-bold">{s.title}</span>
+        <span className="shrink-0 text-[0.7647rem] text-muted">
+          <b className="text-ink">ván {n + 1}</b>
         </span>
       </span>
 
-      <span className="flex flex-col">
-        <span className="display text-[1.5294rem] leading-tight font-bold">{s.title}</span>
-        {sub && <span className="text-[0.8235rem] text-white/75">{sub}</span>}
-      </span>
-
-      <span className="flex flex-wrap gap-1.5">
+      <span className="flex flex-wrap gap-1">
         {order.map((p) => {
           const v = bal[p.id] ?? 0
           return (
-            <span key={p.id} className="flex items-center gap-1.5 rounded-full bg-white/12 py-0.5 pr-2.5 pl-0.5 text-[0.8235rem]">
-              <Avatar p={p} size={22} />
+            <span key={p.id} className="flex items-center gap-1 rounded-full bg-card py-0.5 pr-2 pl-0.5 text-[0.7647rem]">
+              <Avatar p={p} size={18} />
               <span className="font-medium">{p.name}</span>
-              {n > 0 && <b className={v > 0 ? 'text-[#8ef0b4]' : v < 0 ? 'text-[#ffd27a]' : 'text-white/70'}>{signed(v)}</b>}
+              {n > 0 && <b className={v > 0 ? 'text-go' : v < 0 ? 'text-amber-ink' : 'text-muted'}>{signed(v)}</b>}
             </span>
           )
         })}
       </span>
 
-      <Creator s={s} club={club} dark />
-
-      <span className="flex h-11 items-center justify-center rounded-lg bg-white text-[1rem] font-bold text-felt">Vào bàn ›</span>
+      <span className="flex items-center gap-2">
+        <span className="flex min-w-0 flex-1 flex-col">
+          {sub && <span className="truncate text-[0.7647rem] text-muted">{sub}</span>}
+          <Creator s={s} club={club} />
+        </span>
+        <span className="felt flex h-9 shrink-0 items-center rounded-lg px-4 text-[0.8824rem] font-bold text-white">Vào bàn ›</span>
+      </span>
     </Link>
   )
 }
