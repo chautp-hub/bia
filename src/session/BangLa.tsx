@@ -243,7 +243,7 @@ function EndSession({ s }: { s: Session }) {
       .catch((e: Error) => setErr(e.message))
   }
   return (
-    <Section title="Buổi chơi">
+    <div className="flex flex-col gap-2">
       {s.ended ? (
         <button className="btn-secondary" onClick={() => set(false)}>
           Mở lại buổi để chơi tiếp
@@ -270,7 +270,7 @@ function EndSession({ s }: { s: Session }) {
         </button>
       )}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
-    </Section>
+    </div>
   )
 }
 
