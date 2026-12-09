@@ -60,8 +60,12 @@ export function victimOf(order: string[], p: string): string {
   return order[(i - 1 + order.length) % order.length]
 }
 
-/** Số lá người thua mất cho người thắng. */
-export function lossOf(r: Result, rules: Rules): number {
+/**
+ * Số lá người thua mất cho người thắng. Người thắng dọn bàn (`clear`): số lá còn nhân hệ số dọn bàn,
+ * người móm cũng chỉ nhân hệ số dọn bàn (bỏ qua hệ số móm).
+ */
+export function lossOf(r: Result, rules: Rules, clear = false): number {
+  if (clear) return (r.m ? rules.cards : r.n) * (rules.clearMul ?? 1)
   return r.m ? rules.cards * momMul(rules) : r.n
 }
 
@@ -70,9 +74,10 @@ export function scoreGame(order: string[], res: Record<string, Result>, rules: R
   const N = order.length
   const d: Record<string, number> = Object.fromEntries(order.map((id) => [id, 0]))
   const w = winnerOf(order, res)
+  const clear = !!res[w].d
   for (const p of order) {
     if (p === w) continue
-    const loss = lossOf(res[p], rules)
+    const loss = lossOf(res[p], rules, clear)
     d[p] -= loss
     d[w] += loss
   }
@@ -97,7 +102,15 @@ export function emptyDraft(order: string[]): Record<string, DraftResult> {
 
 /** Nhập số lá: còn nguyên số lá chia thì tự đánh dấu móm. */
 export function setCards(r: DraftResult, n: number | null, rules: Rules): DraftResult {
-  return { ...r, n, m: n === rules.cards }
+  const { d: _d, ...rest } = r
+  // Chỉ người thắng (0 lá) mới dọn bàn.
+  return n === 0 ? { ...r, n, m: false } : { ...rest, n, m: n === rules.cards }
+}
+
+/** Bật tắt dọn bàn của người thắng. */
+export function toggleClear(r: DraftResult): DraftResult {
+  const { d: _d, ...rest } = r
+  return r.d ? rest : { ...r, d: true }
 }
 
 /** Bật móm thì số lá còn = số lá chia. */
@@ -118,7 +131,9 @@ export function checkDraft(order: string[], draft: Record<string, DraftResult>, 
 }
 
 export function toResults(draft: Record<string, DraftResult>): Record<string, Result> {
-  return Object.fromEntries(Object.entries(draft).map(([id, r]) => [id, { ...r, n: r.n ?? 0 }]))
+  return Object.fromEntries(
+    Object.entries(draft).map(([id, { d, ...r }]) => [id, { ...r, n: r.n ?? 0, ...(d && r.n === 0 ? { d: true } : {}) }]),
+  )
 }
 
 /** Lưu kết quả ván đang chơi và sinh ván kế tiếp. */

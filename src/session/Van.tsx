@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
-import { checkDraft, emptyDraft, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
+import { checkDraft, emptyDraft, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 
 export function Van({ s, g }: { s: Session; g: Group }) {
@@ -48,6 +48,11 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                   <Avatar p={player(id)} />
                   <span className="flex-1 font-semibold">{name(id)}</span>
                   {r.n === 0 && <span className="rounded-sm bg-go-soft px-2 py-0.5 text-[0.7647rem] font-bold text-go">Thắng</span>}
+                  {r.n === 0 && (
+                    <Chip active={!!r.d} onClick={() => set(id, toggleClear(r))}>
+                      Dọn bàn
+                    </Chip>
+                  )}
                   <Chip active={r.m} onClick={() => set(id, toggleMom(r, rules))}>
                     Móm
                   </Chip>
@@ -76,8 +81,12 @@ export function Van({ s, g }: { s: Session; g: Group }) {
           ) : (
             <Card className="overflow-hidden">
               {game.order.map((id) => {
-                const r = toResults(draft)[id]
-                const notes = [r.n === 0 ? 'thắng' : r.m ? `móm, mất ${lossOf(r, rules)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(game.order, id))} ×${r.r}` : ''].filter(Boolean)
+                const all = toResults(draft)
+                const r = all[id]
+                const clear = Object.values(all).some((x) => x.d)
+                const k = rules.clearMul ?? 1
+                const notes = [
+                  r.n === 0 ? (r.d ? `thắng, dọn bàn ×${k}` : 'thắng') : r.m ? `móm, mất ${lossOf(r, rules, clear)} lá` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(game.order, id))} ×${r.r}` : ''].filter(Boolean)
                 return (
                   <Row key={id}>
                     <Avatar p={player(id)} size={28} />

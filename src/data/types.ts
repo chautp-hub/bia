@@ -8,6 +8,8 @@ export interface Result {
   c: number
   /** Số lỗ 10 ăn riêng (đền). */
   r: number
+  /** Người thắng dọn bàn (một cơ): lá người thua nhân hệ số dọn bàn. Chỉ có ở người thắng. */
+  d?: boolean
 }
 
 /** Lúc đang nhập: số lá có thể chưa điền. */

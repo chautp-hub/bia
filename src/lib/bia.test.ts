@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { accountantMoves, clubStats, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { accountantMoves, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -48,6 +48,25 @@ describe('scoreGame', () => {
     expect(scoreGame(order, res, RULES).hai).toBe(-5)
     expect(scoreGame(order, res, { ...RULES, momDouble: true })).toEqual({ long: -1, hai: -10, phuc: -3, tung: 17, minh: -3 })
     expect(scoreGame(order, res, { ...RULES, cards: 7, momDouble: true }).hai).toBe(-14)
+  })
+  it('dọn bàn: lá mọi người nhân hệ số dọn bàn; móm chỉ nhân hệ số dọn bàn, bỏ hệ số móm; lỗ 10 không nhân', () => {
+    const W = (c = 0, r = 0): Result => ({ n: 0, m: false, c, r, d: true })
+    const res = { long: R(1), hai: R(5, true), phuc: R(3), tung: W(), minh: R(3) }
+    const rules = { ...RULES, momMul: 2, clearMul: 3 }
+    expect(scoreGame(order, res, rules)).toEqual({ long: -3, hai: -15, phuc: -9, tung: 36, minh: -9 })
+    // Không dọn bàn: như cũ, móm ×2.
+    expect(scoreGame(order, { ...res, tung: R(0) }, rules)).toEqual({ long: -1, hai: -10, phuc: -3, tung: 17, minh: -3 })
+    // Lỗ 10 chung của người thắng vẫn 1 lá mỗi người.
+    const t = scoreGame(order, { ...res, tung: W(1) }, rules)
+    expect(t.tung).toBe(36 + 4)
+    expect(Object.values(t).reduce((a, b) => a + b, 0)).toBe(0)
+  })
+  it('nhập ván: đổi số lá khác 0 thì bỏ dọn bàn; chỉ lưu dọn bàn cho người 0 lá', () => {
+    const on = toggleClear({ n: 0, m: false, c: 0, r: 0 })
+    expect(on.d).toBe(true)
+    expect(setCards(on, 2, RULES).d).toBeUndefined()
+    expect(toggleClear(on).d).toBeUndefined()
+    expect(toResults({ a: on, b: { n: 3, m: false, c: 0, r: 0, d: true } })).toEqual({ a: { n: 0, m: false, c: 0, r: 0, d: true }, b: { n: 3, m: false, c: 0, r: 0 } })
   })
   it('móm nhân theo hệ số tự chọn; có hệ số thì bỏ qua momDouble cũ', () => {
     const res = { long: R(1), hai: R(5, true), phuc: R(3), tung: R(0), minh: R(3) }
