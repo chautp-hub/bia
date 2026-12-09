@@ -62,7 +62,7 @@ export function Home() {
             }}
           >
             <input className={inputCls} inputMode="numeric" maxLength={6} placeholder="Mã mời 6 số" aria-label="Mã mời" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-            <button className="btn-primary w-28! shrink-0" disabled={code.length !== 6}>
+            <button className="btn-primary h-auto! w-28! shrink-0" disabled={code.length !== 6}>
               Vào
             </button>
           </form>
