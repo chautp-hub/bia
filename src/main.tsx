@@ -2,12 +2,14 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import './index.css'
+import './pwa'
 import { Admin } from './screens/Admin'
 import { ClubHome } from './screens/ClubHome'
 import { CreateClub } from './screens/CreateClub'
 import { Home } from './screens/Home'
 import { NewSession } from './screens/NewSession'
 import { SessionScreen } from './screens/SessionScreen'
+import { SettleMany } from './screens/SettleMany'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -18,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/g/:code" element={<ClubHome />} />
         <Route path="/g/:code/them" element={<NewSession />} />
         <Route path="/g/:code/quan-tri" element={<Admin />} />
+        <Route path="/g/:code/thanh-toan" element={<SettleMany />} />
         <Route path="/g/:code/b/:sid/:tab?" element={<SessionScreen />} />
         <Route path="*" element={<Home />} />
       </Routes>

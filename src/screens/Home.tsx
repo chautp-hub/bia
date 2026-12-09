@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { recentClubs } from '../data/store'
+import { InstallRow } from '../InstallGuide'
 import { firebaseEnabled } from '../lib/firebase'
 import { Avatar, Card, Empty, inputCls, PlayingCard, Section } from '../ui'
 
@@ -77,6 +78,7 @@ export function Home() {
         <Link to="/tao-nhom" className="btn-secondary no-underline">
           + Tạo nhóm mới
         </Link>
+        <InstallRow />
         {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa chia sẻ mã mời cho máy khác được.</Empty>}
       </main>
     </div>

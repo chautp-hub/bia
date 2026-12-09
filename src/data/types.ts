@@ -61,6 +61,15 @@ export interface Club {
   updatedAt: number
 }
 
+/** Tiền bàn của buổi, tính bằng đồng (riêng với lá). */
+export interface TableFee {
+  amount: number
+  /** Người đã trả tiền bàn cho quán; null là chưa ai trả. */
+  payer: string | null
+  /** Chia đều cho người có chơi, hay theo số ván mỗi người chơi. */
+  split: 'equal' | 'games'
+}
+
 export interface Session {
   id: string
   /** Mã nhóm chơi. */
@@ -74,6 +83,10 @@ export interface Session {
   groups: Group[]
   /** Đã chơi xong. */
   ended: boolean
+  /** Người đã thanh toán xong sau buổi (người âm đã trả, người dương đã nhận). Buổi cũ không có trường này. */
+  paid?: string[]
+  /** Tiền bàn; buổi cũ không có. */
+  fee?: TableFee
   createdBy: string
   updatedAt: number
 }

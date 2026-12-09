@@ -58,11 +58,11 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                     <Stepper typed label={`số lá còn của ${name(id)}`} value={r.n} max={rules.cards} onChange={(n) => set(id, setCards(r, n, rules))} />
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
-                    10 chung
+                    Lỗ 10 chung
                     <Stepper label={`lỗ 10 chung của ${name(id)}`} value={r.c} onChange={(c) => set(id, { ...r, c: c ?? 0 })} />
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
-                    10 riêng
+                    Lỗ 10 riêng
                     <Stepper label={`lỗ 10 riêng của ${name(id)}`} value={r.r} onChange={(x) => set(id, { ...r, r: x ?? 0 })} />
                   </div>
                 </div>

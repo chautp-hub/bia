@@ -261,6 +261,103 @@ export function settle(balance: Record<string, number>): Transfer[] {
   return out
 }
 
+/** Số ván từng người có chơi trong buổi (người có 0 ván không chia tiền bàn). */
+function gamesOf(s: Session): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const g of s.groups) for (const [k, v] of Object.entries(totals(g, s.rules).games)) out[k] = (out[k] ?? 0) + v
+  return out
+}
+
+/**
+ * Chia tiền bàn cho người có chơi: đều nhau, hoặc theo số ván. Làm tròn tới 1.000đ
+ * (số lẻ thì tới 1đ) theo cách dư lớn nhất, nên tổng các phần luôn đúng bằng tiền bàn.
+ */
+export function feeShares(s: Session): Record<string, number> {
+  const fee = s.fee
+  const games = gamesOf(s)
+  const ids = Object.keys(games).filter((id) => games[id] > 0)
+  if (!fee || fee.amount <= 0 || !ids.length) return {}
+  const unit = fee.amount % 1000 === 0 ? 1000 : 1
+  const units = fee.amount / unit
+  const weight = (id: string) => (fee.split === 'games' ? games[id] : 1)
+  const total = ids.reduce((n, id) => n + weight(id), 0)
+  const exact = ids.map((id) => ({ id, v: (units * weight(id)) / total }))
+  const base = exact.map((x) => ({ ...x, n: Math.floor(x.v) }))
+  let left = units - base.reduce((n, x) => n + x.n, 0)
+  for (const x of [...base].sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v)))) {
+    if (left <= 0) break
+    x.n++
+    left--
+  }
+  return Object.fromEntries(base.map((x) => [x.id, x.n * unit]))
+}
+
+/** Tiền bàn từng người: âm là phải góp, người đã trả cho quán thì dương (được nhận lại phần người khác). */
+export function feeMoney(s: Session): Record<string, number> {
+  const shares = feeShares(s)
+  const out: Record<string, number> = Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, -v]))
+  const payer = s.fee?.payer
+  if (payer && Object.keys(shares).length) out[payer] = (out[payer] ?? 0) + (s.fee?.amount ?? 0)
+  return out
+}
+
+/**
+ * Thanh toán sau buổi: ai có lá hoặc tiền bàn khác 0 thì phải xong (âm thì trả, dương thì nhận).
+ * `open` là người chưa xong; `owedLeft` / `moneyLeft` là số lá / tiền người âm còn chưa trả.
+ */
+export function payStatus(s: Session) {
+  const balance: Record<string, number> = {}
+  for (const g of s.groups) for (const [k, v] of Object.entries(totals(g, s.rules).balance)) balance[k] = (balance[k] ?? 0) + v
+  const money = feeMoney(s)
+  for (const k of Object.keys(money)) balance[k] ??= 0
+  for (const k of Object.keys(balance)) money[k] ??= 0
+  const paid = new Set(s.paid ?? [])
+  const due = Object.keys(balance).filter((id) => balance[id] !== 0 || money[id] !== 0)
+  const open = due.filter((id) => !paid.has(id))
+  const owedLeft = open.reduce((n, id) => n + Math.max(0, -balance[id]), 0)
+  const moneyLeft = open.reduce((n, id) => n + Math.max(0, -money[id]), 0)
+  return { balance, money, paid, due, open, owedLeft, moneyLeft, done: open.length === 0 }
+}
+
+/** Bấm đánh dấu / bỏ đánh dấu một người đã thanh toán. */
+export function togglePaid(s: Session, id: string): Session {
+  return setPaid(s, id, !(s.paid ?? []).includes(id))
+}
+
+export function setPaid(s: Session, id: string, on: boolean): Session {
+  const paid = (s.paid ?? []).filter((x) => x !== id)
+  return { ...s, paid: on ? [...paid, id] : paid }
+}
+
+/**
+ * Gộp thanh toán nhiều buổi: mỗi người cộng lá và tiền bàn của các buổi đã chọn.
+ * Buổi nào người đó đã thanh toán rồi thì không cộng nữa. `sessionsOf[id]` là các buổi
+ * có phần của người đó, để khi đánh dấu thì đánh dấu đúng các buổi ấy.
+ */
+export function combinePay(sessions: Session[]) {
+  const la: Record<string, number> = {}
+  const money: Record<string, number> = {}
+  const sessionsOf: Record<string, string[]> = {}
+  const openIn: Record<string, string[]> = {}
+  for (const s of sessions) {
+    const p = payStatus(s)
+    for (const id of p.due) {
+      ;(sessionsOf[id] ??= []).push(s.id)
+      la[id] ??= 0
+      money[id] ??= 0
+      if (p.paid.has(id)) continue
+      ;(openIn[id] ??= []).push(s.id)
+      la[id] += p.balance[id]
+      money[id] += p.money[id]
+    }
+  }
+  const people = Object.keys(sessionsOf)
+  const isDone = (id: string) => !openIn[id]?.length
+  return { la, money, sessionsOf, people, isDone, open: people.filter((id) => !isDone(id)) }
+}
+
+export const formatMoney = (v: number) => `${Math.abs(v).toLocaleString('vi-VN')}đ`
+
 export function formatLa(v: number) {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} lá`
 }
