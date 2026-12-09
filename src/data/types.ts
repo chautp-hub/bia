@@ -44,6 +44,8 @@ export interface Rules {
   momFirst: boolean
   /** true: móm mất gấp đôi số lá chia. */
   momDouble: boolean
+  /** Dọn bàn nhân 3. Mới lưu lựa chọn, chưa tính vào lá. Buổi cũ không có. */
+  clearTriple?: boolean
 }
 
 /** Luật mặc định của nhóm, chủ nhóm đặt ở tab Luật. */

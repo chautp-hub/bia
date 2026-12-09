@@ -53,12 +53,17 @@ function Body({ club }: { club: Club }) {
       <form onSubmit={create} className="flex flex-col gap-5 px-5 pt-4 pb-10">
         <Section title="Thông tin buổi">
           <Card className="flex flex-col gap-3.5 p-4">
-            <Field label="Ngày chơi">
-              <input type="date" required className={inputCls} value={date} onChange={(e) => setDate(e.target.value || today())} />
-            </Field>
-            <Field label="Tên buổi" hint="Chơi nhiều bàn cùng lúc thì thêm mỗi bàn một buổi, ví dụ Bàn 1, Bàn 2.">
-              <input className={inputCls} value={title} maxLength={80} placeholder={`Buổi ${viDate(date)}`} onChange={(e) => setTitle(e.target.value)} />
-            </Field>
+            <div className="flex flex-col gap-1.5">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Ngày chơi">
+                  <input type="date" required className={inputCls} value={date} onChange={(e) => setDate(e.target.value || today())} />
+                </Field>
+                <Field label="Tên buổi">
+                  <input className={`${inputCls} min-w-0`} value={title} maxLength={80} placeholder={`Buổi ${viDate(date).slice(0, 5)}`} onChange={(e) => setTitle(e.target.value)} />
+                </Field>
+              </div>
+              <p className="m-0 text-[0.7647rem] text-muted">Chơi nhiều bàn cùng lúc thì thêm mỗi bàn một buổi, ví dụ Bàn 1, Bàn 2.</p>
+            </div>
             <Field label="Địa điểm">
               <input className={inputCls} value={place} maxLength={80} placeholder="Ví dụ: CLB Phương Nam" onChange={(e) => setPlace(e.target.value)} />
             </Field>

@@ -74,6 +74,17 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
             onChange={(v) => onChange({ ...value, momDouble: v === 'x2' })}
           />
         </Field>
+        <Field group label="Dọn bàn nhân 3">
+          <Segmented
+            value={value.clearTriple ? 'x3' : 'no'}
+            disabled={disabled}
+            options={[
+              { value: 'no', label: 'Không' },
+              { value: 'x3', label: 'Có, nhân 3' },
+            ]}
+            onChange={(v) => onChange({ ...value, clearTriple: v === 'x3' })}
+          />
+        </Field>
       </fieldset>
     </div>
   )

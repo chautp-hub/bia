@@ -437,5 +437,5 @@ export function formatLa(v: number) {
 }
 
 export function describeRules(r: Rules) {
-  return `${r.cards} lá · móm đánh ${r.momFirst ? 'sau người thắng' : 'cuối'} · móm ${r.momDouble ? '×2' : 'mất ' + r.cards + ' lá'}`
+  return `${r.cards} lá · móm đánh ${r.momFirst ? 'sau người thắng' : 'cuối'} · móm ${r.momDouble ? '×2' : 'mất ' + r.cards + ' lá'}${r.clearTriple ? ' · dọn bàn ×3' : ''}`
 }
