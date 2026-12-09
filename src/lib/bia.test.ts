@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { addPlayer, checkDraft, clubTotals, currentGame, DEFAULT_RULES, newGroup, finishGame, nextOrder, removePlayer, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
+import { addPlayer, checkDraft, clubTotals, currentGame, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, undoGame, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -182,5 +182,25 @@ describe('nhóm chơi', () => {
     expect(s.m).toEqual({ balance: 1, wins: 1, moms: 0, sessions: 2 })
     expect(s.h).toEqual({ balance: -3, wins: 0, moms: 0, sessions: 1 })
     expect(Object.values(s).reduce((x, y) => x + y.balance, 0)).toBe(0)
+  })
+})
+describe('thanh toán sau buổi', () => {
+  let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh'), P('l', 'Long')])
+  g = finishGame(g, { t: R(0), h: R(3), m: R(1), l: R(0, false) }, RULES)
+  const s0: Session = { id: 's', club: '123456', title: 's', place: '', date: '2026-12-09', rules: RULES, groups: [g], ended: true, createdBy: 'u', updatedAt: 0 }
+  it('ai có lá khác 0 mới phải thanh toán; buổi cũ chưa ai xong', () => {
+    const p = payStatus(s0)
+    expect(p.due.sort()).toEqual(['h', 'm', 't'])
+    expect(p.open.length).toBe(3)
+    expect(p.owedLeft).toBe(4)
+    expect(p.done).toBe(false)
+  })
+  it('đánh dấu từng người, bấm lại thì bỏ, đủ hết thì xong', () => {
+    let s = togglePaid(s0, 'h')
+    expect(payStatus(s).owedLeft).toBe(1)
+    s = togglePaid(togglePaid(s, 'm'), 't')
+    expect(payStatus(s).done).toBe(true)
+    s = togglePaid(s, 'm')
+    expect(payStatus(s).open).toEqual(['m'])
   })
 })

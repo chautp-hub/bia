@@ -72,6 +72,11 @@ describe('buổi chơi', () => {
     await assertSucceeds(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true })))
     await assertFails(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('khach')))
   })
+  it('đánh dấu thanh toán: danh sách người, sai dạng bị chặn', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertSucceeds(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true, paid: ['t', 'h'] })))
+    await assertFails(setDoc(doc(db('khach'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true, paid: 'tất cả' })))
+  })
   it('mỗi buổi đúng một bàn, dữ liệu sai dạng bị chặn', async () => {
     const g = session('admin').groups[0]
     await assertFails(setDoc(doc(db('admin'), 'clubs', CODE, 'sessions', 's3'), session('admin', { groups: [g, { ...g, id: 'B' }] })))

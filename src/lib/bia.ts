@@ -261,6 +261,26 @@ export function settle(balance: Record<string, number>): Transfer[] {
   return out
 }
 
+/**
+ * Thanh toán sau buổi: ai có lá khác 0 thì phải xong (âm thì trả, dương thì nhận).
+ * `open` là người chưa xong; `owedLeft` là số lá người âm còn chưa trả.
+ */
+export function payStatus(s: Session) {
+  const balance: Record<string, number> = {}
+  for (const g of s.groups) for (const [k, v] of Object.entries(totals(g, s.rules).balance)) balance[k] = (balance[k] ?? 0) + v
+  const paid = new Set(s.paid ?? [])
+  const due = Object.keys(balance).filter((id) => balance[id] !== 0)
+  const open = due.filter((id) => !paid.has(id))
+  const owedLeft = open.reduce((n, id) => n + Math.max(0, -balance[id]), 0)
+  return { balance, paid, due, open, owedLeft, done: open.length === 0 }
+}
+
+/** Bấm đánh dấu / bỏ đánh dấu một người đã thanh toán. */
+export function togglePaid(s: Session, id: string): Session {
+  const paid = s.paid ?? []
+  return { ...s, paid: paid.includes(id) ? paid.filter((x) => x !== id) : [...paid, id] }
+}
+
 export function formatLa(v: number) {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} lá`
 }

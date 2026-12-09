@@ -1,12 +1,23 @@
 import { Link } from 'react-router'
 import { useSessions } from '../data/store'
 import type { Club, Session } from '../data/types'
-import { clubTotals, started } from '../lib/bia'
+import { clubTotals, payStatus, started } from '../lib/bia'
 import { viDate } from '../lib/dates'
 import { Avatar, Balance, Card, Empty, Row, Section } from '../ui'
 import { ClubLoader, FeltHeader } from './ClubParts'
 
 const played = (s: Session) => s.groups.reduce((n, g) => n + g.games.filter((x) => x.res).length, 0)
+
+/** Buổi đã xong: còn ai chưa thanh toán không. */
+function PayBadge({ s }: { s: Session }) {
+  const pay = payStatus(s)
+  if (!pay.due.length) return null
+  return pay.done ? (
+    <span className="mt-1 self-start rounded-full bg-go-soft px-2 py-0.5 text-[0.7059rem] font-semibold text-go">✓ Đã thanh toán</span>
+  ) : (
+    <span className="mt-1 self-start rounded-full bg-amber-soft px-2 py-0.5 text-[0.7059rem] font-semibold text-amber-ink">Còn {pay.open.length} người chưa thanh toán</span>
+  )
+}
 
 function SessionList({ code, list }: { code: string; list: Session[] }) {
   return (
@@ -21,6 +32,7 @@ function SessionList({ code, list }: { code: string; list: Session[] }) {
                 {[s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place, s.groups.some(started) ? `${played(s)} ván` : 'chưa có ván'].filter(Boolean).join(' · ')}
               </span>
               <span className="truncate text-[0.7941rem] text-muted">{people.join(', ')}</span>
+              {s.ended && <PayBadge s={s} />}
             </span>
             <span className="text-muted">›</span>
           </Link>

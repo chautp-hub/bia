@@ -74,6 +74,8 @@ export interface Session {
   groups: Group[]
   /** Đã chơi xong. */
   ended: boolean
+  /** Người đã thanh toán xong sau buổi (người âm đã trả, người dương đã nhận). Buổi cũ không có trường này. */
+  paid?: string[]
   createdBy: string
   updatedAt: number
 }
