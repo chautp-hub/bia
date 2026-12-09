@@ -3,7 +3,7 @@ import type { Club, Session } from '../data/types'
 import { clubStats, payStatus, totals } from '../lib/bia'
 import { today, viDate } from '../lib/dates'
 import { Avatar, Balance, Card, Empty, Row, Section } from '../ui'
-import { monthStart, PayBadge, personOf, played, Stat } from './parts'
+import { AddSessionButton, monthStart, PayBadge, personOf, played, Stat } from './parts'
 
 /** Buổi đang chơi: ván thứ mấy, ai đang dẫn, nút vào bàn. */
 function Playing({ club, s, name }: { club: Club; s: Session; name: (id: string) => { name: string } }) {
@@ -44,9 +44,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
     return (
       <>
         <Empty title="Nhóm chưa có buổi chơi nào">Thêm buổi chơi đầu tiên, chọn người chơi rồi ghi từng ván.</Empty>
-        <Link to={`/g/${club.id}/them`} className="btn-primary no-underline">
-          + Thêm buổi chơi
-        </Link>
+        <AddSessionButton code={club.id} />
       </>
     )
 
@@ -56,9 +54,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
         <Playing key={s.id} club={club} s={s} name={name} />
       ))}
       {!playing.length && (
-        <Link to={`/g/${club.id}/them`} className="btn-primary no-underline">
-          + Thêm buổi chơi
-        </Link>
+        <AddSessionButton code={club.id} />
       )}
 
       <div className="grid grid-cols-2 gap-2">

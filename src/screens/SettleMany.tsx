@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { ownsSession, useAccount } from '../data/account'
 import { updateSession, useSessions } from '../data/store'
 import type { Club, Session } from '../data/types'
 import { accountantMoves, combinePay, formatMoney, payStatus, setPaid } from '../lib/bia'
@@ -20,6 +21,7 @@ function Body({ club }: { club: Club }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState('')
   const [accountant, setAccountant] = useState<string | null>(null)
+  const me = useAccount()
   if (loading) return null
   const chosen = picked ?? new Set(ended.filter((s) => !payStatus(s).done).map((s) => s.id))
   const selected = ended.filter((s) => chosen.has(s.id))
@@ -44,6 +46,11 @@ function Body({ club }: { club: Club }) {
   const acc = accountant ?? (accs.length === 1 && now.people.includes(accs[0]!) ? accs[0]! : null)
   const moves = acc ? accountantMoves(openLa, openMoney, acc) : []
   const part = (la: number, money: number) => [la ? `${la} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
+
+  // Chỉ đánh dấu được nếu mọi buổi của người đó (trong các buổi đã chọn) đều do máy này tạo.
+  const mine = new Set(selected.filter((s) => ownsSession(me, s)).map((s) => s.id))
+  const canMark = (id: string) => now.sessionsOf[id].every((sid) => mine.has(sid))
+  const others = selected.filter((s) => !mine.has(s.id))
 
   async function mark(id: string) {
     const on = !now.isDone(id)
@@ -110,7 +117,7 @@ function Body({ club }: { club: Club }) {
                               {owesText(la, money)} · {n} buổi
                             </span>
                           </span>
-                          <PaidButton ok={done} verb={payVerb(la, money)} onClick={() => busy || void mark(id)} />
+                          <PaidButton ok={done} verb={payVerb(la, money)} disabled={!canMark(id)} onClick={() => busy || void mark(id)} />
                         </Row>
                       )
                     })}
@@ -118,6 +125,11 @@ function Body({ club }: { club: Club }) {
                   {noPayer.length > 0 && (
                     <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">
                       {noPayer.map((s) => s.title).join(', ')} chưa chọn người trả tiền bàn cho quán, nên {formatMoney(noPayer.reduce((n, s) => n + (s.fee?.amount ?? 0), 0))} tiền góp chưa biết đưa cho ai. Chọn ở tab Tổng hợp của buổi đó.
+                    </p>
+                  )}
+                  {others.length > 0 && (
+                    <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">
+                      Chỉ người tạo buổi mới đánh dấu thanh toán được. {others.map((s) => s.title).join(', ')} do người khác tạo{me?.google ? '' : ' (hoặc máy này chưa đăng nhập Google)'}, nên người có lá ở các buổi đó chỉ xem được.
                     </p>
                   )}
                   <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Đánh dấu một người thì người đó được đánh dấu đã thanh toán ở từng buổi đã chọn. Bấm lại để bỏ.</p>

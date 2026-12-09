@@ -2,7 +2,8 @@ rules_version = '2';
 
 // Nhóm chơi = clubs/{mã mời 6 số}; buổi chơi = clubs/{mã}/sessions/{id}, mỗi buổi đúng một bàn.
 // Tạo nhóm cần đăng nhập Google; người tạo là chủ nhóm (admins).
-// Ai có mã mời (đăng nhập ẩn danh là đủ) thì đọc được nhóm và tự thêm mình vào uids; từ đó xem, thêm, ghi được các buổi.
+// Ai có mã mời (đăng nhập ẩn danh là đủ) thì đọc được nhóm và tự thêm mình vào uids; từ đó xem được các buổi.
+// Tạo buổi cần đăng nhập Google; mỗi buổi chỉ người tạo được sửa, chơi, thanh toán, kết thúc, xoá.
 // Chỉ quản trị (admins) sửa tên nhóm và danh sách thành viên. Không ai liệt kê được các nhóm.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -81,11 +82,15 @@ service cloud.firestore {
             && (!('accountant' in d) || d.accountant == null || d.accountant is string);
         }
 
+        // Ai đã vào nhóm (kể cả chỉ có mã mời, chưa đăng nhập) đều xem được mọi buổi.
         allow read: if inClub();
-        allow create: if inClub() && validSession() && request.resource.data.createdBy == request.auth.uid;
-        allow update: if inClub() && validSession() && request.resource.data.createdBy == resource.data.createdBy;
-        // Xoá buổi: chủ nhóm, hoặc người đã tạo buổi đó.
-        allow delete: if signedIn() && (request.auth.uid in club().admins || resource.data.createdBy == request.auth.uid);
+        // Tạo buổi: phải đăng nhập Google và đã vào nhóm. Người tạo là chủ buổi.
+        allow create: if google() && inClub() && validSession() && request.resource.data.createdBy == request.auth.uid;
+        // Sửa, chơi, thanh toán, kết thúc, xoá: chỉ người tạo buổi (đăng nhập Google). Người khác chỉ xem.
+        allow update: if google() && inClub() && validSession()
+          && resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if google() && resource.data.createdBy == request.auth.uid;
       }
     }
   }

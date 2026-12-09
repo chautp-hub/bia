@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useOwnsSession } from '../data/account'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
 import { AlreadySaved, checkDraft, clearsTable, emptyDraft, exemptText, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, undoGame, victimOf } from '../lib/bia'
@@ -7,7 +8,7 @@ import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Tit
 
 /** Lỗi ghi dữ liệu, nói dễ hiểu. */
 function saveError(e: Error & { code?: string }) {
-  if (e.code === 'permission-denied') return 'tài khoản đang dùng trên máy này không có quyền ghi vào nhóm. Vào lại nhóm bằng mã mời rồi thử lại.'
+  if (e.code === 'permission-denied') return 'tài khoản trên máy này không có quyền ghi buổi này. Chỉ người tạo buổi (đã đăng nhập Google) mới ghi được ván.'
   if (e.code === 'unavailable' || /offline/i.test(e.message)) return 'máy đang mất mạng. Có mạng lại thì bấm Lưu lần nữa.'
   return e.message
 }
@@ -16,6 +17,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const [rawDraft, setDraft] = useState<Record<string, DraftResult> | null>(null)
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  const own = useOwnsSession(s)
   const gi = g.games.length - 1
   const game = g.games[gi]
   // Ván mở lại để sửa thì tính theo luật lúc chơi ván đó.
@@ -38,7 +40,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
       </Empty>
     )
 
-  if (rawDraft) {
+  if (rawDraft && own) {
     // Máy khác vừa thêm người vào ván khi đang nhập: người mới có ô trống, người đã nghỉ thì bỏ qua.
     const draft: Record<string, DraftResult> = { ...emptyDraft(game.order), ...Object.fromEntries(Object.entries(rawDraft).filter(([k]) => game.order.includes(k))) }
     const problem = checkDraft(game.order, draft, rules, name)
@@ -164,8 +166,8 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   }
   return (
     <>
-      <Title no={gi + 1} title="Thứ tự đánh" sub={gi ? `App tự xếp theo kết quả ván ${gi}` : 'Ván đầu: cả nhóm tự quy ước, xếp bằng ↑↓'} />
-      {ties.map((t) => (
+      <Title no={gi + 1} title="Thứ tự đánh" sub={gi ? `App tự xếp theo kết quả ván ${gi}` : own ? 'Ván đầu: cả nhóm tự quy ước, xếp bằng ↑↓' : 'Ván đầu: cả nhóm tự quy ước'} />
+      {own && ties.map((t) => (
         <Empty key={t.join()} title={`${t.map(name).join(' và ')} bằng nhau`}>
           Tự thỏa thuận ai đánh trước rồi bấm ↑↓ để đổi tay.
         </Empty>
@@ -179,6 +181,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
               <span className="font-semibold">{name(id)}</span>
               <span className="text-[0.7647rem] text-muted">{why(id)}</span>
             </span>
+            {own && (
             <span className="flex gap-1">
               <button aria-label={`Đưa ${name(id)} lên`} disabled={i === 0} onClick={() => run((x) => swap(x, i, i - 1))} className="size-9 rounded-md border border-edge-strong bg-card text-[0.75rem] disabled:opacity-35">
                 ▲
@@ -187,17 +190,22 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                 ▼
               </button>
             </span>
+            )}
           </Row>
         ))}
       </Card>
+      {own && (
       <Link to={`/g/${s.club}/b/${s.id}/ban`} className="self-start px-0.5 text-[0.8235rem] font-semibold text-chalk">
         + Thêm người / cho nghỉ
       </Link>
+      )}
       {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
+      {own && (
       <button className="btn-primary" onClick={() => setDraft(emptyDraft(game.order))}>
         Kết thúc ván {gi + 1} · nhập kết quả
       </button>
-      {gi > 0 && (
+      )}
+      {own && gi > 0 && (
         <button
           className="btn-secondary"
           onClick={async () => {

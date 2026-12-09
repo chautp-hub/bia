@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useOwnsSession } from '../data/account'
 import { updateSession } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
 import { accountantMoves, currentGame, feeInLa, feeLa, feeShares, formatMoney, payStatus, togglePaid, totals } from '../lib/bia'
@@ -23,11 +24,12 @@ export function payVerb(la: number, money: number) {
 }
 
 /** Nút đánh dấu một người đã trả / đã nhận. */
-export function PaidButton({ ok, verb, onClick }: { ok: boolean; verb: string; onClick: () => void }) {
+export function PaidButton({ ok, verb, onClick, disabled }: { ok: boolean; verb: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button
       aria-pressed={ok}
-      className={`min-h-9 min-w-[6.2rem] shrink-0 rounded-full border px-3 text-[0.8235rem] font-semibold ${ok ? 'border-go bg-go text-white' : 'border-edge-strong bg-card text-ink'}`}
+      disabled={disabled}
+      className={`min-h-9 min-w-[6.2rem] shrink-0 rounded-full border px-3 disabled:cursor-default text-[0.8235rem] font-semibold ${ok ? 'border-go bg-go text-white' : 'border-edge-strong bg-card text-ink'}`}
       onClick={onClick}
     >
       {ok ? `✓ Đã ${verb}` : `Chưa ${verb}`}
@@ -58,7 +60,7 @@ const NO_FEE: TableFee = { amount: 0, payer: null, split: 'equal' }
 const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`)
 
 /** Tiền bàn của buổi: số tiền, ai đã trả cho quán, góp tiền mặt hay quy ra lá, chia đều hay theo số ván. */
-function TienBan({ s, g, p }: { s: Session; g: Group; p: Who }) {
+function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean }) {
   const fee = s.fee ?? NO_FEE
   const [err, setErr] = useState('')
   const save = (next: Partial<TableFee>) => updateSession(s, (x) => ({ ...x, fee: { ...(x.fee ?? NO_FEE), ...next } })).catch((e: Error) => setErr(e.message))
@@ -71,6 +73,8 @@ function TienBan({ s, g, p }: { s: Session; g: Group; p: Who }) {
 
   return (
     <Section title="Tiền bàn" right={fee.amount ? formatMoney(fee.amount) + (inLa ? ` = ${totalLa} lá` : '') : 'chưa nhập'}>
+      {/* Người chỉ xem: vẫn thấy số liệu, mọi ô bị khoá. */}
+      <fieldset disabled={!own} className="min-w-0">
       <Card className="flex flex-col gap-3.5 p-4">
         <div className="grid grid-cols-2 gap-3">
           <Field group label="Tổng tiền bàn">
@@ -111,6 +115,7 @@ function TienBan({ s, g, p }: { s: Session; g: Group; p: Who }) {
           />
         </Field>
       </Card>
+      </fieldset>
       {fee.amount > 0 && ids.length > 0 && (
         <Card className="overflow-hidden">
           {ids.map((id) => (
@@ -136,7 +141,7 @@ function TienBan({ s, g, p }: { s: Session; g: Group; p: Who }) {
 }
 
 /** Kế toán buổi chơi: người âm chuyển cho kế toán, kế toán chuyển cho người dương; gồm cả lá bàn (và tiền bàn nếu góp tiền mặt). */
-function KeToan({ s, g, p }: { s: Session; g: Group; p: Who }) {
+function KeToan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean }) {
   const [err, setErr] = useState('')
   const pay = payStatus(s)
   const acc = s.accountant && pay.balance[s.accountant] !== undefined ? s.accountant : null
@@ -147,6 +152,7 @@ function KeToan({ s, g, p }: { s: Session; g: Group; p: Who }) {
   const part = (la: number, money: number) => [la ? `${Math.abs(la)} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
   return (
     <Section title="Kế toán buổi chơi" right="gồm cả lá bàn">
+      <fieldset disabled={!own} className="min-w-0">
       <Card className="flex flex-col gap-2 p-4">
         <Field label="Kế toán là" group>
           <PersonSelect
@@ -165,6 +171,7 @@ function KeToan({ s, g, p }: { s: Session; g: Group; p: Who }) {
           </span>
         )}
       </Card>
+      </fieldset>
       {acc && moves.length > 0 && (
         <Card className="overflow-hidden">
           {moves.map((m) => {
@@ -190,14 +197,14 @@ function KeToan({ s, g, p }: { s: Session; g: Group; p: Who }) {
           })}
         </Card>
       )}
-      {!acc && <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Chọn một người làm kế toán: app tính mỗi người phải đưa kế toán bao nhiêu, kế toán phải trả ai bao nhiêu (đã gồm lá bàn).</p>}
+      {!acc && own && <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Chọn một người làm kế toán: app tính mỗi người phải đưa kế toán bao nhiêu, kế toán phải trả ai bao nhiêu (đã gồm lá bàn).</p>}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </Section>
   )
 }
 
 /** Buổi đã kết thúc: đánh dấu từng người đã trả (người âm) hoặc đã nhận (người dương), gồm cả lá và tiền bàn. */
-function ThanhToan({ s, p }: { s: Session; p: Who }) {
+function ThanhToan({ s, p, own }: { s: Session; p: Who; own: boolean }) {
   const [err, setErr] = useState('')
   const pay = payStatus(s)
   if (!pay.due.length) return null
@@ -209,6 +216,7 @@ function ThanhToan({ s, p }: { s: Session; p: Who }) {
       <Card className={`px-4 py-3 text-[0.8235rem] font-semibold ${pay.done ? 'bg-go-soft text-go' : 'bg-amber-soft text-amber-ink'}`}>
         {pay.done ? '✓ Buổi này đã thanh toán xong' : left ? `Còn ${pay.open.length} người chưa xong · còn nợ ${left}` : `Còn ${pay.open.length} người chưa nhận`}
       </Card>
+      <fieldset disabled={!own} className="min-w-0">
       <Card className="overflow-hidden">
         {ids.map((id) => (
           <Row key={id}>
@@ -225,7 +233,8 @@ function ThanhToan({ s, p }: { s: Session; p: Who }) {
           </Row>
         ))}
       </Card>
-      <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Bấm vào nút để đánh dấu, bấm lại để bỏ. Muốn trả gộp nhiều buổi một lần thì vào trang nhóm, mục Thanh toán nhiều buổi.</p>
+      </fieldset>
+      {own && <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Bấm vào nút để đánh dấu, bấm lại để bỏ. Muốn trả gộp nhiều buổi một lần thì vào trang nhóm, mục Thanh toán nhiều buổi.</p>}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </Section>
   )
@@ -276,12 +285,13 @@ function EndSession({ s }: { s: Session }) {
 
 /** Tab Tổng hợp của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
 export function BangLa({ s, g }: { s: Session; g: Group }) {
+  const own = useOwnsSession(s)
   const { balance, wins, moms, games, played } = totals(g, s.rules)
   if (!played)
     return (
       <>
         <Empty title="Chưa có ván nào">Kết thúc ván 1 để bắt đầu cộng lá.</Empty>
-        <EndSession s={s} />
+        {own && <EndSession s={s} />}
       </>
     )
   const la = feeLa(s)
@@ -301,7 +311,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
         </span>
         <span className="text-[0.7647rem] font-semibold text-chalk">{acc ? `Kế toán: ${acc.name}` : 'Chưa chọn kế toán'}</span>
       </Card>
-      {s.ended && <ThanhToan s={s} p={p} />}
+      {s.ended && <ThanhToan s={s} p={p} own={own} />}
       <Section title="Số dư từng người" right={withFee ? 'đã cộng lá bàn' : undefined}>
         <Card className="overflow-hidden">
           {withFee && (
@@ -340,9 +350,9 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
           ))}
         </Card>
       </Section>
-      <TienBan s={s} g={g} p={p} />
-      <KeToan s={s} g={g} p={p} />
-      <EndSession s={s} />
+      <TienBan s={s} g={g} p={p} own={own} />
+      <KeToan s={s} g={g} p={p} own={own} />
+      {own && <EndSession s={s} />}
     </>
   )
 }

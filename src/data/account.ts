@@ -72,6 +72,20 @@ async function redirect(provider: GoogleAuthProvider) {
   else await signInWithRedirect(auth!, provider)
 }
 
+/**
+ * Quyền với một buổi chơi (khớp firestore.rules):
+ * - Chỉ có mã mời, chưa đăng nhập Google: chỉ xem.
+ * - Đăng nhập Google và đã vào nhóm: tạo được buổi mới.
+ * - Sửa, chơi, thanh toán, kết thúc, xoá: chỉ người tạo buổi đó. Người khác chỉ xem.
+ */
+export const canCreateSession = (acc: Account | null) => !!acc?.google
+export const ownsSession = (acc: Account | null, s: { createdBy: string }) => !!acc?.google && acc.uid === s.createdBy
+
+/** Máy này có được sửa / chơi buổi `s` không. */
+export function useOwnsSession(s: { createdBy: string }) {
+  return ownsSession(useAccount(), s)
+}
+
 export function useAccount() {
   const [acc, setAcc] = useState<Account | null>(currentAccount)
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { Link, NavLink, useParams } from 'react-router'
+import { ownsSession, useAccount } from '../data/account'
 import { useSession } from '../data/store'
 import type { Club } from '../data/types'
 import { describeRules } from '../lib/bia'
@@ -21,6 +22,7 @@ const TABS = [
 function Body({ club }: { club: Club }) {
   const { sid = '', tab = '' } = useParams()
   const { session, loading, error } = useSession(club.id, sid, true)
+  const acc = useAccount()
 
   if (loading) return null
   if (!session)
@@ -47,6 +49,12 @@ function Body({ club }: { club: Club }) {
       />
 
       <main className="flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-24">
+        {!ownsSession(acc, session) && (
+          <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
+            <b>Chỉ xem.</b>{' '}
+            {acc?.google ? 'Buổi này do người khác tạo, chỉ người tạo mới ghi ván và sửa được.' : 'Chỉ người tạo buổi mới ghi ván và sửa được. Đăng nhập Google để tự tạo buổi chơi.'}
+          </p>
+        )}
         {tab === 'bang-la' ? (
           <BangLa s={session} g={group} />
         ) : tab === 'lich-su' ? (
