@@ -35,6 +35,7 @@ export function MoneyInput({ value, onSave, label, placeholder = '0' }: { value:
 export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: Rules; onChange: (r: Rules) => void; disabled?: boolean; rate?: number; onRate?: (v: number) => void }) {
   const mom = momMul(value)
   const clear = value.clearMul ?? 1
+  const showRate = !!onRate || rate !== undefined
   return (
     <div className="flex flex-col gap-3.5">
       <div className="grid grid-cols-2 gap-3">
@@ -43,15 +44,18 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
             <Stepper label="số lá chia" value={value.cards} min={1} max={20} onChange={(v) => onChange({ ...value, cards: v ?? 1 })} />
           </Field>
         </fieldset>
-        {onRate && (
-          <Field group label="1 lá bằng">
-            <MoneyInput label="1 lá bằng bao nhiêu tiền" value={rate ?? 0} onSave={onRate} placeholder="chưa quy đổi" />
-          </Field>
+        {showRate && (
+          // Có giá mà không có onRate: chỉ xem (người không phải chủ nhóm xem luật nhóm).
+          <fieldset disabled={!onRate} className="m-0 min-w-0 border-0 p-0">
+            <Field group label="1 lá bằng">
+              <MoneyInput label="1 lá bằng bao nhiêu tiền" value={rate ?? 0} onSave={onRate ?? (() => {})} placeholder="chưa quy đổi" />
+            </Field>
+          </fieldset>
         )}
       </div>
       <p className="m-0 -mt-1.5 text-[0.7647rem] text-muted">
         Còn nguyên số lá chia khi hết ván là móm.
-        {onRate && (rate ? ` 1 lá = ${rate.toLocaleString('vi-VN')}đ, dùng để quy tiền bàn ra lá.` : ' Đặt giá 1 lá nếu muốn quy tiền bàn ra lá.')}
+        {showRate && (rate ?` 1 lá = ${rate.toLocaleString('vi-VN')}đ, dùng để quy tiền bàn ra lá.` : ' Đặt giá 1 lá nếu muốn quy tiền bàn ra lá.')}
       </p>
       <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
         <Field group label="Ván sau, người móm đánh">
