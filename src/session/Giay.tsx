@@ -72,12 +72,12 @@ export function Giay({ s, g }: { s: Session; g: Group }) {
                   <input
                     inputMode="numeric"
                     aria-label={`Số lá của ${p.name}`}
+                    title="Số lá"
                     value={c.n}
                     placeholder="0"
                     onChange={(e) => set(p.id, { n: e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 4) })}
                     className={`h-11 w-[4.2rem] shrink-0 rounded-lg border border-field bg-card px-2.5 text-right text-[1rem] font-semibold tabular-nums outline-none placeholder:text-muted focus:border-felt focus:ring-2 focus:ring-felt-soft ${tone}`}
                   />
-                  <span className="w-4 shrink-0 text-[0.8235rem] text-muted">lá</span>
                 </Row>
               )
             })}
