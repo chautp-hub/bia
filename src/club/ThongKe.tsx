@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Club, Session } from '../data/types'
 import { clubStats, type PersonStat } from '../lib/bia'
-import { viDate } from '../lib/dates'
 import { Card, Empty, Section, Segmented } from '../ui'
 import { monthStart, personOf, Stat } from './parts'
 
@@ -46,7 +45,7 @@ function PeopleTable({ rows, cols, name }: { rows: [string, PersonStat][]; cols:
   )
 }
 
-/** Thống kê nhóm theo khoảng thời gian: tổng buổi, ván, tiền bàn; bảng phong độ, danh hiệu, bảng tài chính. */
+/** Thống kê nhóm theo khoảng thời gian: tổng buổi, ván, tiền bàn; bảng phong độ, bảng tài chính. */
 export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] }) {
   const [range, setRange] = useState<Range>('month')
   const st = clubStats(sessions, range === 'month' ? monthStart() : range === '3m' ? monthStart(2) : '')
@@ -55,13 +54,6 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
   const people = Object.entries(st.people)
   const byPlay = [...people].sort((a, b) => b[1].balance - a[1].balance)
   const byTotal = [...people].sort((a, b) => total(b[1]) - total(a[1]))
-  const top = (k: keyof PersonStat) => {
-    const best = [...people].sort((a, b) => b[1][k] - a[1][k])[0]
-    return best && best[1][k] > 0 ? best : null
-  }
-  const wins = top('wins')
-  const moms = top('moms')
-  const tens = top('tens')
 
   return (
     <>
@@ -98,15 +90,6 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
               ]}
             />
           </Section>
-          <Section title="Danh hiệu">
-            <div className="grid grid-cols-2 gap-2">
-              <Stat label="Thắng nhiều nhất" value={wins ? `${name(wins[0]).name} · ${wins[1].wins} ván` : '—'} />
-              <Stat label="Móm nhiều nhất" value={moms ? `${name(moms[0]).name} · ${moms[1].moms} lần` : '—'} />
-              <Stat label="Ăn lỗ 10 nhiều nhất" value={tens ? `${name(tens[0]).name} · ${tens[1].tens} lỗ` : '—'} />
-              <Stat label="Buổi thắng đậm nhất" value={st.best ? `${name(st.best.id).name} +${st.best.la}` : '—'} sub={st.best ? viDate(st.best.date) : undefined} />
-            </div>
-          </Section>
-
           <Section title="Tài chính" right="tính bằng lá">
             <PeopleTable
               rows={byTotal}
