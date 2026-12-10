@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -412,6 +412,12 @@ describe('luật chấp', () => {
     expect(setChapN(l, 0, 5)[0].n).toBe(5)
     expect(setChapN(l, 0, -2)[0].n).toBe(1)
     expect(pruneChap(l, ['c', 'j'])).toEqual([{ from: 'c', to: 'j', n: 1 }])
+  })
+  it('gắn luật chấp vào luật buổi; xoá hết thì bỏ hẳn trường chap', () => {
+    const r = withChap(RULES, [{ from: 'c', to: 'j', n: 2 }])
+    expect(r.chap).toEqual([{ from: 'c', to: 'j', n: 2 }])
+    expect('chap' in withChap(r, [])).toBe(false)
+    expect(withChap(r, []).cards).toBe(RULES.cards)
   })
 })
 describe('bỏ thành viên', () => {

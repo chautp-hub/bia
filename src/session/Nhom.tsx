@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router'
 import { useOwnsSession } from '../data/account'
 import { backend, updateGroup, updateSession } from '../data/store'
 import type { Club, Group, Player, Session } from '../data/types'
-import { addPlayer, changeRules, currentGame, exemptText, flipExempt, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, removePlayer, rulesLocked, totals } from '../lib/bia'
+import { addPlayer, changeRules, currentGame, exemptText, flipExempt, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, pruneChap, removePlayer, rulesLocked, totals, withChap } from '../lib/bia'
 import { Avatar, Card, Row, Section } from '../ui'
+import { ChapCard } from './Chap'
 import { ExemptButton, ExemptPanel } from './Exempt'
 import { RulesForm } from './RulesForm'
 
@@ -127,7 +128,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           <RulesForm
             value={s.rules}
             disabled={!edit}
-            onChange={(rules) => catchErr(updateSession(s, (x) => changeRules(x, { ...rules, ...(x.rules.exempt ? { exempt: x.rules.exempt } : {}) })))}
+            onChange={(rules) => catchErr(updateSession(s, (x) => changeRules(x, withChap({ ...rules, ...(x.rules.exempt ? { exempt: x.rules.exempt } : {}) }, x.rules.chap))))}
             rate={s.rate}
             onRate={own ? (rate) => catchErr(updateSession(s, (x) => ({ ...x, rate }))) : undefined}
           />
@@ -138,6 +139,15 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           <span>Lỗ 10 riêng (đền): mỗi lỗ ăn số lá bằng số người của ván, của người đánh ngay trước.</span>
         </Card>
       </Section>
+
+      {/* Luật chấp giữa những người trong buổi; sửa giữa buổi thì như luật khác: áp từ ván đang chơi. */}
+      <ChapCard
+        players={g.players}
+        value={pruneChap(s.rules.chap ?? [], g.players.map((p) => p.id))}
+        readOnly={!edit}
+        right={s.ended ? 'buổi đã xong' : !own ? 'chỉ xem' : rLocked ? `sửa thì áp từ ván ${gi + 1}` : undefined}
+        onChange={(chap) => catchErr(updateSession(s, (x) => changeRules(x, withChap(x.rules, chap))))}
+      />
 
       {own && (
       <Section title="Buổi chơi">

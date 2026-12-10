@@ -37,6 +37,13 @@ export function addChap(list: Chap[], from: string, to: string, n: number): Chap
 /** Đổi số lỗ 10 của cặp thứ i (giữ trong 1..MAX_CHAP). */
 export const setChapN = (list: Chap[], i: number, n: number): Chap[] => list.map((x, j) => (j === i ? { ...x, n: Math.min(MAX_CHAP, Math.max(1, Math.round(n))) } : x))
 
+/** Gắn danh sách chấp vào luật; danh sách rỗng thì bỏ hẳn trường `chap` (Firestore không nhận undefined). */
+export function withChap(rules: Rules, list: Chap[] | undefined): Rules {
+  const { chap: _old, ...rest } = rules
+  void _old
+  return list?.length ? { ...rest, chap: list } : rest
+}
+
 /** Bỏ các cặp có người không còn chơi. */
 export const pruneChap = (list: Chap[], players: string[]): Chap[] => list.filter((x) => players.includes(x.from) && players.includes(x.to))
 

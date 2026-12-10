@@ -5,9 +5,9 @@ import { Avatar, Card, Field, inputCls, Section, Stepper } from '../ui'
 
 /**
  * Thẻ Luật chấp: "A chấp B n lỗ 10". Mỗi cặp người chỉ có một chiều; muốn đổi chiều thì xoá cặp cũ.
- * `players` là người đang chơi (theo thứ tự đánh).
+ * `players` là người đang chơi (theo thứ tự đánh). `readOnly`: chỉ xem (không phải người tạo buổi, hoặc buổi đã xong). `right`: ghi chú góc phải tiêu đề.
  */
-export function ChapCard({ players, value, onChange }: { players: Player[]; value: Chap[]; onChange: (v: Chap[]) => void }) {
+export function ChapCard({ players, value, onChange, readOnly, right }: { players: Player[]; value: Chap[]; onChange: (v: Chap[]) => void; readOnly?: boolean; right?: string }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [n, setN] = useState(1)
@@ -28,7 +28,7 @@ export function ChapCard({ players, value, onChange }: { players: Player[]; valu
   }
 
   return (
-    <Section title="Luật chấp" right={value.length ? `${value.length} cặp` : 'chưa có'}>
+    <Section title="Luật chấp" right={right ?? (value.length ? `${value.length} cặp` : 'chưa có')}>
       {value.length > 0 && (
         <Card className="overflow-hidden">
           {value.map((x, i) => (
@@ -38,6 +38,10 @@ export function ChapCard({ players, value, onChange }: { players: Player[]; valu
                 <b className="font-semibold">{who(x.from).name}</b> chấp <b className="font-semibold">{who(x.to).name}</b>
                 <span className="block text-[0.7647rem] text-muted">lỗ 10</span>
               </span>
+              {readOnly ? (
+                <b className="shrink-0 px-2 text-[0.9412rem] tabular-nums">{x.n} lỗ 10</b>
+              ) : (
+              <>
               <div className="w-[6.4rem] shrink-0">
                 <Stepper compact label={`số lỗ 10 ${who(x.from).name} chấp ${who(x.to).name}`} min={1} max={MAX_CHAP} value={x.n} onChange={(v) => onChange(setChapN(value, i, v ?? 1))} />
               </div>
@@ -52,10 +56,15 @@ export function ChapCard({ players, value, onChange }: { players: Player[]; valu
               >
                 Xoá
               </button>
+              </>
+              )}
             </div>
           ))}
         </Card>
       )}
+      {readOnly && !value.length && <Card className="px-4 py-3 text-[0.8824rem] text-muted">Chưa có luật chấp.</Card>}
+      {!readOnly && players.length >= 2 && (
+      <>
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex items-end gap-2">
           <div className="min-w-0 flex-1">
@@ -118,6 +127,8 @@ export function ChapCard({ players, value, onChange }: { players: Player[]; valu
         )}
       </Card>
       <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Mỗi cặp chỉ có một chiều: đã đặt A chấp B thì không đặt B chấp A được nữa; muốn đổi chiều thì xoá cặp cũ. Bỏ người khỏi danh sách chơi thì các cặp của người đó cũng bỏ.</p>
+      </>
+      )}
     </Section>
   )
 }
