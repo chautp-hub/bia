@@ -54,8 +54,10 @@ export function FeltHeader({ back, title, sub, code, children }: { back?: { to: 
       <header className="felt px-5 pt-[max(env(safe-area-inset-top),1.1765rem)] pb-3.5 text-white">
         <div className="flex min-h-7 items-center justify-between gap-2 text-[0.7647rem] text-[#b3cfbf]">
           {back ? (
-            <Link to={back.to} className="hit text-[#b3cfbf] no-underline">
-              ‹ {back.label}
+            // Link quay lại: chữ to, sáng và gạch chân để dễ nhận ra là bấm được.
+            <Link to={back.to} className="hit flex min-w-0 items-center gap-1 text-[0.9412rem] font-medium text-[#e6f2ea]">
+              <span aria-hidden="true" className="text-[1.2rem] leading-none">‹</span>
+              <span className="truncate underline decoration-[#e6f2ea]/70 underline-offset-[3px]">{back.label}</span>
             </Link>
           ) : (
             <span />
