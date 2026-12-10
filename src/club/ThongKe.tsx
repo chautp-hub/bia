@@ -96,15 +96,15 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
               rows={byTotal}
               name={name}
               cols={[
-                { h: 'Lá chơi', v: (p) => p.balance, sign: true },
-                { h: 'Lá bàn', v: (p) => p.feeLa, sign: true },
+                { h: 'Chơi', v: (p) => p.balance, sign: true },
+                { h: 'Bàn', v: (p) => p.feeLa, sign: true },
                 { h: 'Tổng', v: total, sign: true, strong: true },
-                { h: 'Thanh toán', v: (p) => p.settledLa, sign: true, w: 'w-[3.5rem]' },
-                { h: 'Còn lại', v: (p) => total(p) - p.settledLa, sign: true, strong: true },
+                { h: 'TT', v: (p) => p.settledLa, sign: true },
+                { h: 'Dư nợ', v: (p) => total(p) - p.settledLa, sign: true, strong: true },
               ]}
             />
             <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
-              Tổng = lá chơi + lá bàn. Thanh toán: lá ở các buổi đã kết thúc và đã đánh dấu trả (âm) hoặc nhận (dương). Còn lại = tổng − thanh toán, gồm cả buổi đang chơi. Tiền bàn góp tiền mặt không nằm trong bảng này.
+              Chơi: lá chơi. Bàn: lá bàn. Tổng = Chơi + Bàn. TT (thanh toán): lá ở các buổi đã kết thúc và đã đánh dấu trả (âm) hoặc nhận (dương). Dư nợ = Tổng − TT, gồm cả buổi đang chơi. Tiền bàn góp tiền mặt không nằm trong bảng này.
             </p>
           </Section>        </>
       )}
