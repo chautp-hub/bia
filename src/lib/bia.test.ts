@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, memberDetail, memberDebt, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -679,5 +679,56 @@ describe('tính lá chấp khi ghi ván', () => {
     expect(tidyChap(order, res(1, 1, { c: 0, r: 1 }), rules).t.chap).toBeUndefined()
     expect(tidyChap(order, res(2, 2, { c: 1, r: 2 }), rules).t.chap).toEqual({ c: 1, r: 2 })
     expect(tidyChap(order, res(2, 0, { c: 1, r: 2 }), rules).t.chap).toBeUndefined()
+  })
+})
+
+describe('chi tiết thành viên', () => {
+  // Buổi 1 (01/11): Tùng thắng 2 ván, Hải thắng 1. Buổi 2 (05/11): Hải thắng cả 2 ván.
+  const mkS = (id: string, date: string, wins: string[], ended = true, paid: string[] = []): Session => {
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')])
+    for (const w of wins) g = finishGame(g, Object.fromEntries(currentGame(g).order.map((x) => [x, R(x === w ? 0 : x === 'm' ? 3 : 1)])), RULES)
+    return { id, club: '1', title: id, place: '', date, rules: RULES, groups: [g], ended, paid, createdBy: 'u', updatedAt: 0 }
+  }
+  const s1 = mkS('a', '2026-11-01', ['t', 't', 'h'], true, ['t', 'h', 'm'])
+  const s2 = mkS('b', '2026-11-05', ['h', 'h'], false)
+  it('đếm buổi, ván, đường cộng dồn, kỷ lục', () => {
+    const d = memberDetail([s2, s1], 't')
+    expect(d.sessions.map((x) => x.s.id)).toEqual(['b', 'a'])
+    expect(d.sessions[1]).toMatchObject({ games: 3, wins: 2, pay: 'paid' })
+    expect(d.sessions[0]).toMatchObject({ games: 2, wins: 0, pay: 'live' })
+    const b1 = playBalance(s1).t
+    const b2 = playBalance(s2).t
+    expect(d.curve).toEqual([b1, b1 + b2])
+    expect(d.streak).toBe(2)
+    expect(d.bestSession).toEqual({ la: b1, date: '2026-11-01' })
+    expect(d.worstSession).toBeNull()
+    expect(memberDetail([s1, { ...s2, ended: true }], 't').worstSession).toEqual({ la: b2, date: '2026-11-05' })
+    expect(d.sessionWins).toBe(1)
+    expect(d.fair).toBeCloseTo(5 / 3)
+  })
+  it('mức công bằng: bàn 3 người là 1/3, bàn 4 người là 1/4 mỗi ván', () => {
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh'), P('x', 'Xuân')])
+    g = finishGame(g, Object.fromEntries(currentGame(g).order.map((x) => [x, R(x === 't' ? 0 : 1)])), RULES)
+    const four: Session = { ...s1, id: 'c', date: '2026-11-07', groups: [g] }
+    const d = memberDetail([s1, four], 't')
+    expect(d.fair).toBeCloseTo(3 / 3 + 1 / 4)
+    expect(Math.round((d.fair / 4) * 100)).toBe(31)
+    expect(memberDetail([s1, four], 'x').fair).toBeCloseTo(1 / 4)
+  })
+  it('đối đầu: tổng lá với từng người bằng tổng lá chơi', () => {
+    const d = memberDetail([s1, s2], 't')
+    expect(d.rivals.reduce((n, r) => n + r.la, 0)).toBe(playBalance(s1).t + playBalance(s2).t)
+    const h = d.rivals.find((r) => r.id === 'h')!
+    expect(h).toMatchObject({ games: 5, won: 2, lost: 3 })
+  })
+  it('lọc theo ngày', () => {
+    expect(memberDetail([s1, s2], 't', '2026-11-02').sessions.map((x) => x.s.id)).toEqual(['b'])
+  })
+  it('công nợ: chỉ tính buổi đã kết thúc chưa thanh toán', () => {
+    const done2 = { ...s2, ended: true }
+    const t = memberDebt([s1, done2], 't', '2026-11-10')
+    expect(t).toMatchObject({ owe: -playBalance(s2).t, oweSessions: 1, since: '2026-11-05', days: 5, get: 0 })
+    expect(memberDebt([s1, s2], 't', '2026-11-10').oweSessions).toBe(0)
+    expect(memberDebt([s1, done2], 'h', '2026-11-10')).toMatchObject({ owe: 0, get: playBalance(s2).h, getSessions: 1 })
   })
 })

@@ -48,7 +48,8 @@ export function InviteButton({ code }: { code: string }) {
 }
 
 /** Đầu trang mặt nỉ của các màn trong nhóm. */
-export function FeltHeader({ back, title, sub, code, children }: { back?: { to: string; label: string }; title: string; sub?: ReactNode; code?: string; children?: ReactNode }) {
+/** `lead`: hình nhỏ đứng trước tên (ví dụ bi của thành viên). */
+export function FeltHeader({ back, title, sub, code, lead, children }: { back?: { to: string; label: string }; title: string; sub?: ReactNode; code?: string; lead?: ReactNode; children?: ReactNode }) {
   return (
     <>
       <header className="felt px-5 pt-[max(env(safe-area-inset-top),1.1765rem)] pb-3.5 text-white">
@@ -64,8 +65,20 @@ export function FeltHeader({ back, title, sub, code, children }: { back?: { to: 
           )}
           {code && <InviteButton code={code} />}
         </div>
-        <h1 className="display m-0 mt-1 text-[1.6471rem] leading-tight font-bold">{title}</h1>
-        {sub && <p className="m-0 text-[0.7647rem] text-[#b3cfbf]">{sub}</p>}
+        {lead ? (
+          <div className="mt-2 flex items-center gap-3">
+            {lead}
+            <div className="min-w-0">
+              <h1 className="display m-0 truncate text-[1.6471rem] leading-tight font-bold">{title}</h1>
+              {sub && <p className="m-0 text-[0.7647rem] text-[#b3cfbf]">{sub}</p>}
+            </div>
+          </div>
+        ) : (
+          <>
+            <h1 className="display m-0 mt-1 text-[1.6471rem] leading-tight font-bold">{title}</h1>
+            {sub && <p className="m-0 text-[0.7647rem] text-[#b3cfbf]">{sub}</p>}
+          </>
+        )}
         {children}
       </header>
       <div className="rail" />
