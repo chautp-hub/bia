@@ -592,6 +592,42 @@ export function payStatus(s: Session) {
 }
 
 /** Bấm đánh dấu / bỏ đánh dấu một người đã thanh toán. */
+/** Một người còn nợ lá chưa thanh toán ở các buổi đã kết thúc. */
+export interface OverdueDebt {
+  id: string
+  /** Tổng số lá còn nợ (số dương). */
+  la: number
+  /** Ngày của buổi nợ chưa trả lâu nhất (yyyy-mm-dd). */
+  since: string
+  /** Số ngày chậm, tính từ `since` đến `today`. */
+  days: number
+  /** Số buổi còn nợ. */
+  sessions: number
+}
+
+/**
+ * Công nợ quá hạn: ai âm lá (lá chơi + lá bàn) ở buổi đã kết thúc mà chưa được đánh dấu thanh toán.
+ * Xếp người chậm lâu nhất lên trước, bằng ngày thì nợ nhiều hơn trước.
+ */
+export function overdueDebts(sessions: Session[], today: string): OverdueDebt[] {
+  const out: Record<string, OverdueDebt> = {}
+  for (const s of sessions) {
+    if (!s.ended) continue
+    const pay = payStatus(s)
+    for (const [id, v] of Object.entries(pay.balance)) {
+      if (v >= 0 || pay.paid.has(id)) continue
+      const d = (out[id] ??= { id, la: 0, since: s.date, days: 0, sessions: 0 })
+      d.la -= v
+      d.sessions++
+      if (s.date < d.since) d.since = s.date
+    }
+  }
+  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
+  return Object.values(out)
+    .map((d) => ({ ...d, days: Math.max(0, day(today) - day(d.since)) }))
+    .sort((a, b) => b.days - a.days || b.la - a.la)
+}
+
 export function togglePaid(s: Session, id: string): Session {
   return setPaid(s, id, !(s.paid ?? []).includes(id))
 }
