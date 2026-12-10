@@ -811,3 +811,140 @@ export function exemptText(r: Rules, id: string) {
 export function describeRules(r: Rules) {
   return `${r.cards} lá · móm đánh ${r.momFirst ? 'sau người thắng' : 'cuối'} · móm ${momMul(r) > 1 ? '×' + momMul(r) : 'mất ' + r.cards + ' lá'}${(r.clearMul ?? 1) > 1 ? ' · dọn bàn ×' + r.clearMul : ''}`
 }
+
+/** Một buổi của một người, cho trang chi tiết thành viên. */
+export interface MemberSession {
+  s: Session
+  games: number
+  wins: number
+  /** Lá chơi (Live và giấy), chưa tính lá bàn. */
+  la: number
+  /** Buổi đang chơi / đã thanh toán / chưa thanh toán / không có gì phải thanh toán. */
+  pay: 'live' | 'paid' | 'open' | 'none'
+}
+
+/** Lá ăn / mất với một người khác qua các ván chơi chung. */
+export interface Rival {
+  id: string
+  /** Số ván chơi chung. */
+  games: number
+  /** Ván mình thắng / ván người kia thắng. */
+  won: number
+  lost: number
+  /** Lá ròng: dương là ăn của người kia, âm là mất cho người kia. */
+  la: number
+}
+
+export interface MemberDetail {
+  /** Buổi có chơi trong khoảng, mới nhất trước. */
+  sessions: MemberSession[]
+  /** Số buổi lá chơi dương. */
+  sessionWins: number
+  /** Lá chơi cộng dồn sau từng buổi, cũ nhất trước. */
+  curve: number[]
+  rivals: Rival[]
+  bestSession: { la: number; date: string } | null
+  worstSession: { la: number; date: string } | null
+  /** Ván ăn nhiều lá nhất. */
+  bestGame: { la: number; date: string } | null
+  /** Chuỗi ván thắng liên tiếp dài nhất (tính theo thứ tự các ván người này chơi). */
+  streak: number
+}
+
+const byTime = (a: Session, b: Session) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)
+
+/**
+ * Số liệu riêng của một người trong các buổi từ ngày `since` (yyyy-mm-dd) trở đi.
+ * Đối đầu: mỗi ván, lá người âm mất được chia cho người dương theo tỉ lệ số lá người dương ăn
+ * (thường chỉ người thắng dương, khi đó người thua trả thẳng cho người thắng).
+ */
+export function memberDetail(all: Session[], id: string, since = ''): MemberDetail {
+  const list = all.filter((s) => s.date >= since).sort(byTime)
+  const sessions: MemberSession[] = []
+  const curve: number[] = []
+  const rivals: Record<string, Rival> = {}
+  let bestSession: MemberDetail['bestSession'] = null
+  let worstSession: MemberDetail['worstSession'] = null
+  let bestGame: MemberDetail['bestGame'] = null
+  let streak = 0
+  let run = 0
+  let cum = 0
+  for (const s of list) {
+    let games = 0
+    let wins = 0
+    for (const g of s.groups) {
+      for (const x of g.games) {
+        if (!x.res || !(id in x.res)) continue
+        const d = scoreGame(x.order, x.res, x.rules ?? s.rules)
+        const w = winnerOf(x.order, x.res)
+        games++
+        if (w === id) {
+          wins++
+          run++
+          streak = Math.max(streak, run)
+        } else run = 0
+        if (d[id] > 0 && (!bestGame || d[id] > bestGame.la)) bestGame = { la: d[id], date: s.date }
+        const pos = Object.values(d).reduce((n, v) => n + Math.max(0, v), 0)
+        for (const o of x.order) {
+          if (o === id) continue
+          const r = (rivals[o] ??= { id: o, games: 0, won: 0, lost: 0, la: 0 })
+          r.games++
+          if (w === id) r.won++
+          if (w === o) r.lost++
+          if (pos > 0) {
+            if (d[id] > 0 && d[o] < 0) r.la += (-d[o] * d[id]) / pos
+            if (d[id] < 0 && d[o] > 0) r.la -= (-d[id] * d[o]) / pos
+          }
+        }
+      }
+    }
+    const bal = playBalance(s)
+    if (!games && !(id in paperOf(s))) continue
+    const la = bal[id] ?? 0
+    cum += la
+    curve.push(cum)
+    const p = payStatus(s)
+    const pay = !s.ended ? 'live' : !p.due.includes(id) ? 'none' : p.paid.has(id) ? 'paid' : 'open'
+    sessions.push({ s, games, wins, la, pay })
+    if (s.ended && la > 0 && (!bestSession || la > bestSession.la)) bestSession = { la, date: s.date }
+    if (s.ended && la < 0 && (!worstSession || la < worstSession.la)) worstSession = { la, date: s.date }
+  }
+  return {
+    sessions: sessions.reverse(),
+    sessionWins: sessions.filter((x) => x.la > 0).length,
+    curve,
+    rivals: Object.values(rivals)
+      .map((r) => ({ ...r, la: Math.round(r.la) }))
+      .sort((a, b) => b.la - a.la),
+    bestSession,
+    worstSession,
+    bestGame,
+    streak,
+  }
+}
+
+/** Công nợ hiện tại của một người ở các buổi đã kết thúc chưa thanh toán (tính cả lá bàn và tiền bàn tiền mặt). */
+export function memberDebt(all: Session[], id: string, today: string) {
+  const out = { owe: 0, oweMoney: 0, oweSessions: 0, since: '', get: 0, getMoney: 0, getSessions: 0, days: 0 }
+  for (const s of all) {
+    if (!s.ended) continue
+    const p = payStatus(s)
+    if (!p.due.includes(id) || p.paid.has(id)) continue
+    const la = p.balance[id] ?? 0
+    const money = p.money[id] ?? 0
+    if (la < 0 || money < 0) {
+      out.owe += Math.max(0, -la)
+      out.oweMoney += Math.max(0, -money)
+      out.oweSessions++
+      if (!out.since || s.date < out.since) out.since = s.date
+    }
+    if (la > 0 || money > 0) {
+      out.get += Math.max(0, la)
+      out.getMoney += Math.max(0, money)
+      out.getSessions++
+    }
+  }
+  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
+  if (out.since) out.days = Math.max(0, day(today) - day(out.since))
+  return out
+}

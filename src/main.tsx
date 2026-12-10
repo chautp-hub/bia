@@ -10,6 +10,7 @@ import { CreateClub } from './screens/CreateClub'
 import { Home } from './screens/Home'
 import { NewSession } from './screens/NewSession'
 import { SessionScreen } from './screens/SessionScreen'
+import { MemberScreen } from './screens/MemberScreen'
 import { SettleMany } from './screens/SettleMany'
 
 createRoot(document.getElementById('root')!).render(
@@ -23,6 +24,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/g/:code/quan-tri" element={<Admin />} />
         <Route path="/g/:code/thanh-toan" element={<SettleMany />} />
         <Route path="/g/:code/b/:sid/:tab?" element={<SessionScreen />} />
+        <Route path="/g/:code/thanh-vien/:mid" element={<MemberScreen />} />
         <Route path="/g/:code/:tab" element={<ClubHome />} />
         <Route path="*" element={<Home />} />
       </Routes>

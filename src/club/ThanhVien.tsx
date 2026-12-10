@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { backend, newId } from '../data/store'
 import type { Club, Session } from '../data/types'
 import { backupFileName, makeBackup, parseBackup, planRestore, type Backup, type RestorePlan } from '../lib/backup'
@@ -189,11 +190,14 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
                   </form>
                 ) : (
                   <Row key={m.id}>
-                    <Avatar p={m} size={28} />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-medium">{m.name}</span>
-                      <span className="text-[0.7647rem] text-muted">{stats[m.id]?.sessions ? `${stats[m.id].sessions} buổi · tổng ${stats[m.id].balance > 0 ? '+' : ''}${stats[m.id].balance} lá` : 'chưa chơi buổi nào'}</span>
-                    </span>
+                    <Link to={`/g/${club.id}/thanh-vien/${m.id}`} className="flex min-w-0 flex-1 items-center gap-3 text-ink no-underline">
+                      <Avatar p={m} size={28} />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="font-medium">{m.name}</span>
+                        <span className="text-[0.7647rem] text-muted">{stats[m.id]?.sessions ? `${stats[m.id].sessions} buổi · tổng ${stats[m.id].balance > 0 ? '+' : ''}${stats[m.id].balance} lá` : 'chưa chơi buổi nào'}</span>
+                      </span>
+                      <span aria-hidden="true" className="text-muted">›</span>
+                    </Link>
                     {isAdmin &&
                       (removing === m.id ? (
                         <>
