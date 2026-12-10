@@ -111,6 +111,13 @@ describe('buổi chơi', () => {
     await assertSucceeds(setDoc(doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true, paid: ['t', 'h'] })))
     await assertFails(setDoc(doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1'), session('admin', { ended: true, paid: 'tất cả' })))
   })
+  it('luật chấp: danh sách cặp, sai dạng hay quá nhiều thì bị chặn', async () => {
+    const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')
+    const rules = { cards: 9, momFirst: true, momDouble: false }
+    await assertSucceeds(setDoc(ref, session('admin', { rules: { ...rules, chap: [{ from: 'c', to: 'j', n: 2 }] } })))
+    await assertFails(setDoc(ref, session('admin', { rules: { ...rules, chap: 'c chấp j' } })))
+    await assertFails(setDoc(ref, session('admin', { rules: { ...rules, chap: Array.from({ length: 16 }, (_, i) => ({ from: 'a' + i, to: 'b', n: 1 })) } })))
+  })
   it('tiền bàn: số tiền nguyên, cách chia hợp lệ', async () => {
     const ok = { amount: 200000, payer: 't', split: 'equal' }
     const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')

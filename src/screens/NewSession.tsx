@@ -3,9 +3,10 @@ import { Link, useNavigate } from 'react-router'
 import { GoogleButton } from '../AccountCard'
 import { canCreateSession, useAccount } from '../data/account'
 import { backend } from '../data/store'
-import type { Club, Exempt, Rules } from '../data/types'
-import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup } from '../lib/bia'
+import type { Chap, Club, Exempt, Rules } from '../data/types'
+import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup, pruneChap } from '../lib/bia'
 import { today, viDate } from '../lib/dates'
+import { ChapCard } from '../session/Chap'
 import { ExemptButton, ExemptPanel } from '../session/Exempt'
 import { RulesForm } from '../session/RulesForm'
 import { Avatar, Card, Empty, Field, inputCls, Row, Section } from '../ui'
@@ -25,11 +26,18 @@ function Body({ club }: { club: Club }) {
   const [exempt, setExempt] = useState<Record<string, Exempt>>({})
   /** Người đang mở phần chọn ngoại lệ. */
   const [opened, setOpened] = useState<string | null>(null)
+  /** Luật chấp giữa những người đã chọn. */
+  const [chap, setChap] = useState<Chap[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const acc = useAccount()
 
-  const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= MAX_PLAYERS ? cur : [...cur, id]))
+  const toggle = (id: string) => {
+    const next = picked.includes(id) ? picked.filter((x) => x !== id) : picked.length >= MAX_PLAYERS ? picked : [...picked, id]
+    setPicked(next)
+    // Bỏ người khỏi danh sách chơi thì bỏ luôn các cặp chấp của người đó.
+    setChap((cur) => pruneChap(cur, next))
+  }
 
   async function create(e: React.FormEvent) {
     e.preventDefault()
@@ -49,7 +57,7 @@ function Body({ club }: { club: Club }) {
         date,
         title: title.trim() || `Buổi ${viDate(date)}`,
         place: place.trim(),
-        rules: Object.keys(ex).length ? { ...rules, exempt: ex } : rules,
+        rules: { ...rules, ...(Object.keys(ex).length ? { exempt: ex } : {}), ...(chap.length ? { chap: pruneChap(chap, picked) } : {}) },
         ...(rate ? { rate } : {}),
         ...(club.defaults?.split || club.defaults?.mode ? { fee: { amount: 0, payer: null, split: club.defaults.split ?? 'equal', mode: club.defaults.mode ?? 'cash' } } : {}),
         groups: [newGroup('A', 'Bàn', players)],
@@ -150,6 +158,8 @@ function Body({ club }: { club: Club }) {
             </>
           )}
         </Section>
+
+        {picked.length >= MIN_PLAYERS && <ChapCard players={picked.map((id) => club.members.find((m) => m.id === id)!).filter(Boolean)} value={chap} onChange={setChap} />}
 
         {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">{err}</p>}
         <button className="btn-primary" disabled={busy || club.members.length === 0}>

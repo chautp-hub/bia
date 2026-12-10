@@ -54,6 +54,15 @@ export interface Rules {
   clearMul?: number
   /** Ngoại lệ theo người chơi: `mom` thì móm không nhân hệ số móm, `clear` thì không nhân hệ số dọn bàn. */
   exempt?: Record<string, Exempt>
+  /** Luật chấp: `from` chấp `to` `n` lỗ 10. Mỗi cặp người chỉ có một chiều. Chưa tính vào số lá. */
+  chap?: Chap[]
+}
+
+export interface Chap {
+  from: string
+  to: string
+  /** Số lỗ 10 chấp, từ 1 đến `MAX_CHAP`. */
+  n: number
 }
 
 export interface Exempt {

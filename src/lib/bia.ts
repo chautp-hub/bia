@@ -1,4 +1,4 @@
-import type { DraftResult, Exempt, Game, Group, Player, Result, Rules, Session } from '../data/types'
+import type { Chap, DraftResult, Exempt, Game, Group, Player, Result, Rules, Session } from '../data/types'
 
 /**
  * Luật bi-a bài của nhóm. Mọi hàm ở đây là hàm thuần, có test trong bia.test.ts.
@@ -22,6 +22,24 @@ export const DEFAULT_RULES: Rules = { cards: 9, momFirst: true, momDouble: false
 export const MAX_MUL = 10
 
 /** Móm nhân mấy (buổi cũ chỉ có momDouble). */
+/** Chấp tối đa mấy lỗ 10 một cặp. */
+export const MAX_CHAP = 10
+
+/** Hai người đã có luật chấp với nhau chưa (chiều nào cũng tính). */
+export const chapTaken = (list: Chap[], a: string, b: string) => list.some((x) => (x.from === a && x.to === b) || (x.from === b && x.to === a))
+
+/** Thêm "from chấp to n lỗ 10". Cùng một người, hoặc cặp đã có (kể cả chiều ngược lại) thì giữ nguyên. */
+export function addChap(list: Chap[], from: string, to: string, n: number): Chap[] {
+  if (from === to || chapTaken(list, from, to)) return list
+  return [...list, { from, to, n: Math.min(MAX_CHAP, Math.max(1, Math.round(n))) }]
+}
+
+/** Đổi số lỗ 10 của cặp thứ i (giữ trong 1..MAX_CHAP). */
+export const setChapN = (list: Chap[], i: number, n: number): Chap[] => list.map((x, j) => (j === i ? { ...x, n: Math.min(MAX_CHAP, Math.max(1, Math.round(n))) } : x))
+
+/** Bỏ các cặp có người không còn chơi. */
+export const pruneChap = (list: Chap[], players: string[]): Chap[] => list.filter((x) => players.includes(x.from) && players.includes(x.to))
+
 export const momMul = (r: Rules) => r.momMul ?? (r.momDouble ? 2 : 1)
 
 export const COLORS = ['#1a5da8', '#c8241f', '#13714a', '#9a4a0b', '#6b4fa0', '#0e6b66', '#3b4148']
