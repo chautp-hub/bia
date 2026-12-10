@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, serviceShares, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -374,6 +374,19 @@ describe('clubStats', () => {
     const st2 = clubStats([s1, s3])
     expect(st2.people.t.feeLa).toBe(3)
     expect(st2.people.h.feeLa).toBe(-3)
+  })
+  it('phí dịch vụ: phần chia của từng người theo buổi, người trả quán vẫn chịu phần của mình', () => {
+    // Buổi 1 góp tiền mặt 100.000đ chia đều 3 người; buổi 2 quy ra lá: 60.000đ = 6 lá, Tùng trả quán.
+    const s3: Session = { ...s2, rate: 10000, fee: { amount: 60000, payer: 't', split: 'equal', mode: 'la' } }
+    const st = clubStats([s1, s3])
+    expect(st.people.t.serviceLa).toBe(3)
+    expect(st.people.h.serviceLa).toBe(3)
+    expect(st.people.m.serviceLa).toBe(0)
+    expect(st.people.h.serviceMoney - 30000).toBeGreaterThanOrEqual(33000)
+    expect(st.people.m.serviceMoney).toBeGreaterThanOrEqual(33000)
+    expect(Object.values(st.people).reduce((x, p) => x + p.serviceMoney, 0)).toBe(160000)
+    expect(serviceShares(s3)).toEqual({ t: { la: 3, money: 30000 }, h: { la: 3, money: 30000 } })
+    expect(serviceShares({ ...s3, fee: undefined })).toEqual({})
   })
 })
 describe('thanh toán sau buổi', () => {

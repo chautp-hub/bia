@@ -341,6 +341,13 @@ export interface PersonStat {
    * Phần còn lại = lá chơi + lá bàn − phần này (gồm cả buổi đang chơi).
    */
   settledLa: number
+  /**
+   * Phí dịch vụ (tiền bàn trả quán) phần của người này, theo cách chia của từng buổi;
+   * không tính lại phần người trả quán được nhận lại. `serviceLa` chỉ gồm buổi quy ra lá.
+   */
+  serviceLa: number
+  /** Tiền quy đổi của phí dịch vụ: buổi quy ra lá thì lá × quy đổi, buổi góp tiền mặt thì đúng phần tiền. */
+  serviceMoney: number
 }
 
 export interface ClubStats {
@@ -354,7 +361,7 @@ export interface ClubStats {
 }
 
 /** Thống kê các buổi của nhóm, chỉ tính buổi từ ngày `since` (yyyy-mm-dd) trở đi nếu có. */
-const newStat = (): PersonStat => ({ games: 0, wins: 0, moms: 0, tens: 0, balance: 0, sessions: 0, feeLa: 0, clears: 0, settledLa: 0 })
+const newStat = (): PersonStat => ({ games: 0, wins: 0, moms: 0, tens: 0, balance: 0, sessions: 0, feeLa: 0, clears: 0, settledLa: 0, serviceLa: 0, serviceMoney: 0 })
 
 export function clubStats(sessions: Session[], since = ''): ClubStats {
   const out: ClubStats = { sessions: 0, games: 0, fee: 0, people: {}, best: null }
@@ -392,6 +399,11 @@ export function clubStats(sessions: Session[], since = ''): ClubStats {
     for (const [id, v] of Object.entries(playBalance(s))) if (v > 0 && (!out.best || v > out.best.la)) out.best = { id, la: v, date: s.date }
     const la = feeLa(s)
     for (const id in la) (out.people[id] ??= newStat()).feeLa += la[id]
+    for (const [id, v] of Object.entries(serviceShares(s))) {
+      const p = (out.people[id] ??= newStat())
+      p.serviceLa += v.la
+      p.serviceMoney += v.money
+    }
     if (s.ended) {
       const pay = payStatus(s)
       for (const id of pay.paid) if (pay.balance[id]) (out.people[id] ??= newStat()).settledLa += pay.balance[id]
@@ -527,6 +539,19 @@ export function feeLa(s: Session): Record<string, number> {
   const out: Record<string, number> = Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, -v]))
   if (s.fee.payer && Object.keys(shares).length) out[s.fee.payer] = (out[s.fee.payer] ?? 0) + total
   return out
+}
+
+/**
+ * Phần phí dịch vụ (tiền bàn) mỗi người phải chịu trong buổi, theo cách chia của buổi, không tính người trả quán.
+ * Quy ra lá: `la` là số lá được chia, `money` = lá × quy đổi. Góp tiền mặt: `la` = 0, `money` là phần tiền.
+ */
+export function serviceShares(s: Session): Record<string, { la: number; money: number }> {
+  if (!s.fee || s.fee.amount <= 0) return {}
+  if (feeInLa(s)) {
+    const shares = feeShares({ ...s, fee: { ...s.fee, amount: Math.round(s.fee.amount / s.rate!) } }, 1)
+    return Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, { la: v, money: v * s.rate! }]))
+  }
+  return Object.fromEntries(Object.entries(feeShares(s)).map(([k, v]) => [k, { la: 0, money: v }]))
 }
 
 /** Kế toán: người âm chuyển lá (và tiền) cho kế toán, kế toán chuyển cho người dương. */
