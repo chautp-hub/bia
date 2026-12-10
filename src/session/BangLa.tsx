@@ -274,10 +274,13 @@ function ThanhToan({ s, p, own }: { s: Session; p: Who; own: boolean }) {
   )
 }
 
-/** Kết thúc buổi (có hỏi lại), hoặc mở lại buổi đã kết thúc. */
+/** Kết thúc buổi (có hỏi lại), hoặc mở lại buổi đã kết thúc khi chưa thanh toán xong. */
 function EndSession({ s }: { s: Session }) {
   const [ending, setEnding] = useState(false)
   const [err, setErr] = useState('')
+  // Đã thanh toán xong (có người phải trả / nhận và ai cũng xong) thì không mở lại được.
+  const pay = payStatus(s)
+  const settled = pay.due.length > 0 && pay.done
   const set = (ended: boolean) => {
     setEnding(false)
     setErr('')
@@ -288,15 +291,19 @@ function EndSession({ s }: { s: Session }) {
   return (
     <div className="flex flex-col gap-2">
       {s.ended ? (
-        <button className="btn-secondary" onClick={() => set(false)}>
-          Mở lại buổi để chơi tiếp
-        </button>
+        settled ? (
+          <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Buổi đã thanh toán xong nên không mở lại được. Bỏ đánh dấu một người ở trên thì mở lại được.</p>
+        ) : (
+          <button className="btn-secondary" onClick={() => set(false)}>
+            Mở lại buổi để chơi tiếp
+          </button>
+        )
       ) : ending ? (
         // Xác nhận ngay trong app: hộp confirm() của trình duyệt bị chặn trong Zalo, Messenger và một số app trên điện thoại.
         <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
           <Card className="flex flex-col gap-3 p-4">
             <span className="text-[0.8824rem] font-semibold">Kết thúc buổi?</span>
-            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Mở lại được nếu cần.</span>
+            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Sau đó không sửa, xoá ván được nữa; muốn sửa thì mở lại buổi (khi chưa thanh toán xong).</span>
             <div className="flex gap-2">
               <button className="btn-secondary flex-1" onClick={() => setEnding(false)}>
                 Chơi tiếp

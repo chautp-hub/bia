@@ -94,6 +94,13 @@ service cloud.firestore {
             || (!('creator' in resource.data) && newCreatorOk());
         }
 
+        // Buổi đã chơi xong (lần ghi này vẫn giữ là xong): không sửa, xoá ván, không sửa bảng chơi giấy. Muốn sửa thì mở lại buổi trước.
+        function playChanged() {
+          return resource.data.ended && request.resource.data.ended
+            && (request.resource.data.groups != resource.data.groups
+              || request.resource.data.get('paper', {}) != resource.data.get('paper', {}));
+        }
+
         // Ai đã vào nhóm (kể cả chỉ có mã mời, chưa đăng nhập) đều xem được mọi buổi.
         allow read: if inClub();
         // Tạo buổi: phải đăng nhập Google và đã vào nhóm. Người tạo là chủ buổi.
@@ -103,8 +110,11 @@ service cloud.firestore {
         allow update: if google() && inClub() && validSession()
           && resource.data.createdBy == request.auth.uid
           && request.resource.data.createdBy == resource.data.createdBy
-          && creatorKept();
-        allow delete: if google() && resource.data.createdBy == request.auth.uid;
+          && creatorKept()
+          && !playChanged();
+        // Đã có người được đánh dấu thanh toán thì không xoá buổi được nữa.
+        allow delete: if google() && resource.data.createdBy == request.auth.uid
+          && resource.data.get('paid', []).size() == 0;
       }
     }
   }

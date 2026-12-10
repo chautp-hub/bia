@@ -13,7 +13,8 @@ const same = (a: Group['games'][number] | undefined, b: Group['games'][number]) 
 export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: number) => void }) {
   const [asking, setAsking] = useState<number | null>(null)
   const [err, setErr] = useState('')
-  const own = useOwnsSession(s)
+  // Buổi đã chơi xong thì không sửa, xoá ván; muốn sửa phải mở lại buổi.
+  const own = useOwnsSession(s) && !s.ended
   const done = g.games.map((x, i) => ({ x, i })).filter(({ x }) => x.res).reverse()
   if (!done.length) return null
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'

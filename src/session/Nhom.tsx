@@ -166,6 +166,8 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
               </div>
             </Card>
           </div>
+        ) : (s.paid ?? []).length > 0 ? (
+          <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Đã có người được đánh dấu thanh toán nên không xoá buổi được.</p>
         ) : (
           <button className="btn-secondary text-danger!" onClick={() => setDeleting(true)}>
             Xoá buổi chơi
