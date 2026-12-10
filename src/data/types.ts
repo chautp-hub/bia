@@ -114,6 +114,8 @@ export interface TableFee {
   split: 'equal' | 'games'
   /** Góp bằng tiền mặt, hay quy ra lá (theo `Session.rate`) và cộng vào số dư. Mặc định tiền mặt. */
   mode?: 'cash' | 'la'
+  /** Người có chơi nhưng không góp tiền bàn. Không có thì mọi người có chơi đều góp. */
+  skip?: string[]
 }
 
 export interface Session {

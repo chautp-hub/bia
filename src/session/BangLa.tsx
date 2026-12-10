@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useOwnsSession } from '../data/account'
 import { updateSession } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
-import { accountantMoves, currentGame, feeInLa, feeLa, feeShares, feeSplit, formatMoney, paperOf, payStatus, playBalance, togglePaid, totals } from '../lib/bia'
+import { accountantMoves, currentGame, feeInLa, feeLa, feePeople, feeShares, feeSplit, formatMoney, paperOf, payStatus, playBalance, togglePaid, totals } from '../lib/bia'
 import { Avatar, Balance, Card, Empty, Field, Row, Section, Segmented, Title } from '../ui'
 import { MoneyInput } from './RulesForm'
 
@@ -93,7 +93,15 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
   const rate = s.rate ?? 0
   const shares = feeShares(s)
   const la = feeLa(s)
+  const people = feePeople(s)
   const ids = Object.keys(shares)
+  const skip = fee.skip ?? []
+  // Bỏ chọn / chọn lại một người; luôn phải còn ít nhất một người góp.
+  const toggle = (id: string) => {
+    const next = skip.includes(id) ? skip.filter((x) => x !== id) : [...skip, id]
+    if (people.every((x) => next.includes(x))) return
+    void save({ skip: next })
+  }
   const totalLa = inLa ? Math.round(fee.amount / rate) : 0
   const extra = Object.entries((inLa ? feeSplit({ ...s, fee: { ...fee, amount: totalLa } }, 1) : feeSplit(s)).extra)
 
@@ -142,23 +150,45 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
         </Field>
       </Card>
       </fieldset>
-      {fee.amount > 0 && ids.length > 0 && (
+      {fee.amount > 0 && people.length > 0 && (
+        <>
+        <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
+          {own ? 'Bỏ chọn người không góp tiền bàn; phần của họ chia cho người còn lại.' : 'Người góp tiền bàn:'}
+        </p>
         <Card className="overflow-hidden">
-          {ids.map((id) => (
-            <Row key={id}>
-              <Avatar p={p(id)} size={28} />
-              <span className="flex flex-1 flex-col">
-                <span className="text-[0.8824rem] font-medium">{p(id).name}</span>
-                {fee.payer === id && (
-                  <span className="text-[0.7059rem] text-go">
-                    {inLa ? `đã trả quán, nhận lại ${la[id]} lá` : `đã trả quán ${formatMoney(fee.amount)}, nhận lại ${formatMoney(fee.amount - shares[id])}`}
+          {people.map((id) => {
+            const on = id in shares
+            const share = shares[id] ?? 0
+            return (
+              <Row key={id}>
+                <label className={`flex min-w-0 flex-1 items-center gap-3 ${own && (!on || ids.length > 1) ? 'cursor-pointer' : ''}`}>
+                  <input
+                    type="checkbox"
+                    className="size-5 shrink-0 accent-[var(--color-felt)]"
+                    aria-label={`${p(id).name} góp tiền bàn`}
+                    checked={on}
+                    disabled={!own || (on && ids.length <= 1)}
+                    onChange={() => toggle(id)}
+                  />
+                  <Avatar p={p(id)} size={28} />
+                  <span className={`flex min-w-0 flex-1 flex-col ${on ? '' : 'opacity-60'}`}>
+                    <span className="text-[0.8824rem] font-medium">{p(id).name}</span>
+                    {fee.payer === id && (
+                      <span className="text-[0.7059rem] text-go">
+                        {inLa ? `đã trả quán, nhận lại ${la[id]} lá` : `đã trả quán ${formatMoney(fee.amount)}, nhận lại ${formatMoney(fee.amount - share)}`}
+                      </span>
+                    )}
+                    {!on && fee.payer !== id && <span className="text-[0.7059rem] text-muted">không góp</span>}
                   </span>
-                )}
-              </span>
-              <span className="font-bold">{inLa ? `${-(la[id] - (fee.payer === id ? totalLa : 0))} lá` : formatMoney(shares[id])}</span>
-            </Row>
-          ))}
+                </label>
+                <span className={`font-bold ${on ? '' : 'text-muted'}`}>
+                  {inLa ? `${on ? -((la[id] ?? 0) - (fee.payer === id ? totalLa : 0)) : 0} lá` : formatMoney(share)}
+                </span>
+              </Row>
+            )
+          })}
         </Card>
+        </>
       )}
       {fee.amount > 0 && extra.length > 0 && (
         <p className="m-0 px-0.5 text-[0.7647rem] text-muted">

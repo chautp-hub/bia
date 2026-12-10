@@ -79,7 +79,8 @@ service cloud.firestore {
             && (!('fee' in d) || (d.fee.amount is int && d.fee.amount >= 0 && d.fee.amount <= 100000000
               && d.fee.split in ['equal', 'games']
               && (d.fee.payer == null || d.fee.payer is string)
-              && (!('mode' in d.fee) || d.fee.mode in ['cash', 'la'])))
+              && (!('mode' in d.fee) || d.fee.mode in ['cash', 'la'])
+              && (!('skip' in d.fee) || (d.fee.skip is list && d.fee.skip.size() <= 20))))
             && (!('rate' in d) || (d.rate is int && d.rate >= 0 && d.rate <= 100000000))
             && (!('accountant' in d) || d.accountant == null || d.accountant is string);
         }

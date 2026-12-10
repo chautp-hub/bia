@@ -609,8 +609,14 @@ export function topWinners(s: Session): string[] {
   return best > 0 ? Object.keys(bal).filter((id) => bal[id] === best) : []
 }
 
+/** Người có chơi trong buổi (có ván Live hoặc có số chơi giấy): những người có thể góp tiền bàn. */
+export function feePeople(s: Session): string[] {
+  const games = gamesOf(s)
+  return [...new Set([...Object.keys(games).filter((id) => games[id] > 0), ...Object.keys(paperOf(s))])]
+}
+
 /**
- * Chia tiền bàn cho người có chơi: đều nhau, hoặc theo số ván. Đơn vị là 1.000đ (số lẻ thì 1đ),
+ * Chia tiền bàn cho người có chơi (trừ người trong `fee.skip`): đều nhau, hoặc theo số ván. Đơn vị là 1.000đ (số lẻ thì 1đ),
  * quy ra lá thì là 1 lá. Mỗi người trả phần chia làm tròn tới đơn vị gần nhất, tổng luôn đúng bằng tiền bàn:
  * - Làm tròn xong còn dư (thiếu tiền) thì người thắng nhiều nhất buổi trả thêm 1 đơn vị, dư hơn nữa thì
  *   lần lượt người thắng nhì, ba...
@@ -620,8 +626,8 @@ export function topWinners(s: Session): string[] {
 export function feeSplit(s: Session, forceUnit?: number): { shares: Record<string, number>; extra: Record<string, number> } {
   const fee = s.fee
   const games = gamesOf(s)
-  const paper = paperOf(s)
-  const ids = [...new Set([...Object.keys(games).filter((id) => games[id] > 0), ...Object.keys(paper)])]
+  const skip = new Set(fee?.skip ?? [])
+  const ids = feePeople(s).filter((id) => !skip.has(id))
   if (!fee || fee.amount <= 0 || !ids.length) return { shares: {}, extra: {} }
   const unit = forceUnit ?? (fee.amount % 1000 === 0 ? 1000 : 1)
   const units = fee.amount / unit
