@@ -334,10 +334,13 @@ export interface PersonStat {
   sessions: number
   /** Lá bàn (tiền bàn quy ra lá) cộng / trừ qua các buổi; buổi góp tiền mặt thì không tính. */
   feeLa: number
-  /** Lá đã trả ở các buổi đã kết thúc (buổi người đó âm và đã được đánh dấu thanh toán). */
-  paidLa: number
-  /** Lá còn nợ ở các buổi đã kết thúc mà chưa đánh dấu thanh toán. */
-  owedLa: number
+  /** Số ván thắng có dọn bàn. */
+  clears: number
+  /**
+   * Lá đã thanh toán (có dấu): ở các buổi đã kết thúc và đã đánh dấu thanh toán, âm là đã trả, dương là đã nhận.
+   * Phần còn lại = lá chơi + lá bàn − phần này (gồm cả buổi đang chơi).
+   */
+  settledLa: number
 }
 
 export interface ClubStats {
@@ -351,7 +354,7 @@ export interface ClubStats {
 }
 
 /** Thống kê các buổi của nhóm, chỉ tính buổi từ ngày `since` (yyyy-mm-dd) trở đi nếu có. */
-const newStat = (): PersonStat => ({ games: 0, wins: 0, moms: 0, tens: 0, balance: 0, sessions: 0, feeLa: 0, paidLa: 0, owedLa: 0 })
+const newStat = (): PersonStat => ({ games: 0, wins: 0, moms: 0, tens: 0, balance: 0, sessions: 0, feeLa: 0, clears: 0, settledLa: 0 })
 
 export function clubStats(sessions: Session[], since = ''): ClubStats {
   const out: ClubStats = { sessions: 0, games: 0, fee: 0, people: {}, best: null }
@@ -368,6 +371,8 @@ export function clubStats(sessions: Session[], since = ''): ClubStats {
           const p = (out.people[id] ??= newStat())
           p.tens += x.res[id].c + x.res[id].r
         }
+        const w = x.order.find((id) => x.res?.[id]?.n === 0)
+        if (w && x.res[w].d) (out.people[w] ??= newStat()).clears++
       }
       for (const id in t.games) {
         if (!t.games[id]) continue
@@ -389,12 +394,7 @@ export function clubStats(sessions: Session[], since = ''): ClubStats {
     for (const id in la) (out.people[id] ??= newStat()).feeLa += la[id]
     if (s.ended) {
       const pay = payStatus(s)
-      for (const id in pay.balance) {
-        if (pay.balance[id] >= 0) continue
-        const p = (out.people[id] ??= newStat())
-        if (pay.paid.has(id)) p.paidLa -= pay.balance[id]
-        else p.owedLa -= pay.balance[id]
-      }
+      for (const id of pay.paid) if (pay.balance[id]) (out.people[id] ??= newStat()).settledLa += pay.balance[id]
     }
   }
   return out

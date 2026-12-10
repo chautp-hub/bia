@@ -341,12 +341,21 @@ describe('clubStats', () => {
     expect(Object.values(st.people).reduce((x, p) => x + p.balance, 0)).toBe(0)
     expect(st.best?.date).toBe('2026-11-20')
   })
-  it('đã trả / còn nợ: chỉ tính người âm ở buổi đã kết thúc', () => {
-    // Buổi 2: Tùng thua 4 lá.
-    expect(clubStats([s2]).people.t).toMatchObject({ paidLa: 0, owedLa: 4 })
-    expect(clubStats([{ ...s2, paid: ['t'] }]).people.t).toMatchObject({ paidLa: 4, owedLa: 0 })
-    expect(clubStats([s2]).people.h).toMatchObject({ paidLa: 0, owedLa: 0 })
-    expect(clubStats([{ ...s2, ended: false }]).people.t).toMatchObject({ paidLa: 0, owedLa: 0 })
+  it('đã thanh toán: có dấu, chỉ buổi đã kết thúc và đã đánh dấu', () => {
+    // Buổi 2: Tùng thua 4 lá, Hải thắng 4 lá.
+    expect(clubStats([s2]).people.t.settledLa).toBe(0)
+    const st = clubStats([{ ...s2, paid: ['t', 'h'] }])
+    expect(st.people.t.settledLa).toBe(-4)
+    expect(st.people.h.settledLa).toBe(4)
+    expect(clubStats([{ ...s2, ended: false, paid: ['t'] }]).people.t.settledLa).toBe(0)
+  })
+  it('đếm số lần thắng dọn bàn', () => {
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
+    g = finishGame(g, { t: { ...R(0), d: true }, h: R(3) }, RULES)
+    g = finishGame(g, { t: R(2), h: R(0) }, RULES)
+    const st = clubStats([{ ...s2, groups: [g] }])
+    expect(st.people.t.clears).toBe(1)
+    expect(st.people.h.clears).toBe(0)
   })
   it('chỉ tính buổi từ ngày chọn', () => {
     const st = clubStats([s1, s2], '2026-12-01')
