@@ -343,10 +343,10 @@ export interface PersonStat {
   settledLa: number
   /**
    * Phí dịch vụ (tiền bàn trả quán) phần của người này, theo cách chia của từng buổi;
-   * không tính lại phần người trả quán được nhận lại. `serviceLa` chỉ gồm buổi quy ra lá.
+   * không tính lại phần người trả quán được nhận lại. Mọi buổi có quy đổi đều quy ra lá, kể cả buổi góp tiền mặt.
    */
   serviceLa: number
-  /** Tiền quy đổi của phí dịch vụ: buổi quy ra lá thì lá × quy đổi, buổi góp tiền mặt thì đúng phần tiền. */
+  /** Tiền quy đổi của phí dịch vụ: số lá × quy đổi của buổi; buổi chưa đặt quy đổi thì đúng phần tiền. */
   serviceMoney: number
 }
 
@@ -543,11 +543,12 @@ export function feeLa(s: Session): Record<string, number> {
 
 /**
  * Phần phí dịch vụ (tiền bàn) mỗi người phải chịu trong buổi, theo cách chia của buổi, không tính người trả quán.
- * Quy ra lá: `la` là số lá được chia, `money` = lá × quy đổi. Góp tiền mặt: `la` = 0, `money` là phần tiền.
+ * Buổi có quy đổi (kể cả buổi góp tiền mặt) đều quy ra lá: tổng lá = tiền bàn / quy đổi (làm tròn), chia như tiền bàn;
+ * `money` = lá × quy đổi. Buổi chưa đặt quy đổi thì không quy được: `la` = 0, `money` là phần tiền.
  */
 export function serviceShares(s: Session): Record<string, { la: number; money: number }> {
   if (!s.fee || s.fee.amount <= 0) return {}
-  if (feeInLa(s)) {
+  if ((s.rate ?? 0) > 0) {
     const shares = feeShares({ ...s, fee: { ...s.fee, amount: Math.round(s.fee.amount / s.rate!) } }, 1)
     return Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, { la: v, money: v * s.rate! }]))
   }

@@ -387,6 +387,12 @@ describe('clubStats', () => {
     expect(Object.values(st.people).reduce((x, p) => x + p.serviceMoney, 0)).toBe(160000)
     expect(serviceShares(s3)).toEqual({ t: { la: 3, money: 30000 }, h: { la: 3, money: 30000 } })
     expect(serviceShares({ ...s3, fee: undefined })).toEqual({})
+    // Buổi góp tiền mặt có quy đổi cũng quy ra lá: 100.000đ / 10.000đ = 10 lá chia 3 người.
+    const cash = serviceShares({ ...s1, rate: 10000 })
+    expect(Object.values(cash).reduce((n, x) => n + x.la, 0)).toBe(10)
+    expect(Object.values(cash).every((x) => x.money === x.la * 10000)).toBe(true)
+    const st2 = clubStats([{ ...s1, rate: 10000 }, s3])
+    expect(Object.values(st2.people).reduce((x, p) => x + p.serviceLa, 0)).toBe(16)
   })
 })
 describe('thanh toán sau buổi', () => {
