@@ -90,7 +90,7 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
               ]}
             />
           </Section>
-          <Section title="Tài chính" right="tính bằng lá">
+          <Section title="Tài chính" right="bao gồm cả phân bổ tiền bàn">
             <PeopleTable
               rows={byTotal}
               name={name}
