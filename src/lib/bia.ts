@@ -11,7 +11,8 @@ import type { Chap, DraftResult, Exempt, Game, Group, Player, Result, Rules, Ses
  * Tính lá (đơn vị là lá, không quy ra tiền), N = số người của ván:
  * - người thua mất số lá còn lại; người móm mất số lá chia (×2 nếu bật nhân 2); người thắng cộng tổng số đó;
  * - mỗi lỗ 10 chung ăn 1 lá của từng người còn lại;
- * - mỗi lỗ 10 riêng (đền) ăn N lá của người đánh ngay trước; người đánh số 1 thì người bị ăn là người đánh cuối.
+ * - mỗi lỗ 10 riêng (đền) ăn N lá của người đánh ngay trước; người đánh số 1 thì người bị ăn là người đánh cuối;
+ * - luật chấp trừ bớt lỗ 10 cho người được chấp (xem chapSplit).
  */
 
 export const MAX_PLAYERS = 6
@@ -46,6 +47,84 @@ export function withChap(rules: Rules, list: Chap[] | undefined): Rules {
 
 /** Bỏ các cặp có người không còn chơi. */
 export const pruneChap = (list: Chap[], players: string[]): Chap[] => list.filter((x) => players.includes(x.from) && players.includes(x.to))
+
+/*
+ * Tính lá chấp khi ghi ván (chỉ ván có `rules.chapLa`, xem `withChapLa`). "A chấp B k lỗ": khi A ăn lỗ 10, B được trừ k lỗ.
+ * - Lỗ 10 chung (c lỗ): người A chấp k lỗ trả c − k lá (ít nhất 0); người khác vẫn trả c lá.
+ * - Lỗ 10 riêng (r lỗ): chỉ người đánh trước bị đền. A chấp người đó k lỗ thì người đó đền (r − k) × N lá (ít nhất 0).
+ * - A ăn cả chung lẫn riêng và chấp người đánh trước k lỗ: phải chia hết min(k, c + r) lỗ chấp vào lỗ chung / riêng
+ *   (chung không quá c, riêng không quá r). Chỉ một cách chia thì app tự chia, nhiều cách thì người ghi chọn (`Result.chap`).
+ * B ăn lỗ 10 thì A vẫn bị tính như thường; lá thắng thua cuối ván không đổi.
+ */
+
+/** Ván này có trừ lá chấp không: luật kèm ván có `chapLa` (ván ghi từ khi có tính năng này). */
+export const withChapLa = (r: Rules): Rules => (r.chapLa ? r : { ...r, chapLa: true })
+
+/** Số lỗ `from` chấp `to` ở ván này (cả hai phải đang chơi), 0 nếu không chấp hoặc ván không trừ chấp. */
+export function chapOf(rules: Rules, order: string[], from: string, to: string): number {
+  if (!rules.chapLa || !order.includes(from) || !order.includes(to)) return 0
+  return rules.chap?.find((x) => x.from === from && x.to === to)?.n ?? 0
+}
+
+type Holes = Pick<Result, 'c' | 'r' | 'chap'>
+
+/** Cách chia lỗ chấp của `p` cho người đánh trước. null nếu `p` không ăn lỗ 10 hoặc không chấp người đó. */
+export interface ChapSplit {
+  to: string
+  /** Số lỗ chấp theo luật. */
+  k: number
+  /** Số lỗ phải chia hết: min(k, c + r). */
+  need: number
+  /** Chia vào lỗ chung được từ minC đến maxC, phần còn lại vào lỗ riêng. */
+  minC: number
+  maxC: number
+  /** Cách chia đang dùng; null khi người ghi chưa chọn (chưa lưu được ván). */
+  pick: { c: number; r: number } | null
+}
+
+export function chapSplit(order: string[], res: Record<string, Holes>, rules: Rules, p: string): ChapSplit | null {
+  const { c, r, chap } = res[p] ?? { c: 0, r: 0 }
+  if (!c && !r) return null
+  const to = victimOf(order, p)
+  const k = chapOf(rules, order, p, to)
+  if (!k) return null
+  const need = Math.min(k, c + r)
+  const minC = Math.max(0, need - r)
+  const maxC = Math.min(c, need)
+  const ok = chap && chap.c >= minC && chap.c <= maxC && chap.c + chap.r === need
+  const pick = minC === maxC ? { c: minC, r: need - minC } : ok ? { c: chap.c, r: chap.r } : null
+  return { to, k, need, minC, maxC, pick }
+}
+
+/** Số lỗ chung / riêng mỗi người được `p` trừ ở ván này (chỉ người có trừ). */
+export function chapCuts(order: string[], res: Record<string, Holes>, rules: Rules, p: string): Record<string, { c: number; r: number }> {
+  const out: Record<string, { c: number; r: number }> = {}
+  const { c } = res[p] ?? { c: 0 }
+  const s = chapSplit(order, res, rules, p)
+  for (const q of order) {
+    if (q === p) continue
+    if (s && q === s.to) {
+      // Chưa chọn cách chia (chỉ lúc xem trước): tạm dồn vào lỗ riêng trước.
+      const x = s.pick ?? { c: s.minC, r: s.need - s.minC }
+      if (x.c || x.r) out[q] = x
+      continue
+    }
+    const k = chapOf(rules, order, p, q)
+    if (k && c) out[q] = { c: Math.min(c, k), r: 0 }
+  }
+  return out
+}
+
+/** Bỏ cách chia lỗ chấp không còn cần (đã sửa số lỗ 10, hoặc chỉ một cách chia) trước khi lưu. */
+export function tidyChap(order: string[], res: Record<string, Result>, rules: Rules): Record<string, Result> {
+  return Object.fromEntries(
+    Object.entries(res).map(([id, r]) => {
+      const s = chapSplit(order, res, rules, id)
+      const { chap: _c, ...rest } = r
+      return [id, s && s.minC !== s.maxC && s.pick ? { ...rest, chap: s.pick } : rest]
+    }),
+  )
+}
 
 export const momMul = (r: Rules) => r.momMul ?? (r.momDouble ? 2 : 1)
 
@@ -120,14 +199,17 @@ export function scoreGame(order: string[], res: Record<string, Result>, rules: R
   }
   for (const p of order) {
     const { c, r } = res[p]
+    const cut = chapCuts(order, res, rules, p)
     if (c) for (const q of order) if (q !== p) {
-      d[q] -= c
-      d[p] += c
+      const t = c - (cut[q]?.c ?? 0)
+      d[q] -= t
+      d[p] += t
     }
     if (r) {
       const v = victimOf(order, p)
-      d[v] -= r * N
-      d[p] += r * N
+      const t = (r - (cut[v]?.r ?? 0)) * N
+      d[v] -= t
+      d[p] += t
     }
   }
   return d
@@ -171,6 +253,10 @@ export function checkDraft(order: string[], draft: Record<string, DraftResult>, 
   const winners = order.filter((id) => draft[id].n === 0)
   if (winners.length === 0) return 'Cần đúng một người thắng (0 lá).'
   if (winners.length > 1) return 'Chỉ được một người còn 0 lá.'
+  for (const id of order) {
+    const s = chapSplit(order, draft, rules, id)
+    if (s && !s.pick) return `Chia hết ${s.need} lỗ chấp của ${nameOf(id)} cho ${nameOf(s.to)} vào lỗ 10 chung / riêng.`
+  }
   return null
 }
 

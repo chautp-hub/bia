@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useOwnsSession } from '../data/account'
 import { updateGroup } from '../data/store'
 import type { Group, Session } from '../data/types'
-import { clearsTable, deleteGame, gameRules, lossOf, scoreGame, victimOf, winnerOf } from '../lib/bia'
+import { chapCuts, clearsTable, deleteGame, gameRules, lossOf, scoreGame, victimOf, winnerOf } from '../lib/bia'
 import { Balance, Card, Section } from '../ui'
 
 /** Hai ván cùng kết quả từng người: thường là bấm Lưu nhiều lần (thứ tự đánh có thể khác vì app tự xếp ván sau). */
@@ -46,7 +46,7 @@ export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: n
             </div>
             {x.order.map((id, k) => {
               const r = res[id]
-              const notes = [r.n === 0 ? '' : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)}` : clear ? `${r.n} lá, mất ${lossOf(r, rules, true, id, w)}` : `${r.n} lá`, r.c ? `lỗ 10 chung ×${r.c}` : '', r.r ? `đền ${name(victimOf(x.order, id))} ×${r.r}` : ''].filter(Boolean)
+              const notes = [r.n === 0 ? '' : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)}` : clear ? `${r.n} lá, mất ${lossOf(r, rules, true, id, w)}` : `${r.n} lá`, r.c ? `lỗ 10 chung ×${r.c}` : '', r.r ? `đền ${name(victimOf(x.order, id))} ×${r.r}` : '', ...Object.entries(chapCuts(x.order, res, rules, id)).map(([q, k]) => `chấp ${name(q)} ${[k.c ? `−${k.c} chung` : '', k.r ? `−${k.r} riêng` : ''].filter(Boolean).join(', ')}`)].filter(Boolean)
               return (
                 <div key={id} className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-1 text-[0.8824rem]">
                   <span className="display font-bold text-muted">{k + 1}</span>
