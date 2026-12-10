@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, serviceShares, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, serviceShares, overdueDebts, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -393,6 +393,36 @@ describe('clubStats', () => {
     expect(Object.values(cash).every((x) => x.money === x.la * 10000)).toBe(true)
     const st2 = clubStats([{ ...s1, rate: 10000 }, s3])
     expect(Object.values(st2.people).reduce((x, p) => x + p.serviceLa, 0)).toBe(16)
+  })
+})
+describe('công nợ quá hạn', () => {
+  const rules = RULES
+  const mk = (id: string, date: string, res: Record<string, Result>, extra: Partial<Session> = {}): Session => {
+    const g = finishGame(newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')]), res, rules)
+    return { id, club: '123456', title: id, place: '', date, rules, groups: [g], ended: true, createdBy: 'u', updatedAt: 0, ...extra }
+  }
+  // Mỗi buổi: Tùng thắng, Hải và Minh thua.
+  const a = mk('a', '2026-11-25', { t: R(0), h: R(2), m: R(3) })
+  const b = mk('b', '2026-12-05', { t: R(0), h: R(1), m: R(4) })
+  it('người âm chưa thanh toán: cộng lá, ngày chậm tính từ buổi nợ lâu nhất', () => {
+    const ha = scoreGame(a.groups[0].games[0].order, a.groups[0].games[0].res!, rules).h
+    const hb = scoreGame(b.groups[0].games[0].order, b.groups[0].games[0].res!, rules).h
+    const list = overdueDebts([a, b], '2026-12-10')
+    expect(list.map((d) => d.id).sort()).toEqual(['h', 'm'])
+    const h = list.find((d) => d.id === 'h')!
+    expect(h).toMatchObject({ la: -(ha + hb), since: '2026-11-25', days: 15, sessions: 2 })
+  })
+  it('đã đánh dấu thanh toán, buổi chưa kết thúc, người dương: không tính', () => {
+    const list = overdueDebts([{ ...a, paid: ['h'] }, { ...b, ended: false }], '2026-12-10')
+    expect(list.map((d) => d.id)).toEqual(['m'])
+    expect(list[0]).toMatchObject({ since: '2026-11-25', days: 15, sessions: 1 })
+    expect(overdueDebts([{ ...a, paid: ['h', 'm'] }], '2026-12-10')).toEqual([])
+  })
+  it('xếp người chậm lâu nhất trước', () => {
+    const list = overdueDebts([{ ...a, paid: ['h'] }, b], '2026-12-10')
+    expect(list[0].id).toBe('m')
+    expect(list[0].days).toBe(15)
+    expect(list[1]).toMatchObject({ id: 'h', days: 5 })
   })
 })
 describe('thanh toán sau buổi', () => {
