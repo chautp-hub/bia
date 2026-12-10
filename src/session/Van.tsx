@@ -49,7 +49,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const ended = (
     <>
       <Empty title="Buổi đã chơi xong">
-        {gi} ván đã lưu. Xem kết quả và mở lại buổi để chơi tiếp ở tab Kết quả.
+        {gi} ván đã lưu. Muốn chơi tiếp, sửa hay xoá ván thì mở lại buổi ở tab Kết quả.
       </Empty>
       {errBox}
       {list}
@@ -65,7 +65,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
     </>
   )
 
-  if (rawDraft && own && (editing || (!s.ended && game.order.length >= MIN_PLAYERS))) {
+  if (rawDraft && own && !s.ended && (editing || game.order.length >= MIN_PLAYERS)) {
     const order = tgame.order
     const rules = trules
     // Máy khác vừa thêm người vào ván khi đang nhập: người mới có ô trống, người đã nghỉ thì bỏ qua.

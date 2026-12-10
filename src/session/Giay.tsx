@@ -20,7 +20,8 @@ const tidy = (x: Record<string, number>) => JSON.stringify(Object.entries(x).fil
  * Không nhập là 0; số đã lưu được cộng vào tab Kết quả (cùng thanh toán, thống kê).
  */
 export function Giay({ s, g }: { s: Session; g: Group }) {
-  const own = useOwnsSession(s)
+  // Buổi đã chơi xong thì chỉ xem; muốn nhập, sửa phải mở lại buổi.
+  const own = useOwnsSession(s) && !s.ended
   const saved = paperOf(s)
   const [cells, setCells] = useState(() => toCells(g, saved))
   const [busy, setBusy] = useState(false)
@@ -51,6 +52,11 @@ export function Giay({ s, g }: { s: Session; g: Group }) {
         <p className="m-0 px-0.5 text-[0.8235rem] text-muted">
           Ghi số lá cuối cùng của từng người. Thắng để dấu +, thua bấm nút dấu để đổi thành −. Ai không nhập là 0. Bảng đã lưu được cộng vào tab Kết quả.
         </p>
+        {s.ended && (
+          <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
+            Buổi đã chơi xong nên chỉ xem. Muốn nhập, sửa bảng thì mở lại buổi ở tab Kết quả.
+          </p>
+        )}
         <fieldset disabled={!own || busy} className="min-w-0">
           <Card className="overflow-hidden">
             {g.players.map((p) => {

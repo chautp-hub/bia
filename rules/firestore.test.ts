@@ -184,4 +184,24 @@ describe('buổi chơi', () => {
     await assertSucceeds(deleteDoc(doc(gdb('khach'), 'clubs', CODE, 'sessions', 's2')))
     await assertSucceeds(deleteDoc(doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')))
   })
+  it('đã có người được đánh dấu thanh toán thì không xoá buổi được', async () => {
+    const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')
+    await assertSucceeds(setDoc(ref, session('admin', { ended: true, paid: ['t'] })))
+    await assertFails(deleteDoc(ref))
+    await assertSucceeds(setDoc(ref, session('admin', { ended: true, paid: [] })))
+    await assertSucceeds(deleteDoc(ref))
+  })
+  it('buổi đã chơi xong: không sửa ván, bảng chơi giấy; mở lại buổi thì sửa được', async () => {
+    const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')
+    const g = newGroup('A', 'Bàn', [{ id: 't', name: 'Tùng', color: '#000' }, { id: 'h', name: 'Hải', color: '#111' }])
+    await assertSucceeds(setDoc(ref, session('admin', { groups: [g], ended: true })))
+    const played = finishGame(g, { t: { n: 0, m: false, c: 0, r: 0 }, h: { n: 3, m: false, c: 0, r: 0 } }, { cards: 9, momFirst: true, momDouble: false })
+    await assertFails(setDoc(ref, session('admin', { groups: [played], ended: true })))
+    await assertFails(setDoc(ref, session('admin', { groups: [g], ended: true, paper: { t: 5, h: -5 } })))
+    // Vẫn thanh toán, sửa tiền bàn được khi buổi đã xong.
+    await assertSucceeds(setDoc(ref, session('admin', { groups: [g], ended: true, paid: ['h'], fee: { amount: 100000, payer: 't', split: 'equal' } })))
+    // Mở lại rồi mới sửa.
+    await assertSucceeds(setDoc(ref, session('admin', { groups: [g], ended: false })))
+    await assertSucceeds(setDoc(ref, session('admin', { groups: [played], ended: false, paper: { t: 5, h: -5 } })))
+  })
 })
