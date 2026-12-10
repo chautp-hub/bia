@@ -10,6 +10,11 @@ export interface Result {
   r: number
   /** Người thắng dọn bàn (một cơ): lá người thua nhân hệ số dọn bàn. Chỉ có ở người thắng. */
   d?: boolean
+  /**
+   * Người này ăn cả lỗ 10 chung lẫn riêng và chấp người đánh ngay trước: số lỗ chấp đã chia vào lỗ chung (`c`) và lỗ riêng (`r`).
+   * Chỉ cần khi có nhiều cách chia (người ghi phải chọn); còn lại app tự tính.
+   */
+  chap?: { c: number; r: number }
 }
 
 /** Lúc đang nhập: số lá có thể chưa điền. */
@@ -54,8 +59,10 @@ export interface Rules {
   clearMul?: number
   /** Ngoại lệ theo người chơi: `mom` thì móm không nhân hệ số móm, `clear` thì không nhân hệ số dọn bàn. */
   exempt?: Record<string, Exempt>
-  /** Luật chấp: `from` chấp `to` `n` lỗ 10. Mỗi cặp người chỉ có một chiều. Chưa tính vào số lá. */
+  /** Luật chấp: `from` chấp `to` `n` lỗ 10. Mỗi cặp người chỉ có một chiều. */
   chap?: Chap[]
+  /** Chỉ có ở luật lưu kèm ván: ván ghi từ khi app trừ lá chấp. Ván lưu trước đó giữ nguyên số lá cũ, không trừ chấp. */
+  chapLa?: boolean
 }
 
 export interface Chap {

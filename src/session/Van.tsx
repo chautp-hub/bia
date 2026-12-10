@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useOwnsSession } from '../data/account'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
-import { AlreadySaved, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, toggleClear, toggleMom, toResults, victimOf } from '../lib/bia'
+import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, withChapLa } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 import { GameList } from './GameList'
 
@@ -26,7 +26,8 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   // Ván đang nhập trong form: ván đang chơi, hoặc ván đã lưu đang sửa (tính theo luật lúc chơi ván đó).
   const ti = editing?.i ?? gi
   const tgame = g.games[ti] ?? game
-  const trules = tgame.rules ?? s.rules
+  // Ván mới ghi thì trừ lá chấp (chapLa); ván lưu trước khi có tính năng này giữ luật cũ.
+  const trules = tgame.rules ?? withChapLa(s.rules)
   const close = () => {
     setDraft(null)
     setEditing(null)
@@ -73,6 +74,11 @@ export function Van({ s, g }: { s: Session; g: Group }) {
     const problem = checkDraft(order, draft, rules, name)
     const score = problem ? null : scoreGame(order, toResults(draft), rules)
     const set = (id: string, r: DraftResult) => setDraft({ ...draft, [id]: r })
+    /** "chấp Hải 3 · Minh 1": người này chấp ai trong ván (chỉ ván có trừ lá chấp). */
+    const chapText = (id: string) => {
+      const l = order.filter((q) => chapOf(rules, order, id, q)).map((q) => `${name(q)} ${chapOf(rules, order, id, q)}`)
+      return l.length ? `chấp ${l.join(' · ')} lỗ 10` : ''
+    }
     return (
       <>
         <Title no={ti + 1} title={editing ? 'Sửa kết quả' : 'Nhập kết quả'} sub={editing ? `Sửa ván ${ti + 1} đã lưu · chia ${rules.cards} lá` : `Chia ${rules.cards} lá · còn ${rules.cards} lá là móm`} />
@@ -98,6 +104,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                     Móm
                   </Chip>
                 </div>
+                {chapText(id) && <p className="-mt-1 mb-2.5 ml-[1.625rem] text-[0.7647rem] font-medium text-amber-ink">{chapText(id)}</p>}
                 <div className="grid grid-cols-3 gap-2">
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
                     Số lá còn
@@ -122,6 +129,38 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                     </fieldset>
                   </div>
                 </div>
+                {(() => {
+                  const sp = chapSplit(order, draft, rules, id)
+                  if (!sp || sp.minC === sp.maxC) return null
+                  const pc = r.chap?.c ?? 0
+                  const pr = r.chap?.r ?? 0
+                  const left = sp.need - pc - pr
+                  const pick = (c: number, x: number) => set(id, { ...r, chap: { c, r: x } })
+                  return (
+                    <div className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-ink/40 bg-amber-soft/60 p-3">
+                      <span className="text-[0.8235rem]">
+                        {name(id)} chấp <b>{name(sp.to)}</b> {sp.k} lỗ 10. {name(sp.to)} đánh ngay trước {name(id)}: tính lỗ chấp vào đâu?
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
+                          Lỗ 10 chung (tối đa {Math.min(r.c, sp.need)})
+                          <Stepper compact label={`lỗ chấp tính vào lỗ 10 chung của ${name(id)}`} value={pc} max={Math.max(pc, Math.min(r.c, sp.need - pr))} onChange={(v) => pick(v ?? 0, pr)} />
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
+                          Lỗ 10 riêng (tối đa {Math.min(r.r, sp.need)})
+                          <Stepper compact label={`lỗ chấp tính vào lỗ 10 riêng của ${name(id)}`} value={pr} max={Math.max(pr, Math.min(r.r, sp.need - pc))} onChange={(v) => pick(pc, v ?? 0)} />
+                        </div>
+                      </div>
+                      <span role="status" className={`text-[0.7647rem] font-semibold ${sp.pick ? 'text-go' : 'text-amber-ink'}`}>
+                        {sp.pick
+                          ? `Đã chia đủ ${sp.need} lỗ: ${name(sp.to)} trả ${r.c - sp.pick.c} lá chung + ${(r.r - sp.pick.r) * order.length} lá đền.`
+                          : left > 0
+                            ? `Còn ${left} lỗ chấp chưa chia (phải chia hết ${sp.need} lỗ mới lưu được ván).`
+                            : `Chia quá: chỉ chia đúng ${sp.need} lỗ, lỗ chung không quá ${r.c}, lỗ riêng không quá ${r.r}.`}
+                      </span>
+                    </div>
+                  )
+                })()}
               </div>
             )
           })}
@@ -138,7 +177,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                 const clear = clearsTable(all, w, rules)
                 const k = rules.clearMul ?? 1
                 const notes = [
-                  r.n === 0 ? (clear ? `thắng, dọn bàn ×${k}` : 'thắng') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)} lá` : clear && rules.exempt?.[id]?.clear ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id, w)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(order, id))} ×${r.r}` : ''].filter(Boolean)
+                  r.n === 0 ? (clear ? `thắng, dọn bàn ×${k}` : 'thắng') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)} lá` : clear && rules.exempt?.[id]?.clear ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id, w)} lá` : `${r.n} lá`, r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(order, id))} ×${r.r}` : '', ...Object.entries(chapCuts(order, all, rules, id)).map(([q, x]) => `chấp ${name(q)} ${[x.c ? `−${x.c} lỗ chung` : '', x.r ? `−${x.r} lỗ riêng` : ''].filter(Boolean).join(', ')}`)].filter(Boolean)
                 return (
                   <Row key={id}>
                     <Avatar p={player(id)} size={28} />
@@ -163,7 +202,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
             disabled={!!problem || saving}
             onClick={async () => {
               // Ghi xong mới đóng form: ghi lỗi thì giữ nguyên số đã nhập và báo lỗi ngay trên nút.
-              const res = toResults(draft)
+              const res = tidyChap(order, toResults(draft), rules)
               setSaving(true)
               setErr('')
               try {

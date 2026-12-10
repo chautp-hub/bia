@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -610,5 +610,62 @@ describe('thanh toán nhiều buổi', () => {
     const c = combinePay([setPaid(a, 't', true), b])
     expect(c.la.t).toBe(-1)
     expect(c.money.t).toBe(0)
+  })
+})
+
+describe('tính lá chấp khi ghi ván', () => {
+  // Thứ tự Hải, Tùng, Minh, Xuân: Hải đánh ngay trước Tùng. Tùng chấp Hải 3 lỗ, chấp Minh 1 lỗ. Tùng thắng.
+  const order = ['h', 't', 'm', 'x']
+  const rules: Rules = withChapLa({ cards: 9, momFirst: true, momDouble: false, chap: [{ from: 't', to: 'h', n: 3 }, { from: 't', to: 'm', n: 1 }] })
+  const res = (c: number, r: number, chap?: { c: number; r: number }) => ({ h: R(5), t: { ...R(0, false, c, r), ...(chap ? { chap } : {}) }, m: R(3), x: R(7) })
+  const nameOf = (id: string) => id
+
+  it('ván lưu trước khi có tính năng (không có chapLa) giữ nguyên số lá cũ', () => {
+    const { chapLa: _x, ...old } = rules
+    expect(scoreGame(order, res(2, 0), old)).toEqual({ h: -7, t: 21, m: -5, x: -9 })
+  })
+
+  it('chỉ ăn lỗ 10 chung: người được chấp trả c − k lá (ít nhất 0), người khác trả đủ', () => {
+    expect(scoreGame(order, res(2, 0), rules)).toEqual({ h: -5, t: 18, m: -4, x: -9 })
+  })
+
+  it('chỉ ăn lỗ 10 riêng: người đánh trước được chấp thì đền (r − k) × N lá', () => {
+    expect(scoreGame(order, res(0, 4), rules)).toEqual({ h: -9, t: 19, m: -3, x: -7 })
+    expect(scoreGame(order, res(0, 2), rules)).toEqual({ h: -5, t: 15, m: -3, x: -7 })
+  })
+
+  it('ăn cả chung lẫn riêng, chấp người đánh trước: nhiều cách chia thì bắt chọn mới lưu được', () => {
+    const s = chapSplit(order, res(2, 2), rules, 't')
+    expect(s).toMatchObject({ to: 'h', k: 3, need: 3, minC: 1, maxC: 2, pick: null })
+    expect(checkDraft(order, res(2, 2), rules, nameOf)).toBe('Chia hết 3 lỗ chấp của t cho h vào lỗ 10 chung / riêng.')
+    // Chia chưa hết (1 + 1 < 3) cũng chưa lưu được.
+    expect(checkDraft(order, res(2, 2, { c: 1, r: 1 }), rules, nameOf)).not.toBeNull()
+    expect(checkDraft(order, res(2, 2, { c: 1, r: 2 }), rules, nameOf)).toBeNull()
+    // Hải: chung 2 − 1 = 1 lá, đền (2 − 2) × 4 = 0. Minh chấp 1: 1 lá. Xuân 2 lá.
+    expect(scoreGame(order, res(2, 2, { c: 1, r: 2 }), rules)).toEqual({ h: -6, t: 19, m: -4, x: -9 })
+    expect(scoreGame(order, res(2, 2, { c: 2, r: 1 }), rules)).toEqual({ h: -9, t: 22, m: -4, x: -9 })
+  })
+
+  it('số lỗ 10 không quá số chấp: trừ hết cho người được chấp, không phải hỏi', () => {
+    expect(chapSplit(order, res(1, 1), rules, 't')?.pick).toEqual({ c: 1, r: 1 })
+    expect(checkDraft(order, res(1, 1), rules, nameOf)).toBeNull()
+    expect(scoreGame(order, res(1, 1), rules)).toEqual({ h: -5, t: 16, m: -3, x: -8 })
+  })
+
+  it('không chấp người đánh trước: chung trừ cho người được chấp, riêng đền đủ', () => {
+    const r2: Rules = { ...rules, chap: [{ from: 't', to: 'm', n: 1 }] }
+    expect(chapSplit(order, res(2, 2), r2, 't')).toBeNull()
+    expect(scoreGame(order, res(2, 2), r2)).toEqual({ h: -15, t: 28, m: -4, x: -9 })
+  })
+
+  it('người được chấp ăn lỗ 10 thì người chấp vẫn bị tính như thường', () => {
+    const r = { h: R(0, false, 1, 0), t: R(2), m: R(3), x: R(7) }
+    expect(scoreGame(order, r, rules).t).toBe(-2 - 1)
+  })
+
+  it('lưu ván chỉ giữ cách chia khi thật sự phải chọn', () => {
+    expect(tidyChap(order, res(1, 1, { c: 0, r: 1 }), rules).t.chap).toBeUndefined()
+    expect(tidyChap(order, res(2, 2, { c: 1, r: 2 }), rules).t.chap).toEqual({ c: 1, r: 2 })
+    expect(tidyChap(order, res(2, 0, { c: 1, r: 2 }), rules).t.chap).toBeUndefined()
   })
 })
