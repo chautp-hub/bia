@@ -704,6 +704,16 @@ describe('chi tiết thành viên', () => {
     expect(d.worstSession).toBeNull()
     expect(memberDetail([s1, { ...s2, ended: true }], 't').worstSession).toEqual({ la: b2, date: '2026-11-05' })
     expect(d.sessionWins).toBe(1)
+    expect(d.fair).toBeCloseTo(5 / 3)
+  })
+  it('mức công bằng: bàn 3 người là 1/3, bàn 4 người là 1/4 mỗi ván', () => {
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh'), P('x', 'Xuân')])
+    g = finishGame(g, Object.fromEntries(currentGame(g).order.map((x) => [x, R(x === 't' ? 0 : 1)])), RULES)
+    const four: Session = { ...s1, id: 'c', date: '2026-11-07', groups: [g] }
+    const d = memberDetail([s1, four], 't')
+    expect(d.fair).toBeCloseTo(3 / 3 + 1 / 4)
+    expect(Math.round((d.fair / 4) * 100)).toBe(31)
+    expect(memberDetail([s1, four], 'x').fair).toBeCloseTo(1 / 4)
   })
   it('đối đầu: tổng lá với từng người bằng tổng lá chơi', () => {
     const d = memberDetail([s1, s2], 't')

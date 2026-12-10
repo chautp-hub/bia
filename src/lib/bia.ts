@@ -849,6 +849,11 @@ export interface MemberDetail {
   bestGame: { la: number; date: string } | null
   /** Chuỗi ván thắng liên tiếp dài nhất (tính theo thứ tự các ván người này chơi). */
   streak: number
+  /**
+   * Số ván thắng "công bằng": mỗi ván cộng 1 / số người trong bàn (bàn 3 người là 1/3, bàn 4 người là 1/4).
+   * Chia cho số ván ra tỉ lệ thắng nếu ai cũng thắng đều nhau, để so với tỉ lệ thắng thật.
+   */
+  fair: number
 }
 
 const byTime = (a: Session, b: Session) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)
@@ -867,6 +872,7 @@ export function memberDetail(all: Session[], id: string, since = ''): MemberDeta
   let worstSession: MemberDetail['worstSession'] = null
   let bestGame: MemberDetail['bestGame'] = null
   let streak = 0
+  let fair = 0
   let run = 0
   let cum = 0
   for (const s of list) {
@@ -878,6 +884,7 @@ export function memberDetail(all: Session[], id: string, since = ''): MemberDeta
         const d = scoreGame(x.order, x.res, x.rules ?? s.rules)
         const w = winnerOf(x.order, x.res)
         games++
+        fair += 1 / x.order.length
         if (w === id) {
           wins++
           run++
@@ -920,6 +927,7 @@ export function memberDetail(all: Session[], id: string, since = ''): MemberDeta
     worstSession,
     bestGame,
     streak,
+    fair,
   }
 }
 

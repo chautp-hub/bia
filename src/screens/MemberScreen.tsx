@@ -67,11 +67,6 @@ function Body({ club }: ClubCtx) {
   const monthRank = Object.entries(clubStats(sessions, monthStart()).people)
     .sort((a, b) => b[1].balance - a[1].balance)
     .findIndex(([id]) => id === mid)
-  const all = Object.values(st.people)
-  const groupRate = pct(
-    all.reduce((n, x) => n + x.wins, 0),
-    all.reduce((n, x) => n + x.games, 0),
-  )
   const live = sessions.filter((s) => !s.ended && s.groups.some((g) => g.players.some((x) => x.id === mid)))
   const liveRow = live.length ? memberDetail(live, mid).sessions[0] : undefined
   const maxRival = Math.max(1, ...d.rivals.map((r) => Math.abs(r.la)))
@@ -137,12 +132,15 @@ function Body({ club }: ClubCtx) {
 
                 <div className="grid grid-cols-3 gap-2">
                   <Tile value={String(p.games)} label="ván chơi" />
-                  <Tile value={String(p.wins)} label="ván thắng" sub={`${pct(p.wins, p.games)} · nhóm ${groupRate}`} />
+                  <Tile value={String(p.wins)} label="ván thắng" sub={`${pct(p.wins, p.games)} · công bằng ${pct(d.fair, p.games)}`} />
                   <Tile value={String(p.moms)} label="lần móm" sub={pct(p.moms, p.games)} />
                   <Tile value={String(p.tens)} label="lỗ 10 ăn" />
                   <Tile value={String(p.clears)} label="lần dọn bàn" />
                   <Tile value={String(d.sessions.length)} label="buổi chơi" sub={`thắng ${d.sessionWins} buổi`} />
                 </div>
+                <p className="-mt-2 mb-0 px-0.5 text-[0.7059rem] text-muted">
+                  Công bằng: tỉ lệ thắng nếu cả bàn thắng đều nhau, tính theo các ván người này chơi (bàn 3 người 33%, bàn 4 người 25%).
+                </p>
               </>
             )}
 
