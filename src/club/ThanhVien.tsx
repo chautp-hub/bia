@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { backend, newId } from '../data/store'
 import type { Club, Session } from '../data/types'
-import { clubTotals, newMember } from '../lib/bia'
+import { clubTotals, memberInUse, newMember } from '../lib/bia'
 import { Avatar, Card, inputCls, Row, Section } from '../ui'
 
 /** Thành viên nhóm: ai cũng xem; chủ nhóm sửa tên nhóm, thêm, sửa, bỏ người. */
@@ -13,6 +13,8 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
   const [err, setErr] = useState('')
   const save = (fn: (c: Club) => Club) => backend.mutateClub(club.id, fn).catch((e: Error) => setErr(e.message === 'denied' || /permission/i.test(e.message) ? 'Máy này không có quyền quản trị nhóm.' : e.message))
   const stats = clubTotals(sessions)
+  // Đã có ván chơi hoặc công nợ thì không bỏ khỏi nhóm được.
+  const locked = (id: string) => memberInUse(sessions, id)
   const taken = (name: string, except?: string) => club.members.some((m) => m.id !== except && m.name.toLowerCase() === name.toLowerCase())
 
   return (
@@ -79,6 +81,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
                             className="px-1 text-[0.8235rem] font-semibold text-danger"
                             onClick={() => {
                               setRemoving(null)
+                              if (locked(m.id)) return setErr(`${m.name} đã có ván chơi hoặc công nợ nên không bỏ khỏi nhóm được.`)
                               void save((c) => ({ ...c, members: c.members.filter((x) => x.id !== m.id) }))
                             }}
                           >
@@ -91,9 +94,18 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
                             Sửa
                           </button>
                           {/* Cách xa nút Sửa để khỏi bấm nhầm. */}
-                          <button className="ml-3 h-11 min-w-11 px-2 text-[0.8235rem] font-semibold text-danger" onClick={() => setRemoving(m.id)}>
-                            Bỏ
-                          </button>
+                          {locked(m.id) ? (
+                            <span className="ml-3 flex h-11 min-w-11 items-center justify-center px-2" title="Đã có ván chơi hoặc công nợ, không bỏ được">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="text-muted" aria-label="Không bỏ được">
+                                <rect x="5" y="11" width="14" height="9" rx="2" />
+                                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                              </svg>
+                            </span>
+                          ) : (
+                            <button className="ml-3 h-11 min-w-11 px-2 text-[0.8235rem] font-semibold text-danger" onClick={() => setRemoving(m.id)}>
+                              Bỏ
+                            </button>
+                          )}
                         </>
                       ))}
                   </Row>
@@ -117,6 +129,9 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
               <input className={inputCls} value={add} maxLength={30} placeholder="Tên thành viên mới" aria-label="Tên thành viên mới" onChange={(e) => setAdd(e.target.value)} />
               <button className="btn-primary h-auto! w-24! shrink-0">Thêm</button>
             </form>
+          )}
+          {isAdmin && club.members.some((m) => locked(m.id)) && (
+            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Người có dấu khoá đã có ván chơi hoặc công nợ trong nhóm nên không bỏ khỏi nhóm được, chỉ sửa tên được.</p>
           )}
           {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
         </Section>

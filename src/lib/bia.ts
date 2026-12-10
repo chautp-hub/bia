@@ -279,6 +279,21 @@ export function newGroup(id: string, name: string, players: Player[]): Group {
 }
 
 /** Thành viên mới cho danh sách nhóm: màu bi lần lượt theo bảng màu. */
+/**
+ * Thành viên đã có dữ liệu trong buổi nào chưa: có ván đã lưu, có số ở bảng chơi giấy, trả tiền bàn cho quán,
+ * làm kế toán hoặc đã được đánh dấu thanh toán. Có rồi thì không bỏ khỏi nhóm được (để giữ trận chơi, công nợ).
+ */
+export function memberInUse(sessions: Session[], id: string): boolean {
+  return sessions.some(
+    (s) =>
+      s.groups.some((g) => hasPlayed(g, id)) ||
+      !!paperOf(s)[id] ||
+      s.fee?.payer === id ||
+      s.accountant === id ||
+      (s.paid ?? []).includes(id),
+  )
+}
+
 export function newMember(members: Player[], name: string, id: string): Player {
   return { id, name, color: COLORS[members.length % COLORS.length] }
 }

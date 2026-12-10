@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, serviceShares, overdueDebts, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -393,6 +393,23 @@ describe('clubStats', () => {
     expect(Object.values(cash).every((x) => x.money === x.la * 10000)).toBe(true)
     const st2 = clubStats([{ ...s1, rate: 10000 }, s3])
     expect(Object.values(st2.people).reduce((x, p) => x + p.serviceLa, 0)).toBe(16)
+  })
+})
+describe('bỏ thành viên', () => {
+  // Xuân được thêm vào buổi sau khi đã chơi xong 1 ván, chưa chơi ván nào.
+  const g0 = addPlayer(finishGame(newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')]), { t: R(0), h: R(3) }, RULES), P('x', 'Xuân'))
+  const s: Session = { id: 's', club: '123456', title: 's', place: '', date: '2026-12-09', rules: RULES, groups: [g0], ended: false, createdBy: 'u', updatedAt: 0 }
+  it('đã có ván chơi thì không bỏ được; chỉ được thêm vào buổi mà chưa chơi thì bỏ được', () => {
+    expect(memberInUse([s], 't')).toBe(true)
+    expect(memberInUse([s], 'x')).toBe(false)
+    expect(memberInUse([], 't')).toBe(false)
+  })
+  it('có số chơi giấy, trả quán, làm kế toán hay đã thanh toán thì không bỏ được', () => {
+    expect(memberInUse([{ ...s, paper: { x: -3, t: 3 } }], 'x')).toBe(true)
+    expect(memberInUse([{ ...s, paper: { x: 0 } }], 'x')).toBe(false)
+    expect(memberInUse([{ ...s, fee: { amount: 100000, payer: 'x', split: 'equal' } }], 'x')).toBe(true)
+    expect(memberInUse([{ ...s, accountant: 'x' }], 'x')).toBe(true)
+    expect(memberInUse([{ ...s, paid: ['x'] }], 'x')).toBe(true)
   })
 })
 describe('công nợ quá hạn', () => {
