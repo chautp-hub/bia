@@ -431,17 +431,32 @@ describe('tiền bàn', () => {
     for (const id of ['t', 'h', 'l', 'm']) expect(p.balance[id]).toBe((plain[id] ?? 0) + feeLa(s)[id])
     expect(Object.values(p.balance).reduce((a, b) => a + b, 0)).toBe(0)
   })
-  it('chia lẻ thì phần dư tính cho người thắng nhiều nhất buổi', () => {
-    const s = mk({ amount: 110000, payer: null, split: 'equal' })
-    const [w] = topWinners(s)
-    expect(topWinners(s)).toHaveLength(1)
-    const { shares, extra } = feeSplit(s)
-    // 110.000đ / 4 người = 27.500đ: ba người 27.000đ, người thắng nhiều nhất 29.000đ.
-    for (const id of Object.keys(shares)) expect(shares[id]).toBe(id === w ? 29000 : 27000)
-    expect(extra).toEqual({ [w]: 2000 })
-    // Quy ra lá: 11 lá / 4 người, người thắng trả 5 lá, còn lại 2 lá.
-    const la = feeLa({ ...mk({ amount: 110000, payer: null, split: 'equal', mode: 'la' }), rate: 10000 })
-    for (const id of Object.keys(la)) expect(la[id]).toBe(id === w ? -5 : -2)
+  describe('làm tròn: dư thì người thắng nhiều nhất trả thêm, thiếu thì người thua nhiều nhất được bớt', () => {
+    // Chỉ chơi giấy để đặt sẵn ai thắng, ai thua: An thắng nhất, Dũng thua nhất, rồi Cường.
+    const four = newGroup('A', 'Bàn', [P('a', 'An'), P('b', 'Bình'), P('c', 'Cường'), P('d', 'Dũng')])
+    const three = newGroup('A', 'Bàn', [P('a', 'An'), P('b', 'Bình'), P('c', 'Cường')])
+    const paper3 = { a: 7, b: -3, c: -4 }
+    const ses = (g: Group, paper: Record<string, number>, fee: Session['fee'], rate?: number): Session => ({ ...mk(fee), groups: [g], paper, rate })
+    it('100.000đ / 3 = 33.333đ: làm tròn 33.000đ, còn dư 1.000đ thì An (thắng nhất) trả thêm', () => {
+      const r = feeSplit(ses(three, paper3, { amount: 100000, payer: null, split: 'equal' }))
+      expect(r.shares).toEqual({ a: 34000, b: 33000, c: 33000 })
+      expect(r.extra).toEqual({ a: 1000 })
+    })
+    it('200.000đ / 3 = 66.667đ: làm tròn 67.000đ, thừa 1.000đ thì Cường (thua nhất) được bớt', () => {
+      const r = feeSplit(ses(three, paper3, { amount: 200000, payer: null, split: 'equal' }))
+      expect(r.shares).toEqual({ a: 67000, b: 67000, c: 66000 })
+      expect(r.extra).toEqual({ c: -1000 })
+    })
+    it('quy ra lá 11 lá / 3 = 3,67: làm tròn 4 lá, thừa 1 lá thì Cường chỉ góp 3 lá', () => {
+      expect(feeLa(ses(three, paper3, { amount: 110000, payer: null, split: 'equal', mode: 'la' }, 10000))).toEqual({ a: -4, b: -4, c: -3 })
+    })
+    it('10 lá / 4 = 2,5: làm tròn 3 lá, thừa 2 lá thì người thua nhất và thua nhì mỗi người bớt 1', () => {
+      const s = ses(four, { a: 9, b: -2, c: -3, d: -4 }, { amount: 100000, payer: null, split: 'equal', mode: 'la' }, 10000)
+      expect(feeLa(s)).toEqual({ a: -3, b: -3, c: -2, d: -2 })
+    })
+    it('chia hết thì không ai thêm bớt', () => {
+      expect(feeSplit(ses(three, paper3, { amount: 90000, payer: null, split: 'equal' })).extra).toEqual({})
+    })
   })
   it('chơi giấy: cộng vào số dư, thanh toán, thống kê; người chỉ chơi giấy cũng chia tiền bàn', () => {
     const live = payStatus(mk(undefined)).balance

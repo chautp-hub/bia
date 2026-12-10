@@ -162,10 +162,13 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
       )}
       {fee.amount > 0 && extra.length > 0 && (
         <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
-          Không chia đều được nên phần lẻ tính cho người thắng nhiều nhất buổi:{' '}
-          {extra.map(([id, v]) => `${p(id).name} trả thêm ${inLa ? `${v} lá` : formatMoney(v)}`).join(', ')}.
+          {extra.some(([, v]) => v > 0)
+            ? 'Chia làm tròn còn dư nên người thắng nhiều nhất buổi trả thêm: '
+            : 'Chia làm tròn bị thừa nên người thua nhiều nhất buổi được bớt: '}
+          {extra.map(([id, v]) => `${p(id).name} ${v > 0 ? 'trả thêm' : 'bớt'} ${inLa ? `${Math.abs(v)} lá` : formatMoney(v)}`).join(', ')}.
         </p>
-      )}      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại phần góp.</p>}
+      )}
+      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại phần góp.</p>}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </Section>
   )
