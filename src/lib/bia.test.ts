@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -393,6 +393,25 @@ describe('clubStats', () => {
     expect(Object.values(cash).every((x) => x.money === x.la * 10000)).toBe(true)
     const st2 = clubStats([{ ...s1, rate: 10000 }, s3])
     expect(Object.values(st2.people).reduce((x, p) => x + p.serviceLa, 0)).toBe(16)
+  })
+})
+describe('luật chấp', () => {
+  it('thêm cặp; cặp đã có (kể cả chiều ngược) hay cùng một người thì không thêm', () => {
+    let l = addChap([], 'c', 'j', 2)
+    expect(l).toEqual([{ from: 'c', to: 'j', n: 2 }])
+    expect(chapTaken(l, 'j', 'c')).toBe(true)
+    expect(addChap(l, 'j', 'c', 1)).toBe(l)
+    expect(addChap(l, 'c', 'j', 3)).toBe(l)
+    expect(addChap(l, 't', 't', 1)).toBe(l)
+    l = addChap(l, 'j', 't', 1)
+    expect(l).toHaveLength(2)
+  })
+  it('số lỗ 10 giữ trong 1..10; bỏ người khỏi buổi thì bỏ luôn các cặp của người đó', () => {
+    const l = addChap(addChap([], 'c', 'j', 0), 't', 'c', 99)
+    expect(l.map((x) => x.n)).toEqual([1, 10])
+    expect(setChapN(l, 0, 5)[0].n).toBe(5)
+    expect(setChapN(l, 0, -2)[0].n).toBe(1)
+    expect(pruneChap(l, ['c', 'j'])).toEqual([{ from: 'c', to: 'j', n: 1 }])
   })
 })
 describe('bỏ thành viên', () => {
