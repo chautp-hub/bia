@@ -36,6 +36,8 @@ export interface Backend {
   createSession(code: string, s: NewSession): Promise<string>
   mutateSession(code: string, id: string, fn: (s: Session) => Session): Promise<void>
   deleteSession(code: string, id: string): Promise<void>
+  /** Khôi phục một buổi từ file sao lưu, giữ mã buổi. Người khôi phục thành người tạo buổi (luật chỉ cho tạo buổi của mình). */
+  restoreSession(code: string, s: Session): Promise<void>
 }
 
 const sixDigits = () => String(Math.floor(100000 + Math.random() * 900000))
@@ -152,6 +154,13 @@ const firebaseBackend: Backend = {
   async deleteSession(code, id) {
     await deleteDoc(sessionRef(code, id))
   },
+  async restoreSession(code, s) {
+    const uid = await firebaseUid()
+    const { creator: _c, ...rest } = strip(s)
+    void _c
+    const creator = me()
+    await setDoc(sessionRef(code, s.id), { ...rest, club: code, createdBy: uid, ...(creator ? { creator } : {}), updatedAt: Date.now() })
+  },
 }
 
 /* ---------- Trên máy này (không có Firebase) ---------- */
@@ -222,6 +231,14 @@ const localBackend: Backend = {
     delete d.sessions[`${code}/${id}`]
     write(d)
   },
+  async restoreSession(code, s) {
+    const d = read()
+    const { creator: _c, ...rest } = s
+    void _c
+    const creator = me()
+    d.sessions[`${code}/${s.id}`] = { ...rest, club: code, createdBy: 'local', ...(creator ? { creator } : {}), updatedAt: Date.now() }
+    write(d)
+  },
 }
 
 /* ---------- Đang lưu: khoá màn hình tới khi ghi xong ---------- */
@@ -267,6 +284,7 @@ export const backend: Backend = {
   createSession: (code, s) => track(() => raw.createSession(code, s)),
   mutateSession: (code, id, fn) => track(() => raw.mutateSession(code, id, fn)),
   deleteSession: (code, id) => track(() => raw.deleteSession(code, id)),
+  restoreSession: (code, s) => track(() => raw.restoreSession(code, s)),
 }
 
 /* ---------- Hook ---------- */

@@ -1,8 +1,123 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { backend, newId } from '../data/store'
 import type { Club, Session } from '../data/types'
+import { backupFileName, makeBackup, parseBackup, planRestore, type Backup, type RestorePlan } from '../lib/backup'
 import { clubTotals, memberInUse, newMember } from '../lib/bia'
+import { today } from '../lib/dates'
 import { Avatar, Card, inputCls, Row, Section } from '../ui'
+
+/**
+ * Sao lưu (Backup): tải file JSON gồm thông tin nhóm, thành viên và mọi buổi chơi.
+ * Khôi phục (Restore): chọn file JSON; chỉ thêm buổi và thành viên còn thiếu, không ghi đè cái đang có.
+ */
+function BackupSection({ club, sessions }: { club: Club; sessions: Session[] }) {
+  const file = useRef<HTMLInputElement>(null)
+  const [pending, setPending] = useState<{ b: Backup; plan: RestorePlan } | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const download = () => {
+    const blob = new Blob([JSON.stringify(makeBackup(club, sessions), null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = backupFileName(club, today())
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setMsg({ ok: true, text: `Đã tạo file sao lưu: ${sessions.length} buổi, ${club.members.length} thành viên.` })
+  }
+
+  const pick = async (f: File | undefined) => {
+    setMsg(null)
+    setPending(null)
+    if (!f) return
+    try {
+      const b = parseBackup(await f.text())
+      setPending({ b, plan: planRestore(b, club, sessions) })
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message })
+    }
+  }
+
+  const restore = async () => {
+    if (!pending) return
+    const { plan } = pending
+    setBusy(true)
+    setMsg(null)
+    let ok = 0
+    const failed: string[] = []
+    try {
+      if (plan.members.length) {
+        await backend.mutateClub(club.id, (c) => ({ ...c, members: [...c.members, ...plan.members.filter((m) => !c.members.some((x) => x.id === m.id))] }))
+      }
+      for (const s of plan.sessions) {
+        try {
+          await backend.restoreSession(club.id, s)
+          ok++
+        } catch {
+          failed.push(s.title)
+        }
+      }
+      setMsg({
+        ok: !failed.length,
+        text: `Đã khôi phục ${ok} buổi${plan.members.length ? `, ${plan.members.length} thành viên` : ''}.${failed.length ? ` Không ghi được ${failed.length} buổi: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''}.` : ''}`,
+      })
+    } catch (e) {
+      setMsg({ ok: false, text: `Không khôi phục được: ${(e as Error).message}` })
+    }
+    setPending(null)
+    setBusy(false)
+    if (file.current) file.current.value = ''
+  }
+
+  const nothing = pending && !pending.plan.sessions.length && !pending.plan.members.length
+  return (
+    <Section title="Sao lưu dữ liệu" right="chỉ chủ nhóm">
+      <Card className="flex flex-col gap-3 p-4">
+        <p className="m-0 text-[0.8235rem] text-muted">Backup tải về một file JSON gồm thành viên và mọi buổi chơi của nhóm. Restore đọc file đó: chỉ thêm buổi và thành viên còn thiếu, không ghi đè dữ liệu đang có.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="btn-secondary" onClick={download} disabled={busy}>
+            Backup
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => file.current?.click()} disabled={busy}>
+            Restore
+          </button>
+        </div>
+        <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+        {pending && (
+          <div className="flex flex-col gap-2.5 rounded-lg bg-paper p-3 text-[0.8235rem]">
+            <span>
+              File của nhóm <b>{pending.b.club.name}</b> (mã {pending.b.club.id}), sao lưu lúc {new Date(pending.b.exportedAt).toLocaleString('vi-VN')}: {pending.b.sessions.length} buổi, {pending.b.club.members.length} thành viên.
+            </span>
+            {pending.plan.otherClub && <span className="text-amber-ink">File này của nhóm khác: các buổi sẽ được thêm vào nhóm đang mở.</span>}
+            <span className="font-semibold">
+              {nothing ? 'Nhóm đã có đủ dữ liệu trong file, không có gì để thêm.' : `Sẽ thêm ${pending.plan.sessions.length} buổi, ${pending.plan.members.length} thành viên.`}
+              {pending.plan.skipped ? ` ${pending.plan.skipped} buổi đã có giữ nguyên.` : ''}
+            </span>
+            {!nothing && <span className="text-muted">Buổi khôi phục ghi bạn là người tạo buổi.</span>}
+            <div className="flex gap-2">
+              <button type="button" className="btn-secondary flex-1" onClick={() => setPending(null)} disabled={busy}>
+                Huỷ
+              </button>
+              {!nothing && (
+                <button type="button" className="btn-primary flex-1" onClick={() => void restore()} disabled={busy}>
+                  {busy ? 'Đang khôi phục…' : 'Khôi phục'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {msg && (
+          <p role="status" className={`m-0 text-[0.8235rem] ${msg.ok ? 'text-go' : 'text-danger'}`}>
+            {msg.text}
+          </p>
+        )}
+      </Card>
+    </Section>
+  )
+}
 
 /** Thành viên nhóm: ai cũng xem; chủ nhóm sửa tên nhóm, thêm, sửa, bỏ người. */
 export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: boolean; sessions: Session[] }) {
@@ -19,6 +134,14 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
 
   return (
     <>
+        <Section title="Mời vào nhóm">
+          <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
+            <span>
+              Gửi mã <b className="text-ink">{club.id}</b> hoặc bấm nút mã mời ở trên để chép link. Ai có mã là xem và ghi được các buổi chơi của nhóm.
+            </span>
+          </Card>
+        </Section>
+
       <p className="m-0 px-0.5 text-[0.8235rem] text-muted">{isAdmin ? 'Bạn là chủ nhóm: sửa tên nhóm, thêm, sửa, bỏ thành viên.' : `${club.ownerName ? `Chủ nhóm: ${club.ownerName}. ` : ''}Chỉ chủ nhóm sửa được tên nhóm và danh sách thành viên.`}</p>
 
         {isAdmin && (
@@ -136,13 +259,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
           {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
         </Section>
 
-        <Section title="Mời vào nhóm">
-          <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
-            <span>
-              Gửi mã <b className="text-ink">{club.id}</b> hoặc bấm nút mã mời ở trên để chép link. Ai có mã là xem và ghi được các buổi chơi của nhóm.
-            </span>
-          </Card>
-        </Section>
+        {isAdmin && <BackupSection club={club} sessions={sessions} />}
     </>
   )
 }
