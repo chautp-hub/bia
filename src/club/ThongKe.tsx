@@ -9,17 +9,18 @@ type Range = 'month' | '3m' | 'all'
 const money = (v: number) => (v >= 1000 ? `${Math.round(v / 1000).toLocaleString('vi-VN')}k` : `${v}đ`)
 const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`.replace('-', '−'))
 
-type Col = { h: string; v: (p: PersonStat) => number; sign?: boolean; strong?: boolean }
+/** `w`: độ rộng cột khác mặc định, cho tiêu đề dài mà vẫn nằm trên một dòng. */
+type Col = { h: string; v: (p: PersonStat) => number; sign?: boolean; strong?: boolean; w?: string }
 
 /** Bảng từng người: tên (và số ván) rồi các cột số; cột `strong` tô xanh / cam theo dấu. */
 function PeopleTable({ rows, cols, name }: { rows: [string, PersonStat][]; cols: Col[]; name: (id: string) => { name: string } }) {
-  const cell = 'w-[2.65rem] shrink-0 text-right'
+  const cell = (c: Col) => `${c.w ?? 'w-[2.5rem]'} shrink-0 text-right`
   return (
     <Card className="overflow-hidden">
       <div className="flex items-end gap-1.5 border-b border-hairline px-3 py-2 text-[0.6471rem] leading-tight font-semibold text-muted">
-        <span className="flex-1">Người chơi</span>
+        <span className="flex-1 whitespace-nowrap">Người chơi</span>
         {cols.map((c) => (
-          <span key={c.h} className={cell}>
+          <span key={c.h} className={`${cell(c)} whitespace-nowrap`}>
             {c.h}
           </span>
         ))}
@@ -34,7 +35,7 @@ function PeopleTable({ rows, cols, name }: { rows: [string, PersonStat][]; cols:
             const v = c.v(p)
             const tone = !c.strong ? '' : v > 0 ? 'font-bold text-go' : v < 0 ? 'font-bold text-amber-ink' : 'font-bold text-muted'
             return (
-              <span key={c.h} className={`${cell} text-[0.8824rem] tabular-nums ${tone}`}>
+              <span key={c.h} className={`${cell(c)} text-[0.8824rem] tabular-nums ${tone}`}>
                 {c.sign ? signed(v) : v}
               </span>
             )
@@ -98,12 +99,12 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
                 { h: 'Lá chơi', v: (p) => p.balance, sign: true },
                 { h: 'Lá bàn', v: (p) => p.feeLa, sign: true },
                 { h: 'Tổng', v: total, sign: true, strong: true },
-                { h: 'Đã thanh toán', v: (p) => p.settledLa, sign: true },
+                { h: 'Thanh toán', v: (p) => p.settledLa, sign: true, w: 'w-[3.5rem]' },
                 { h: 'Còn lại', v: (p) => total(p) - p.settledLa, sign: true, strong: true },
               ]}
             />
             <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
-              Tổng = lá chơi + lá bàn. Đã thanh toán: các buổi đã kết thúc và đã đánh dấu trả (âm) hoặc nhận (dương). Còn lại = tổng − đã thanh toán, gồm cả buổi đang chơi. Tiền bàn góp tiền mặt không nằm trong bảng này.
+              Tổng = lá chơi + lá bàn. Thanh toán: lá ở các buổi đã kết thúc và đã đánh dấu trả (âm) hoặc nhận (dương). Còn lại = tổng − thanh toán, gồm cả buổi đang chơi. Tiền bàn góp tiền mặt không nằm trong bảng này.
             </p>
           </Section>        </>
       )}
