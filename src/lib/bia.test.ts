@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa, otherWinner } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -667,5 +667,17 @@ describe('tính lá chấp khi ghi ván', () => {
     expect(tidyChap(order, res(1, 1, { c: 0, r: 1 }), rules).t.chap).toBeUndefined()
     expect(tidyChap(order, res(2, 2, { c: 1, r: 2 }), rules).t.chap).toEqual({ c: 1, r: 2 })
     expect(tidyChap(order, res(2, 0, { c: 1, r: 2 }), rules).t.chap).toBeUndefined()
+  })
+})
+
+describe('mỗi ván chỉ một người thắng', () => {
+  const order = ['a', 'b', 'c']
+  const draft = { a: { n: 0, m: false, c: 0, r: 0 }, b: { n: null, m: false, c: 0, r: 0 }, c: { n: 0, m: false, c: 0, r: 0 } }
+  it('đã có người 0 lá thì người khác không được nhập 0', () => {
+    expect(otherWinner(order, draft, 'b')).toBe('a')
+    expect(otherWinner(order, { ...draft, c: { ...draft.c, n: 2 } }, 'a')).toBeUndefined()
+  })
+  it('hai người 0 lá thì không lưu được ván', () => {
+    expect(checkDraft(order, { ...draft, b: { ...draft.b, n: 3 } }, RULES, (id) => id)).toBe('Chỉ được một người còn 0 lá.')
   })
 })

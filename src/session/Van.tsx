@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useOwnsSession } from '../data/account'
 import { updateGroup } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
-import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, withChapLa } from '../lib/bia'
+import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, otherWinner, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, withChapLa } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 import { GameList } from './GameList'
 
@@ -18,6 +18,8 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const [rawDraft, setDraft] = useState<Record<string, DraftResult> | null>(null)
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  /** Báo ngay dưới dòng người vừa định nhập 0 lá khi đã có người thắng. */
+  const [warn, setWarn] = useState<{ id: string; text: string } | null>(null)
   /** Đang sửa ván đã lưu nào (null: đang nhập ván đang chơi) và kết quả lúc mở form để biết máy khác có sửa chen không. */
   const [editing, setEditing] = useState<{ i: number; before: string } | null>(null)
   const own = useOwnsSession(s)
@@ -30,6 +32,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const trules = tgame.rules ?? withChapLa(s.rules)
   const close = () => {
     setDraft(null)
+    setWarn(null)
     setEditing(null)
   }
   const startEdit = (i: number) => {
@@ -85,6 +88,16 @@ export function Van({ s, g }: { s: Session; g: Group }) {
         <Card className="overflow-hidden">
           {order.map((id, i) => {
             const r = draft[id]
+            const ow = otherWinner(order, draft, id)
+            // Mỗi ván chỉ một người thắng: đã có người 0 lá thì người khác không nhập 0 được.
+            const setN = (n: number | null) => {
+              if (n === 0 && ow) {
+                setWarn({ id, text: `${name(ow)} đã thắng (0 lá). Mỗi ván chỉ một người thắng: muốn đổi người thắng thì sửa số lá của ${name(ow)} trước.` })
+                return
+              }
+              setWarn(null)
+              set(id, setCards(r, n, rules))
+            }
             return (
               <div key={id} className="border-b border-hairline px-4 py-3 last:border-b-0">
                 <div className="mb-2.5 flex items-center gap-2.5">
@@ -110,9 +123,9 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                     Số lá còn
                     {r.m ? (
                       // Móm: bắt đầu từ số lá chia, chỉ bấm tăng thêm (không giảm dưới số lá chia).
-                      <Stepper compact label={`số lá còn của ${name(id)}`} value={r.n} min={rules.cards} max={MAX_MOM_CARDS} onChange={(n) => set(id, setCards(r, n, rules))} />
+                      <Stepper compact label={`số lá còn của ${name(id)}`} value={r.n} min={rules.cards} max={MAX_MOM_CARDS} onChange={setN} />
                     ) : (
-                      <Stepper compact typed label={`số lá còn của ${name(id)}`} value={r.n} max={rules.cards} onChange={(n) => set(id, setCards(r, n, rules))} />
+                      <Stepper compact typed label={`số lá còn của ${name(id)}`} value={r.n} min={ow ? 1 : 0} max={rules.cards} onChange={setN} />
                     )}
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
@@ -129,6 +142,11 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                     </fieldset>
                   </div>
                 </div>
+                {warn?.id === id && (
+                  <p role="alert" className="m-0 mt-2 text-[0.7647rem] font-semibold text-danger">
+                    {warn.text}
+                  </p>
+                )}
                 {(() => {
                   const sp = chapSplit(order, draft, rules, id)
                   if (!sp || sp.minC === sp.maxC) return null

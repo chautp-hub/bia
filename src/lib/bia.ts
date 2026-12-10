@@ -244,6 +244,11 @@ export function toggleMom(r: DraftResult, rules: Rules): DraftResult {
   return r.m ? { ...rest, m: false, n: r.n != null && r.n < rules.cards ? r.n : null } : { ...rest, m: true, n: rules.cards, c: 0, r: 0 }
 }
 
+/** Người khác `id` đã nhập 0 lá (đã thắng). Mỗi ván chỉ một người thắng nên `id` không được nhập 0 nữa. */
+export function otherWinner(order: string[], draft: Record<string, DraftResult>, id: string): string | undefined {
+  return order.find((x) => x !== id && draft[x]?.n === 0)
+}
+
 /** Lỗi đầu tiên khiến chưa lưu được ván, hoặc null nếu hợp lệ. */
 export function checkDraft(order: string[], draft: Record<string, DraftResult>, rules: Rules, nameOf: (id: string) => string): string | null {
   const missing = order.filter((id) => draft[id]?.n == null)
