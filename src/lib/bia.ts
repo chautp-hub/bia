@@ -472,10 +472,12 @@ export function topWinners(s: Session): string[] {
 }
 
 /**
- * Chia tiền bàn cho người có chơi: đều nhau, hoặc theo số ván. Làm tròn tới 1.000đ
- * (số lẻ thì tới 1đ), tổng các phần luôn đúng bằng tiền bàn. Chia không đều được thì
- * phần dư do người thắng nhiều nhất buổi trả (hoà thì lần lượt chia nhau);
- * buổi chưa ai thắng thì theo cách dư lớn nhất.
+ * Chia tiền bàn cho người có chơi: đều nhau, hoặc theo số ván. Đơn vị là 1.000đ (số lẻ thì 1đ),
+ * quy ra lá thì là 1 lá. Mỗi người trả phần chia làm tròn tới đơn vị gần nhất, tổng luôn đúng bằng tiền bàn:
+ * - Làm tròn xong còn dư (thiếu tiền) thì người thắng nhiều nhất buổi trả thêm 1 đơn vị, dư hơn nữa thì
+ *   lần lượt người thắng nhì, ba...
+ * - Làm tròn xong bị thừa thì người thua nhiều nhất được bớt 1 đơn vị, thừa hơn nữa thì lần lượt người thua nhì, ba...
+ * `extra` là phần trả thêm (dương) hoặc được bớt (âm) so với phần làm tròn.
  */
 export function feeSplit(s: Session, forceUnit?: number): { shares: Record<string, number>; extra: Record<string, number> } {
   const fee = s.fee
@@ -489,21 +491,27 @@ export function feeSplit(s: Session, forceUnit?: number): { shares: Record<strin
   const byGames = fee.split === 'games' && ids.some((id) => games[id] > 0)
   const weight = (id: string) => (byGames ? (games[id] ?? 0) : 1)
   const total = ids.reduce((n, id) => n + weight(id), 0)
-  const exact = ids.map((id) => ({ id, v: (units * weight(id)) / total }))
-  const base = exact.map((x) => ({ ...x, n: Math.floor(x.v) }))
-  let left = units - base.reduce((n, x) => n + x.n, 0)
-  const byRest = [...base].sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v)))
-  const top = topWinners(s).filter((id) => ids.includes(id))
-  const takers = top.length ? byRest.filter((x) => top.includes(x.id)) : byRest
+  const bal = playBalance(s)
+  const rows = ids.map((id) => {
+    const v = (units * weight(id)) / total
+    return { id, v, n: Math.round(v), w: weight(id), b: bal[id] ?? 0 }
+  })
+  let diff = units - rows.reduce((n, x) => n + x.n, 0)
   const extra: Record<string, number> = {}
-  for (let i = 0; left > 0; i++, left--) {
-    const x = takers[i % takers.length]
-    x.n++
-    extra[x.id] = (extra[x.id] ?? 0) + unit
+  // Người được chọn trước: dư thì thắng nhiều nhất trước, thừa thì thua nhiều nhất trước; bằng nhau thì theo phần lẻ.
+  const order = rows
+    .filter((x) => x.w > 0)
+    .sort((a, b) => (diff > 0 ? b.b - a.b || b.v - b.n - (a.v - a.n) : a.b - b.b || a.v - a.n - (b.v - b.n)))
+  for (let i = 0; diff !== 0 && order.length; i++) {
+    const x = order[i % order.length]
+    const d = diff > 0 ? 1 : -1
+    if (x.n + d < 0) continue
+    x.n += d
+    diff -= d
+    extra[x.id] = (extra[x.id] ?? 0) + d * unit
   }
-  return { shares: Object.fromEntries(base.map((x) => [x.id, x.n * unit])), extra }
+  return { shares: Object.fromEntries(rows.map((x) => [x.id, x.n * unit])), extra }
 }
-
 export function feeShares(s: Session, forceUnit?: number): Record<string, number> {
   return feeSplit(s, forceUnit).shares
 }
