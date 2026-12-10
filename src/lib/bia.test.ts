@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -504,6 +504,18 @@ describe('tiền bàn', () => {
   })
   it('chia theo số ván: Tùng, Hải 3 ván, Long 2 ván, Minh 1 ván', () => {
     expect(feeShares(mk({ amount: 180000, payer: null, split: 'games' }))).toEqual({ t: 60000, h: 60000, l: 40000, m: 20000 })
+  })
+  it('bỏ chọn người không góp: phần của họ chia cho người còn lại', () => {
+    const s = mk({ amount: 180000, payer: null, split: 'equal', skip: ['m'] })
+    expect(feePeople(s).sort()).toEqual(['h', 'l', 'm', 't'])
+    expect(feeShares(s)).toEqual({ t: 60000, h: 60000, l: 60000 })
+    expect(feeShares(mk({ amount: 140000, payer: null, split: 'games', skip: ['l'] }))).toEqual({ t: 60000, h: 60000, m: 20000 })
+  })
+  it('người trả quán không góp thì nhận lại cả tiền bàn', () => {
+    const s = mk({ amount: 180000, payer: 'm', split: 'equal', skip: ['m'] })
+    expect(feeMoney(s)).toEqual({ t: -60000, h: -60000, l: -60000, m: 180000 })
+    const la = { ...mk({ amount: 180000, payer: 'm', split: 'equal', mode: 'la', skip: ['m'] }), rate: 10000 }
+    expect(feeLa(la)).toEqual({ t: -6, h: -6, l: -6, m: 18 })
   })
   it('người trả tiền bàn được nhận lại phần người khác; ai có tiền bàn cũng phải thanh toán', () => {
     const s = mk({ amount: 180000, payer: 'm', split: 'games' })
