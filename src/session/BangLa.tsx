@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useOwnsSession } from '../data/account'
 import { updateSession } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
@@ -8,13 +8,38 @@ import { MoneyInput } from './RulesForm'
 
 type Who = (id: string) => Pick<Player, 'name' | 'color'>
 
-/** Phần lá và tiền một người phải trả / được nhận, ví dụ "phải trả 4 lá · 50.000đ tiền bàn". */
-export function owesText(la: number, money: number) {
-  if (!la && !money) return 'không phải trả gì'
+/** Số lá / tiền in đậm: phải trả thì đỏ, được nhận thì xanh. */
+function Amt({ v, children }: { v: number; children: ReactNode }) {
+  return <b className={`font-bold ${v < 0 ? 'text-suit' : 'text-go'}`}>{children}</b>
+}
+
+/**
+ * Phần lá và tiền một người phải trả / được nhận, ví dụ "phải trả **4 lá** · **50.000đ** tiền bàn".
+ * Số in đậm, đỏ khi phải trả, xanh khi được nhận. `extra` nối thêm sau (ví dụ "2 buổi").
+ */
+export function Owes({ la, money, extra }: { la: number; money: number; extra?: string }) {
+  const tail = extra ? ` · ${extra}` : ''
+  if (!la && !money) return <span className="text-[0.8235rem] text-muted">không phải trả gì{tail}</span>
+  const laPart = la ? <Amt v={la}>{Math.abs(la)} lá</Amt> : null
+  const moneyPart = money ? <><Amt v={money}>{formatMoney(money)}</Amt> tiền bàn</> : null
   // Lá và tiền ngược chiều nhau thì ghi rõ từng phần.
-  if (la && money && Math.sign(la) !== Math.sign(money)) return `${la < 0 ? 'trả' : 'nhận'} ${Math.abs(la)} lá · ${money < 0 ? 'trả' : 'nhận'} ${formatMoney(money)} tiền bàn`
-  const parts = [la ? `${Math.abs(la)} lá` : '', money ? `${formatMoney(money)} tiền bàn` : ''].filter(Boolean)
-  return `${la < 0 || (!la && money < 0) ? 'phải trả' : 'được nhận'} ${parts.join(' · ')}`
+  const split = la && money && Math.sign(la) !== Math.sign(money)
+  return (
+    <span className="text-[0.8235rem] text-muted">
+      {split ? (
+        <>
+          {la < 0 ? 'trả' : 'nhận'} {laPart} · {money < 0 ? 'trả' : 'nhận'} {moneyPart}
+        </>
+      ) : (
+        <>
+          {la < 0 || (!la && money < 0) ? 'phải trả' : 'được nhận'} {laPart}
+          {laPart && moneyPart ? ' · ' : ''}
+          {moneyPart}
+        </>
+      )}
+      {tail}
+    </span>
+  )
 }
 
 /** Chữ trên nút: trả, nhận, hoặc "xong" khi vừa nhận lá vừa trả tiền (hay ngược lại). */
@@ -229,7 +254,7 @@ function ThanhToan({ s, p, own }: { s: Session; p: Who; own: boolean }) {
             <Avatar p={p(id)} size={28} />
             <span className="flex flex-1 flex-col">
               <span className="text-[0.8824rem] font-medium">{p(id).name}</span>
-              <span className="text-[0.7059rem] text-muted">{owesText(pay.balance[id], pay.money[id])}</span>
+              <Owes la={pay.balance[id]} money={pay.money[id]} />
             </span>
             <PaidButton
               ok={pay.paid.has(id)}

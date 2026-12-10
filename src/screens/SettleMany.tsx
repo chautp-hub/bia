@@ -5,7 +5,7 @@ import { updateSession, useSessions } from '../data/store'
 import type { Club, Session } from '../data/types'
 import { accountantMoves, combinePay, formatMoney, payStatus, setPaid } from '../lib/bia'
 import { viDate } from '../lib/dates'
-import { owesText, PaidButton, payVerb, PersonSelect } from '../session/BangLa'
+import { Owes, PaidButton, payVerb, PersonSelect } from '../session/BangLa'
 import { Avatar, Card, Empty, Row, Section } from '../ui'
 import { ClubLoader, FeltHeader } from './ClubParts'
 
@@ -113,9 +113,7 @@ function Body({ club }: { club: Club }) {
                           <Avatar p={who(id)} size={28} />
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="text-[0.8824rem] font-medium">{who(id).name}</span>
-                            <span className="text-[0.7059rem] text-muted">
-                              {owesText(la, money)} · {n} buổi
-                            </span>
+                            <Owes la={la} money={money} extra={`${n} buổi`} />
                           </span>
                           <PaidButton ok={done} verb={payVerb(la, money)} disabled={!canMark(id)} onClick={() => busy || void mark(id)} />
                         </Row>
