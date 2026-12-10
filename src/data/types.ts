@@ -119,6 +119,8 @@ export interface Session {
   fee?: TableFee
   /** Quy đổi: 1 lá bằng bao nhiêu đồng. Không có hoặc 0 là chưa quy đổi. */
   rate?: number
+  /** Chơi giấy: số lá cuối cùng của từng người (dương thắng, âm thua), cộng thêm vào các ván Live. Không có ai thì coi như 0. */
+  paper?: Record<string, number>
   /** Kế toán buổi chơi: người thu lá của người âm và trả cho người dương. */
   accountant?: string | null
   createdBy: string

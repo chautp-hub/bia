@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useOwnsSession } from '../data/account'
 import { updateSession } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
-import { accountantMoves, currentGame, feeInLa, feeLa, feeShares, formatMoney, payStatus, togglePaid, totals } from '../lib/bia'
+import { accountantMoves, currentGame, feeInLa, feeLa, feeShares, feeSplit, formatMoney, paperOf, payStatus, playBalance, togglePaid, totals } from '../lib/bia'
 import { Avatar, Balance, Card, Empty, Field, Row, Section, Segmented, Title } from '../ui'
 import { MoneyInput } from './RulesForm'
 
@@ -70,6 +70,7 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
   const la = feeLa(s)
   const ids = Object.keys(shares)
   const totalLa = inLa ? Math.round(fee.amount / rate) : 0
+  const extra = Object.entries((inLa ? feeSplit({ ...s, fee: { ...fee, amount: totalLa } }, 1) : feeSplit(s)).extra)
 
   return (
     <Section title="Tiền bàn" right={fee.amount ? formatMoney(fee.amount) + (inLa ? ` = ${totalLa} lá` : '') : 'chưa nhập'}>
@@ -134,7 +135,12 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
           ))}
         </Card>
       )}
-      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại phần góp.</p>}
+      {fee.amount > 0 && extra.length > 0 && (
+        <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
+          Không chia đều được nên phần lẻ tính cho người thắng nhiều nhất buổi:{' '}
+          {extra.map(([id, v]) => `${p(id).name} trả thêm ${inLa ? `${v} lá` : formatMoney(v)}`).join(', ')}.
+        </p>
+      )}      {fee.amount > 0 && !fee.payer && <p className="m-0 px-0.5 text-[0.7647rem] text-amber-ink">Chọn người đã trả tiền bàn để biết ai nhận lại phần góp.</p>}
       {err && <p className="m-0 text-[0.8235rem] text-danger">Không lưu được: {err}</p>}
     </Section>
   )
@@ -286,8 +292,10 @@ function EndSession({ s }: { s: Session }) {
 /** Tab Kết quả của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
 export function BangLa({ s, g }: { s: Session; g: Group }) {
   const own = useOwnsSession(s)
-  const { balance, wins, moms, games, played } = totals(g, s.rules)
-  if (!played)
+  const { wins, moms, games, played } = totals(g, s.rules)
+  const balance = playBalance(s)
+  const paper = paperOf(s)
+  if (!played && !Object.keys(paper).length)
     return (
       <>
         <Empty title="Chưa có ván nào">Kết thúc ván 1 để bắt đầu cộng lá.</Empty>
@@ -296,8 +304,8 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
     )
   const la = feeLa(s)
   const withFee = Object.keys(la).length > 0
-  const total = (id: string) => balance[id] + (la[id] ?? 0)
-  const ids = g.players.map((p) => p.id).filter((id) => games[id]).sort((a, b) => total(b) - total(a))
+  const total = (id: string) => (balance[id] ?? 0) + (la[id] ?? 0)
+  const ids = g.players.map((p) => p.id).filter((id) => games[id] || paper[id]).sort((a, b) => total(b) - total(a))
   const p = (id: string) => g.players.find((x) => x.id === id) ?? { id, name: '?', color: '#888' }
   const resting = new Set(s.ended ? [] : g.players.map((x) => x.id).filter((id) => !currentGame(g).order.includes(id)))
   const acc = s.accountant ? g.players.find((x) => x.id === s.accountant) : undefined
@@ -333,18 +341,19 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
                 <span className="text-[0.7059rem] text-muted">
                   chơi {games[id]}/{played} ván · thắng {wins[id]}
                   {moms[id] ? ` · móm ${moms[id]} lần` : ''}
+                  {paper[id] ? <span className="whitespace-nowrap"> · giấy {signed(paper[id])}</span> : ''}
                 </span>
               </span>
               {withFee ? (
                 <>
-                  <span className={`${col} text-[0.8824rem] text-muted`}>{signed(balance[id])}</span>
+                  <span className={`${col} text-[0.8824rem] text-muted`}>{signed(balance[id] ?? 0)}</span>
                   <span className={`${col} text-[0.8824rem] text-muted`}>{signed(la[id] ?? 0)}</span>
                   <span className={col}>
                     <Balance v={total(id)} />
                   </span>
                 </>
               ) : (
-                <Balance v={balance[id]} />
+                <Balance v={balance[id] ?? 0} />
               )}
             </Row>
           ))}

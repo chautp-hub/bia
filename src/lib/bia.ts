@@ -309,6 +309,14 @@ export function clubTotals(sessions: Session[]): Record<string, MemberStat> {
         }
       }
     }
+    for (const [id, v] of Object.entries(paperOf(s))) {
+      const m = (out[id] ??= { balance: 0, wins: 0, moms: 0, sessions: 0 })
+      m.balance += v
+      if (!seen.has(id)) {
+        seen.add(id)
+        m.sessions++
+      }
+    }
   }
   return out
 }
@@ -369,9 +377,14 @@ export function clubStats(sessions: Session[], since = ''): ClubStats {
         p.wins += t.wins[id] ?? 0
         p.moms += t.moms[id] ?? 0
         p.balance += t.balance[id] ?? 0
-        if (t.balance[id] > 0 && (!out.best || t.balance[id] > out.best.la)) out.best = { id, la: t.balance[id], date: s.date }
       }
     }
+    for (const [id, v] of Object.entries(paperOf(s))) {
+      const p = (out.people[id] ??= newStat())
+      p.balance += v
+      if (!s.groups.some((g) => totals(g, s.rules).games[id])) p.sessions++
+    }
+    for (const [id, v] of Object.entries(playBalance(s))) if (v > 0 && (!out.best || v > out.best.la)) out.best = { id, la: v, date: s.date }
     const la = feeLa(s)
     for (const id in la) (out.people[id] ??= newStat()).feeLa += la[id]
     if (s.ended) {
@@ -409,6 +422,17 @@ export function totals(group: Group, rules: Rules) {
   return { balance, wins, moms, games, played }
 }
 
+/** Kết quả chơi giấy của buổi (chỉ người khác 0); chưa nhập thì rỗng. */
+export const paperOf = (s: Session): Record<string, number> => Object.fromEntries(Object.entries(s.paper ?? {}).filter(([, v]) => v))
+
+/** Lá thắng thua của buổi: các ván Live cộng bảng chơi giấy (chưa tính lá bàn). */
+export function playBalance(s: Session): Record<string, number> {
+  const bal: Record<string, number> = {}
+  for (const g of s.groups) for (const [k, v] of Object.entries(totals(g, s.rules).balance)) bal[k] = (bal[k] ?? 0) + v
+  for (const [k, v] of Object.entries(paperOf(s))) bal[k] = (bal[k] ?? 0) + v
+  return bal
+}
+
 export interface Transfer {
   from: string
   to: string
@@ -440,28 +464,48 @@ function gamesOf(s: Session): Record<string, number> {
   return out
 }
 
+/** Người thắng nhiều lá nhất buổi (lá chơi Live và giấy, chưa tính lá bàn); hoà thì có nhiều người, không ai dương thì rỗng. */
+export function topWinners(s: Session): string[] {
+  const bal = playBalance(s)
+  const best = Math.max(0, ...Object.values(bal))
+  return best > 0 ? Object.keys(bal).filter((id) => bal[id] === best) : []
+}
+
 /**
  * Chia tiền bàn cho người có chơi: đều nhau, hoặc theo số ván. Làm tròn tới 1.000đ
- * (số lẻ thì tới 1đ) theo cách dư lớn nhất, nên tổng các phần luôn đúng bằng tiền bàn.
+ * (số lẻ thì tới 1đ), tổng các phần luôn đúng bằng tiền bàn. Chia không đều được thì
+ * phần dư do người thắng nhiều nhất buổi trả (hoà thì lần lượt chia nhau);
+ * buổi chưa ai thắng thì theo cách dư lớn nhất.
  */
-export function feeShares(s: Session, forceUnit?: number): Record<string, number> {
+export function feeSplit(s: Session, forceUnit?: number): { shares: Record<string, number>; extra: Record<string, number> } {
   const fee = s.fee
   const games = gamesOf(s)
-  const ids = Object.keys(games).filter((id) => games[id] > 0)
-  if (!fee || fee.amount <= 0 || !ids.length) return {}
+  const paper = paperOf(s)
+  const ids = [...new Set([...Object.keys(games).filter((id) => games[id] > 0), ...Object.keys(paper)])]
+  if (!fee || fee.amount <= 0 || !ids.length) return { shares: {}, extra: {} }
   const unit = forceUnit ?? (fee.amount % 1000 === 0 ? 1000 : 1)
   const units = fee.amount / unit
-  const weight = (id: string) => (fee.split === 'games' ? games[id] : 1)
+  // Theo số ván mà chỉ chơi giấy (không có ván Live) thì chia đều.
+  const byGames = fee.split === 'games' && ids.some((id) => games[id] > 0)
+  const weight = (id: string) => (byGames ? (games[id] ?? 0) : 1)
   const total = ids.reduce((n, id) => n + weight(id), 0)
   const exact = ids.map((id) => ({ id, v: (units * weight(id)) / total }))
   const base = exact.map((x) => ({ ...x, n: Math.floor(x.v) }))
   let left = units - base.reduce((n, x) => n + x.n, 0)
-  for (const x of [...base].sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v)))) {
-    if (left <= 0) break
+  const byRest = [...base].sort((a, b) => b.v - Math.floor(b.v) - (a.v - Math.floor(a.v)))
+  const top = topWinners(s).filter((id) => ids.includes(id))
+  const takers = top.length ? byRest.filter((x) => top.includes(x.id)) : byRest
+  const extra: Record<string, number> = {}
+  for (let i = 0; left > 0; i++, left--) {
+    const x = takers[i % takers.length]
     x.n++
-    left--
+    extra[x.id] = (extra[x.id] ?? 0) + unit
   }
-  return Object.fromEntries(base.map((x) => [x.id, x.n * unit]))
+  return { shares: Object.fromEntries(base.map((x) => [x.id, x.n * unit])), extra }
+}
+
+export function feeShares(s: Session, forceUnit?: number): Record<string, number> {
+  return feeSplit(s, forceUnit).shares
 }
 
 /** Tiền bàn có đang quy ra lá không (chọn "Quy ra lá" và đã đặt quy đổi). */
@@ -500,7 +544,7 @@ export function feeMoney(s: Session): Record<string, number> {
  */
 export function payStatus(s: Session) {
   const balance: Record<string, number> = {}
-  for (const g of s.groups) for (const [k, v] of Object.entries(totals(g, s.rules).balance)) balance[k] = (balance[k] ?? 0) + v
+  for (const [k, v] of Object.entries(playBalance(s))) balance[k] = (balance[k] ?? 0) + v
   for (const [k, v] of Object.entries(feeLa(s))) balance[k] = (balance[k] ?? 0) + v
   const money = feeMoney(s)
   for (const k of Object.keys(money)) balance[k] ??= 0
