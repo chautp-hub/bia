@@ -102,7 +102,31 @@ export interface Club {
   ownerName?: string
   /** Luật mặc định của nhóm: buổi mới tự lấy theo, trong buổi vẫn sửa riêng được. */
   defaults?: ClubDefaults
+  /** Tài khoản bị chủ nhóm xoá khỏi nhóm: không vào lại bằng mã mời được. */
+  blocked?: string[]
+  /** Thành viên đã có ít nhất một tài khoản chọn "tôi là người này" (để người sau biết). */
+  claimed?: string[]
   updatedAt: number
+}
+
+/**
+ * Một tài khoản (máy) đã vào nhóm bằng mã mời: `clubs/{mã}/joins/{uid}`. Chỉ chủ nhóm và chính tài khoản đó đọc được.
+ * `member` là thành viên mà tài khoản này chọn "tôi là người này"; null là chưa chọn. Chọn rồi chỉ chủ nhóm đổi được.
+ */
+export interface Join {
+  uid: string
+  /** Đã đăng nhập Google. */
+  google: boolean
+  /** Tên tài khoản Google (nếu có). */
+  gname?: string
+  /** Loại máy, ví dụ "iPhone", "Android". */
+  device: string
+  joinedAt: number
+  /** Lần mở nhóm gần nhất. */
+  seenAt: number
+  member: string | null
+  /** Bị chủ nhóm xoá khỏi nhóm lúc nào (đang bị chặn). */
+  removedAt?: number
 }
 
 /** Tiền bàn của buổi, tính bằng đồng (riêng với lá). */

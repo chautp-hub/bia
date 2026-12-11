@@ -5,6 +5,9 @@ rules_version = '2';
 // Ai có mã mời (đăng nhập ẩn danh là đủ) thì đọc được nhóm và tự thêm mình vào uids; từ đó xem được các buổi.
 // Tạo buổi cần đăng nhập Google; mỗi buổi chỉ người tạo được sửa, chơi, thanh toán, kết thúc, xoá.
 // Chỉ quản trị (admins) sửa tên nhóm và danh sách thành viên. Không ai liệt kê được các nhóm.
+// Người đã vào nhóm: clubs/{mã}/joins/{uid} (loại máy, Google, đã chọn là thành viên nào). Chỉ chủ nhóm và chính người đó đọc.
+// Người đã vào tự chọn "tôi là ai" một lần (có thể tự thêm tên mình vào danh sách); đổi lại thì nhờ chủ nhóm.
+// Chủ nhóm xoá một tài khoản thì tài khoản đó bị chặn (blocked), không vào lại bằng mã mời được.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -15,6 +18,7 @@ service cloud.firestore {
       function isAdmin() { return signedIn() && request.auth.uid in resource.data.admins; }
       function onlyAddsSelf() {
         return signedIn()
+          && !(request.auth.uid in resource.data.get('blocked', []))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uids'])
           && request.resource.data.uids.toSet().difference(resource.data.uids.toSet()) == [request.auth.uid].toSet()
           && resource.data.uids.toSet().difference(request.resource.data.uids.toSet()).size() == 0;
@@ -27,6 +31,8 @@ service cloud.firestore {
           && d.admins is list && d.admins.size() >= 1 && d.admins.size() <= 10
           && d.uids is list && d.uids.size() <= 300
           && (!('ownerName' in d) || (d.ownerName is string && d.ownerName.size() <= 100))
+          && (!('blocked' in d) || (d.blocked is list && d.blocked.size() <= 300))
+          && (!('claimed' in d) || (d.claimed is list && d.claimed.size() <= 60))
           && (!('defaults' in d) || validDefaults(d.defaults));
       }
       // Luật mặc định của nhóm: buổi mới lấy theo.
@@ -49,12 +55,77 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.admins == [request.auth.uid]
         && request.resource.data.uids == [request.auth.uid];
+      // Người đã vào nhóm chọn "tôi là ai": chỉ thêm được đúng một thành viên vào cuối danh sách (tự thêm tên mình)
+      // và đánh dấu một thành viên là đã có người chọn.
+      // Phải đi cùng việc máy đó chọn tên (joins/{uid}.member từ null thành đúng tên được thêm / đánh dấu) trong cùng một lần ghi.
+      function selfClaims() {
+        let d = request.resource.data;
+        let old = resource.data.members;
+        let before = resource.data.get('claimed', []);
+        let after = d.get('claimed', []);
+        let joinPath = /databases/$(database)/documents/clubs/$(code)/joins/$(request.auth.uid);
+        let chosen = getAfter(joinPath).data.member;
+        return signedIn() && request.auth.uid in resource.data.uids
+          && exists(joinPath) && get(joinPath).data.member == null
+          && chosen is string
+          && (d.members == old || d.members[d.members.size() - 1].id == chosen)
+          && after.toSet().difference(before.toSet()).hasOnly([chosen])
+          && validClub()
+          && d.diff(resource.data).affectedKeys().hasOnly(['members', 'claimed', 'updatedAt'])
+          && (d.members == old
+            || (d.members.size() == old.size() + 1 && d.members[0:old.size()] == old
+              && d.members[old.size()].keys().hasOnly(['id', 'name', 'color'])
+              && d.members[old.size()].id is string && d.members[old.size()].id.size() <= 40
+              && d.members[old.size()].name is string && d.members[old.size()].name.size() >= 1 && d.members[old.size()].name.size() <= 40
+              && d.members[old.size()].color is string && d.members[old.size()].color.size() <= 20))
+          && after.toSet().hasAll(before)
+          && after.toSet().difference(before.toSet()).size() <= 1;
+      }
+
+      // Chủ nhóm sửa nhóm; được bớt người khỏi uids (xoá khỏi nhóm) nhưng không thêm, không bớt chủ nhóm.
       allow update: if (isAdmin()
           && validClub()
           && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.uids == resource.data.uids)
-        || onlyAddsSelf();
+          && resource.data.uids.toSet().hasAll(request.resource.data.uids)
+          && request.resource.data.uids.toSet().hasAll(request.resource.data.admins))
+        || onlyAddsSelf()
+        || selfClaims();
       allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+      match /joins/{uid} {
+        function club() { return get(/databases/$(database)/documents/clubs/$(code)).data; }
+        function admin() { return signedIn() && request.auth.uid in club().admins; }
+        function self() { return signedIn() && request.auth.uid == uid; }
+        function validJoin() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['uid', 'google', 'gname', 'device', 'joinedAt', 'seenAt', 'member', 'removedAt'])
+            && d.keys().hasAll(['uid', 'google', 'device', 'joinedAt', 'seenAt', 'member'])
+            && d.uid == uid
+            && d.google is bool
+            && (!('gname' in d) || (d.gname is string && d.gname.size() <= 100))
+            && d.device is string && d.device.size() <= 40
+            && d.joinedAt is int && d.seenAt is int
+            && (d.member == null || (d.member is string && d.member.size() <= 40))
+            && (!('removedAt' in d) || d.removedAt is int);
+        }
+
+        allow read: if self() || admin();
+        // Chính máy đó ghi khi vào nhóm: chưa chọn là ai, đúng trạng thái Google của tài khoản.
+        allow create: if self() && request.auth.uid in club().uids && validJoin()
+          && request.resource.data.member == null
+          && !('removedAt' in request.resource.data)
+          && request.resource.data.google == google();
+        // Chính máy đó: cập nhật loại máy, Google, lần mở; chọn là ai một lần (khi đang chưa chọn).
+        // Chủ nhóm: đổi thành viên đã chọn, đánh dấu đã xoá / bỏ chặn.
+        allow update: if validJoin() && (
+          (self() && request.auth.uid in club().uids
+            && request.resource.data.google == google()
+            && request.resource.data.joinedAt == resource.data.joinedAt
+            && request.resource.data.get('removedAt', null) == resource.data.get('removedAt', null)
+            && (request.resource.data.member == resource.data.member || resource.data.member == null))
+          || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['member', 'removedAt'])));
+        allow delete: if admin();
+      }
 
       match /sessions/{id} {
         function club() { return get(/databases/$(database)/documents/clubs/$(code)).data; }

@@ -4,7 +4,7 @@
  * GitHub Actions chạy file này cho mọi PR.
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, runTransaction, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import type { DraftResult, Rules, Session } from '../src/data/types'
@@ -212,5 +212,90 @@ describe('buổi chơi', () => {
     // Mở lại rồi mới sửa.
     await assertSucceeds(setDoc(ref, session('admin', { groups: [g], ended: false })))
     await assertSucceeds(setDoc(ref, session('admin', { groups: [played], ended: false, paper: { t: 5, h: -5 } })))
+  })
+})
+
+describe('người vào nhóm bằng mã mời', () => {
+  /** Tài khoản ẩn danh (chỉ có mã mời), giống trên điện thoại thật. */
+  const anon = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous', identities: {} } }).firestore()
+  const join = (uid: string, extra: object = {}) => ({ uid, google: false, device: 'iPhone', joinedAt: 1, seenAt: 1, member: null, ...extra })
+  const enter = async (uid: string) => {
+    await updateDoc(doc(anon(uid), 'clubs', CODE), { uids: arrayUnion(uid) })
+    await setDoc(doc(anon(uid), 'clubs', CODE, 'joins', uid), join(uid))
+  }
+
+  it('vào nhóm thì tự ghi thông tin máy mình; không ghi hộ người khác, không tự chọn sẵn', async () => {
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1')))
+    await updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') })
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k2'), join('k2')))
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1', { member: 'm1' })))
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1', { google: true })))
+    await assertSucceeds(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1')))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { seenAt: 5, device: 'Android' }))
+  })
+
+  it('chỉ chủ nhóm và chính người đó đọc được thông tin máy', async () => {
+    await enter('k1')
+    await enter('k2')
+    await assertSucceeds(getDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1')))
+    await assertFails(getDoc(doc(anon('k2'), 'clubs', CODE, 'joins', 'k1')))
+    await assertFails(getDocs(collection(anon('k2'), 'clubs', CODE, 'joins')))
+    await assertSucceeds(getDocs(collection(db('admin'), 'clubs', CODE, 'joins')))
+  })
+
+  it('chọn "tôi là ai" một lần; chọn nhầm thì chỉ chủ nhóm đổi được', async () => {
+    await enter('k1')
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: 'm1' }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: 'm2' }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: null }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k1'), { member: null }))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: 'm2' }))
+    // Chủ nhóm chỉ sửa thành viên đã chọn và trạng thái xoá, không sửa thông tin máy.
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k1'), { device: 'Khác' }))
+  })
+
+  it('tự thêm tên mình: chỉ khi đồng thời chọn đúng tên đó cho máy mình, thêm đúng một người vào cuối danh sách', async () => {
+    await enter('k1')
+    const m1 = club('admin').members
+    const me = { id: 'k1x', name: 'Hùng Béo', color: '#123' }
+    const claim = (club: object, member: string) => {
+      const f = anon('k1')
+      const b = writeBatch(f)
+      b.update(doc(f, 'clubs', CODE), club)
+      b.update(doc(f, 'clubs', CODE, 'joins', 'k1'), { member })
+      return b.commit()
+    }
+    // Thêm người mà không chọn là mình: bị chặn.
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me], claimed: ['k1x'] }))
+    // Thêm một người nhưng chọn tên khác, thêm hai người, tên rỗng, sửa tên nhóm: bị chặn.
+    await assertFails(claim({ members: [...m1, me], claimed: ['k1x'] }, 'm1'))
+    await assertFails(claim({ members: [...m1, me, { ...me, id: 'k1y' }], claimed: ['k1x'] }, 'k1x'))
+    await assertFails(claim({ members: [...m1, { ...me, name: '' }], claimed: ['k1x'] }, 'k1x'))
+    await assertFails(claim({ members: [...m1, me], claimed: ['k1x'], name: 'Đổi tên nhóm' }, 'k1x'))
+    await assertFails(claim({ members: [me], claimed: ['k1x'] }, 'k1x'))
+    await assertSucceeds(claim({ members: [...m1, me], claimed: ['k1x'] }, 'k1x'))
+    // Đã chọn rồi thì không tự chọn / đánh dấu thêm được nữa.
+    await assertFails(claim({ claimed: ['k1x', 'm1'] }, 'm1'))
+    // Máy khác chọn một thành viên có sẵn.
+    await enter('k2')
+    const f2 = anon('k2')
+    const b = writeBatch(f2)
+    b.update(doc(f2, 'clubs', CODE), { claimed: ['k1x', 'm1'] })
+    b.update(doc(f2, 'clubs', CODE, 'joins', 'k2'), { member: 'm1' })
+    await assertSucceeds(b.commit())
+  })
+
+  it('chủ nhóm xoá thì tài khoản bị chặn, không tự vào lại được; bỏ chặn thì vào lại được', async () => {
+    await enter('k1')
+    await assertFails(updateDoc(doc(anon('k2'), 'clubs', CODE), { blocked: ['k1'] }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { uids: ['admin'], blocked: ['k1'] }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k1'), { removedAt: 9 }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') }))
+    await assertFails(getDoc(doc(anon('k1'), 'clubs', CODE, 'sessions', 's1')))
+    // Không xoá được chủ nhóm, không thêm người vào uids thay họ.
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { uids: [] }))
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { uids: ['admin', 'k5'] }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { blocked: [] }))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') }))
   })
 })

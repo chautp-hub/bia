@@ -6,6 +6,7 @@ import { backupFileName, makeBackup, parseBackup, planRestore, type Backup, type
 import { clubTotals, memberInUse, newMember } from '../lib/bia'
 import { today } from '../lib/dates'
 import { Avatar, Card, inputCls, Row, Section } from '../ui'
+import { JoinsSection, MeCard, useNguoiVaoNhom } from './NguoiVaoNhom'
 
 /**
  * Sao lưu (Backup): tải file JSON gồm thông tin nhóm, thành viên và mọi buổi chơi.
@@ -122,6 +123,7 @@ function BackupSection({ club, sessions }: { club: Club; sessions: Session[] }) 
 
 /** Thành viên nhóm: ai cũng xem; chủ nhóm sửa tên nhóm, thêm, sửa, bỏ người. */
 export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: boolean; sessions: Session[] }) {
+  const me = useNguoiVaoNhom()
   const [add, setAdd] = useState('')
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [clubName, setClubName] = useState<string | null>(null)
@@ -135,6 +137,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
 
   return (
     <>
+        <MeCard club={club} join={me.join} onChoose={me.choose} />
         <Section title="Mời vào nhóm">
           <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
             <span>
@@ -263,6 +266,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
           {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
         </Section>
 
+        {isAdmin && <JoinsSection club={club} myUid={me.uid} />}
         {isAdmin && <BackupSection club={club} sessions={sessions} />}
     </>
   )
