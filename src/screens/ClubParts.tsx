@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { useClub, useUid } from '../data/store'
 import type { Club } from '../data/types'
+import { useScreen } from '../navHistory'
 import { Empty } from '../ui'
 
 /** Nhớ tab đang xem ở trang nhóm (trong phiên trình duyệt) để các trang con quay lại đúng tab đó. */
@@ -69,14 +70,28 @@ export function InviteButton({ code }: { code: string }) {
 
 /** Đầu trang mặt nỉ của các màn trong nhóm. */
 /** `lead`: hình nhỏ đứng trước tên (ví dụ bi của thành viên). */
-export function FeltHeader({ back, title, sub, code, lead, children }: { back?: { to: string; label: string }; title: string; sub?: ReactNode; code?: string; lead?: ReactNode; children?: ReactNode }) {
+/**
+ * Nút quay lại ở góc trái luôn về màn ngay trước đó (lùi lịch sử, kèm tên màn đó).
+ * Mở thẳng bằng link, chưa có màn trước trong app, thì về `back`: màn cha mặc định (ví dụ tab nhóm vừa xem).
+ */
+export function FeltHeader({ back: parent, title, sub, code, lead, children }: { back?: { to: string; label: string }; title: string; sub?: ReactNode; code?: string; lead?: ReactNode; children?: ReactNode }) {
+  const nav = useNavigate()
+  const prev = useScreen(title)
+  const back = parent ? (prev ?? parent) : undefined
+  const goBack = (e: { preventDefault: () => void }) => {
+    if (prev) {
+      e.preventDefault()
+      void nav(-1)
+    }
+  }
   return (
     <>
       <header className="felt px-5 pt-[max(env(safe-area-inset-top),1.1765rem)] pb-3.5 text-white">
         <div className="flex min-h-7 items-center justify-between gap-2 text-[0.7647rem] text-[#b3cfbf]">
           {back ? (
             // Link quay lại: chữ to, sáng và gạch chân để dễ nhận ra là bấm được.
-            <Link to={back.to} className="hit flex min-w-0 items-center gap-1 text-[0.9412rem] font-medium text-[#e6f2ea]">
+            // Về màn cha (không có màn trước): thay màn này trong lịch sử, để màn cha không coi màn này là "màn trước" của nó.
+            <Link to={back.to} replace={!prev} onClick={goBack} className="hit flex min-w-0 items-center gap-1 text-[0.9412rem] font-medium text-[#e6f2ea]">
               <span aria-hidden="true" className="text-[1.2rem] leading-none">‹</span>
               <span className="truncate underline decoration-[#e6f2ea]/70 underline-offset-[3px]">{back.label}</span>
             </Link>

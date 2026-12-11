@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { AccountPill } from '../AccountCard'
 import { useAccount } from '../data/account'
 import { recentClubs, useUid } from '../data/store'
+import { useScreen } from '../navHistory'
 import { ClubCard, useClubSummaries } from './ClubCard'
 import { InstallRow } from '../InstallGuide'
 import { firebaseEnabled } from '../lib/firebase'
@@ -36,6 +37,8 @@ export function Home() {
   const acc = useAccount()
   const uid = useUid()
   const sums = useClubSummaries(recent)
+  // Ghi Trang chủ vào lịch sử để màn sau quay lại đúng tên "Các nhóm".
+  useScreen('Các nhóm')
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
