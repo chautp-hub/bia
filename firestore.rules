@@ -14,6 +14,43 @@ service cloud.firestore {
     // Tài khoản có gắn Google (ẩn danh rồi đăng nhập Google vẫn giữ uid cũ).
     function google() { return signedIn() && 'google.com' in request.auth.token.firebase.identities; }
 
+    // Thông báo đẩy: users/{uid} là cài đặt (công tắc từng loại, nhắc nợ mấy ngày/lần), users/{uid}/devices/{máy}
+    // là địa chỉ nhận của từng máy. Chỉ chính tài khoản Google đó đọc, ghi. Máy chủ (Cloud Functions) đọc để gửi
+    // và ghi lastDebt (ngày nhắc nợ gần nhất), app không được sửa trường này.
+    match /users/{uid} {
+      function self() { return signedIn() && request.auth.uid == uid; }
+      function validPrefs(p) {
+        return p is map
+          && p.keys().hasOnly(['newSession', 'added', 'ended', 'paid', 'accountant', 'debt', 'newMember', 'rules'])
+          && (!('newSession' in p) || p.newSession is bool)
+          && (!('added' in p) || p.added is bool)
+          && (!('ended' in p) || p.ended is bool)
+          && (!('paid' in p) || p.paid is bool)
+          && (!('accountant' in p) || p.accountant is bool)
+          && (!('debt' in p) || p.debt is bool)
+          && (!('newMember' in p) || p.newMember is bool)
+          && (!('rules' in p) || p.rules is bool);
+      }
+      function validUser() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['prefs', 'debtEvery', 'lastDebt'])
+          && (!('prefs' in d) || validPrefs(d.prefs))
+          && (!('debtEvery' in d) || d.debtEvery in [1, 3, 7])
+          && d.get('lastDebt', null) == (resource == null ? null : resource.data.get('lastDebt', null));
+      }
+      allow read, delete: if self();
+      allow create, update: if self() && google() && validUser();
+
+      match /devices/{dev} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid && google()
+          && request.resource.data.keys().hasOnly(['token', 'device', 'at'])
+          && request.resource.data.token is string && request.resource.data.token.size() <= 4096
+          && request.resource.data.device is string && request.resource.data.device.size() <= 40
+          && request.resource.data.at is int;
+      }
+    }
+
     match /clubs/{code} {
       function isAdmin() { return signedIn() && request.auth.uid in resource.data.admins; }
       function onlyAddsSelf() {

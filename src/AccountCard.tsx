@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { inAppBrowser, signInGoogle, signOutGoogle, useAccount } from './data/account'
+import { Link } from 'react-router'
+import { firebaseEnabled } from './lib/firebase'
 import { Card } from './ui'
 
 function GoogleMark() {
@@ -99,6 +101,11 @@ export function AccountPill() {
       {open && <button type="button" aria-label="Đóng" className="fixed inset-0 z-10 cursor-default bg-transparent" onClick={() => setOpen(false)} />}
       {open && (
         <Card className="absolute top-10 left-0 z-20 overflow-hidden p-0">
+          {firebaseEnabled && (
+            <Link to="/thong-bao" className="flex w-full items-center gap-2 border-b border-hairline px-4 py-2.5 text-left text-[0.8824rem] font-medium whitespace-nowrap text-ink no-underline" onClick={() => setOpen(false)}>
+              Thông báo
+            </Link>
+          )}
           <button type="button" className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[0.8824rem] font-medium whitespace-nowrap text-danger" onClick={() => void signOutGoogle()}>
             Đăng xuất
           </button>

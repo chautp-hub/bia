@@ -6,6 +6,7 @@ import { recentClubs, useUid } from '../data/store'
 import { useScreen } from '../navHistory'
 import { ClubCard, useClubSummaries } from './ClubCard'
 import { InstallRow } from '../InstallGuide'
+import { NotifyCard } from './ThongBao'
 import { firebaseEnabled } from '../lib/firebase'
 import { Avatar, Empty, inputCls, PlayingCard, Section } from '../ui'
 
@@ -56,6 +57,7 @@ export function Home() {
       </header>
       <div className="rail" />
       <main className="flex flex-col gap-5 px-5 pt-5 pb-10">
+        <NotifyCard />
         <Section title="Vào nhóm bằng mã mời">
           <form
             className="flex gap-2"

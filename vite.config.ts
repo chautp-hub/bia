@@ -11,7 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       // Trang đăng nhập của Firebase (/__/auth/...) phải đi thẳng tới máy chủ, không được service worker trả index.html.
-      workbox: { navigateFallbackDenylist: [/^\/__\//] },
+      // push-sw.js: hiện thông báo đẩy và mở đúng trang khi bấm vào (xem public/push-sw.js).
+      workbox: { navigateFallbackDenylist: [/^\/__\//], importScripts: ['/push-sw.js'] },
       manifest: {
         name: 'Sổ tay Bi-a',
         // Tên dưới biểu tượng trên màn hình chính (đủ ngắn, không bị cắt).
