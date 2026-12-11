@@ -58,8 +58,7 @@ function Body({ club }: { club: Club }) {
         {tab === 'bang-la' ? (
           <BangLa s={session} g={group} />
         ) : tab === 'giay' ? (
-          // Đổi bảng đã lưu (máy khác lưu) thì nạp lại ô nhập.
-          <Giay key={JSON.stringify(session.paper ?? {})} s={session} g={group} />
+          <Giay key={group.id} s={session} g={group} club={club} />
         ) : tab === 'ban' ? (
           <Nhom s={session} g={group} club={club} />
         ) : (

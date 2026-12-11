@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, memberDetail, memberDebt, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, memberDetail, memberDebt, paperTables, paperCount, putPaperTable, dropPaperTable, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -432,6 +432,8 @@ describe('bỏ thành viên', () => {
   it('có số chơi giấy, trả quán, làm kế toán hay đã thanh toán thì không bỏ được', () => {
     expect(memberInUse([{ ...s, paper: { x: -3, t: 3 } }], 'x')).toBe(true)
     expect(memberInUse([{ ...s, paper: { x: 0 } }], 'x')).toBe(false)
+    // Có tên trong một bảng giấy (dù số 0) cũng là đã dùng.
+    expect(memberInUse([{ ...s, papers: [{ id: 'a', players: ['x', 't'], values: {}, at: 1 }] }], 'x')).toBe(true)
     expect(memberInUse([{ ...s, fee: { amount: 100000, payer: 'x', split: 'equal' } }], 'x')).toBe(true)
     expect(memberInUse([{ ...s, accountant: 'x' }], 'x')).toBe(true)
     expect(memberInUse([{ ...s, paid: ['x'] }], 'x')).toBe(true)
@@ -730,5 +732,42 @@ describe('chi tiết thành viên', () => {
     expect(t).toMatchObject({ owe: -playBalance(s2).t, oweSessions: 1, since: '2026-11-05', days: 5, get: 0 })
     expect(memberDebt([s1, s2], 't', '2026-11-10').oweSessions).toBe(0)
     expect(memberDebt([s1, done2], 'h', '2026-11-10')).toMatchObject({ owe: 0, get: playBalance(s2).h, getSessions: 1 })
+  })
+})
+
+describe('chơi giấy nhiều bảng', () => {
+  const g0 = newGroup('A', 'Bàn', [P('c', 'Châu'), P('j', 'Jack'), P('p', 'Pang')])
+  const s: Session = { id: 's', club: '123456', title: 's', place: '', date: '2026-12-11', rules: RULES, groups: [g0], ended: false, createdBy: 'u', updatedAt: 0 }
+  const hung = P('h', 'Hùng')
+
+  it('buổi cũ chỉ có paper thì coi là một bảng, số giữ nguyên', () => {
+    const old = { ...s, paper: { c: 6, j: -2, p: -4, x: 0 } }
+    expect(paperTables(old)).toEqual([{ id: 'cu', players: ['c', 'j', 'p'], values: { c: 6, j: -2, p: -4 }, at: 0 }])
+    expect(paperOf(old)).toEqual({ c: 6, j: -2, p: -4 })
+    expect(paperTables(s)).toEqual([])
+  })
+
+  it('cộng dồn các bảng vào kết quả buổi, paper luôn là tổng', () => {
+    const old = { ...s, paper: { c: 6, j: -2, p: -4 } }
+    const s2 = putPaperTable(old, { id: 'b2', players: ['c', 'h'], values: { c: -3, h: 3, p: 9 }, at: 5 }, [hung])
+    // Số của người không có trong bảng (p) bị bỏ.
+    expect(s2.papers?.map((t) => t.values)).toEqual([{ c: 6, j: -2, p: -4 }, { c: -3, h: 3 }])
+    expect(s2.paper).toEqual({ c: 3, j: -2, p: -4, h: 3 })
+    expect(paperOf(s2)).toEqual(s2.paper)
+    expect(paperCount(s2)).toEqual({ c: 2, j: 1, p: 1, h: 1 })
+    expect(playBalance(s2)).toEqual({ c: 3, j: -2, p: -4, h: 3 })
+    // Hùng chưa vào buổi: được thêm vào danh sách người, không vào ván đang chơi.
+    expect(s2.groups[0].players.map((p) => p.id)).toEqual(['c', 'j', 'p', 'h'])
+    expect(currentGame(s2.groups[0]).order).toEqual(['c', 'j', 'p'])
+  })
+
+  it('sửa bảng thì thay đúng bảng đó, xoá bảng thì bỏ số của bảng', () => {
+    const s2 = putPaperTable(putPaperTable(s, { id: 'a', players: ['c', 'j'], values: { c: 2, j: -2 }, at: 1 }), { id: 'b', players: ['j', 'p'], values: { j: 5, p: -5 }, at: 2 })
+    const s3 = putPaperTable(s2, { id: 'a', players: ['c', 'p'], values: { c: 1, p: -1 }, at: 1 })
+    expect(s3.papers?.map((t) => t.id)).toEqual(['a', 'b'])
+    expect(s3.paper).toEqual({ c: 1, p: -6, j: 5 })
+    const s4 = dropPaperTable(s3, 'b')
+    expect(s4.paper).toEqual({ c: 1, p: -1 })
+    expect(dropPaperTable(s4, 'a')).toMatchObject({ papers: [], paper: {} })
   })
 })

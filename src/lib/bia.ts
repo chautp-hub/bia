@@ -1,4 +1,4 @@
-import type { Chap, DraftResult, Exempt, Game, Group, Player, Result, Rules, Session } from '../data/types'
+import type { Chap, DraftResult, Exempt, Game, Group, PaperTable, Player, Result, Rules, Session } from '../data/types'
 
 /**
  * Luật bi-a bài của nhóm. Mọi hàm ở đây là hàm thuần, có test trong bia.test.ts.
@@ -399,6 +399,7 @@ export function memberInUse(sessions: Session[], id: string): boolean {
     (s) =>
       s.groups.some((g) => hasPlayed(g, id)) ||
       !!paperOf(s)[id] ||
+      !!paperCount(s)[id] ||
       s.fee?.payer === id ||
       s.accountant === id ||
       (s.paid ?? []).includes(id),
@@ -560,8 +561,53 @@ export function totals(group: Group, rules: Rules) {
   return { balance, wins, moms, games, played }
 }
 
-/** Kết quả chơi giấy của buổi (chỉ người khác 0); chưa nhập thì rỗng. */
-export const paperOf = (s: Session): Record<string, number> => Object.fromEntries(Object.entries(s.paper ?? {}).filter(([, v]) => v))
+const nonZero = (x: Record<string, number>) => Object.fromEntries(Object.entries(x).filter(([, v]) => v))
+
+/** Các bảng chơi giấy của buổi. Buổi cũ chỉ có `paper` thì coi là một bảng (những người khác 0). */
+export function paperTables(s: Session): PaperTable[] {
+  if (s.papers) return s.papers
+  const old = nonZero(s.paper ?? {})
+  return Object.keys(old).length ? [{ id: 'cu', players: Object.keys(old), values: old, at: 0 }] : []
+}
+
+/** Cộng số lá các bảng giấy (chỉ người khác 0). */
+export function sumPaper(tables: PaperTable[]): Record<string, number> {
+  const sum: Record<string, number> = {}
+  for (const t of tables) for (const [k, v] of Object.entries(t.values)) sum[k] = (sum[k] ?? 0) + v
+  return nonZero(sum)
+}
+
+/** Kết quả chơi giấy của buổi: tổng mọi bảng (chỉ người khác 0); chưa nhập thì rỗng. */
+export const paperOf = (s: Session): Record<string, number> => sumPaper(paperTables(s))
+
+/** Mỗi người có tên trong bao nhiêu bảng giấy. */
+export function paperCount(s: Session): Record<string, number> {
+  const n: Record<string, number> = {}
+  for (const t of paperTables(s)) for (const id of t.players) n[id] = (n[id] ?? 0) + 1
+  return n
+}
+
+/** Ghi lại danh sách bảng giấy; `paper` luôn là tổng để app cũ và luật bảo mật vẫn đọc được. */
+const withTables = (s: Session, papers: PaperTable[]): Session => ({ ...s, papers, paper: sumPaper(papers) })
+
+/**
+ * Lưu một bảng giấy (thêm mới nếu chưa có id này, có rồi thì thay). Người được chọn mà chưa có trong buổi
+ * thì thêm vào danh sách người của buổi nhưng không vào ván đang chơi (coi như đang nghỉ).
+ */
+export function putPaperTable(s: Session, t: PaperTable, members: Player[] = []): Session {
+  const table: PaperTable = { ...t, values: nonZero(Object.fromEntries(t.players.map((id) => [id, t.values[id] ?? 0]))) }
+  const tables = paperTables(s)
+  const papers = tables.some((x) => x.id === t.id) ? tables.map((x) => (x.id === t.id ? table : x)) : [...tables, table]
+  const groups = s.groups.map((g, i) => {
+    if (i) return g
+    const add = members.filter((m) => t.players.includes(m.id) && !g.players.some((p) => p.id === m.id))
+    return add.length ? { ...g, players: [...g.players, ...add.map((m) => ({ id: m.id, name: m.name, color: m.color }))] } : g
+  })
+  return withTables({ ...s, groups }, papers)
+}
+
+/** Xoá một bảng giấy. */
+export const dropPaperTable = (s: Session, id: string): Session => withTables(s, paperTables(s).filter((x) => x.id !== id))
 
 /** Lá thắng thua của buổi: các ván Live cộng bảng chơi giấy (chưa tính lá bàn). */
 export function playBalance(s: Session): Record<string, number> {
