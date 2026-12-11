@@ -180,14 +180,18 @@ export function MeCard({ club, join, onChoose }: { club: Club; join: Join | null
   )
 }
 
+const p2 = (n: number) => String(n).padStart(2, '0')
+/** Giờ:phút theo giờ máy, vd. 20:15. */
+const hm = (d: Date) => `${p2(d.getHours())}:${p2(d.getMinutes())}`
+/** Ngày kèm giờ, vd. 11/12 20:15. */
 const day = (t: number) => {
   const d = new Date(t)
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)} ${hm(d)}`
 }
 function seen(t: number) {
   const d = new Date(t)
   const now = new Date()
-  if (d.toDateString() === now.toDateString()) return 'mở hôm nay'
+  if (d.toDateString() === now.toDateString()) return `mở hôm nay ${hm(d)}`
   return `mở ${day(t)}`
 }
 
