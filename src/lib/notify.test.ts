@@ -89,5 +89,9 @@ describe('nhắc nợ', () => {
     expect(debtDue(undefined, '2026-12-11', 3)).toBe(true)
     expect(debtDue('2026-12-09', '2026-12-11', 3)).toBe(false)
     expect(debtDue('2026-12-08', '2026-12-11', 3)).toBe(true)
+    // Đã nhắc lúc 9h hôm nay thì 12h, 15h vẫn nhắc tiếp; hôm sau thì chờ đủ số ngày.
+    expect(debtDue('2026-12-11', '2026-12-11', 3)).toBe(true)
+    expect(debtDue('2026-12-11', '2026-12-12', 3)).toBe(false)
+    expect(debtDue('2026-12-11', '2026-12-12', 1)).toBe(true)
   })
 })

@@ -3,7 +3,7 @@
  *
  * - Theo dõi thay đổi trên Firestore: buổi chơi, nhóm, người vào nhóm → tính "báo gì, cho ai" bằng
  *   ../../src/lib/notify.ts (dùng chung với app, có test) → gửi qua Firebase Cloud Messaging (miễn phí).
- * - 9h sáng mỗi ngày (giờ Việt Nam): nhắc nợ.
+ * - 9h, 12h, 15h mỗi ngày (giờ Việt Nam): nhắc nợ.
  * - Hàm "guiThu": người dùng bấm "Gửi thử" để kiểm tra máy mình nhận được chưa.
  *
  * Người nhận: tài khoản Google đã bật thông báo (users/{uid}/devices) và đã chọn "tôi là thành viên nào"
@@ -128,8 +128,11 @@ export const baoThanhVienMoi = onDocumentWritten('clubs/{code}/joins/{uid}', asy
 
 const todayVN = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
 
-/** 6: nhắc nợ lúc 9h sáng mỗi ngày; mỗi người nhắc theo số ngày đã chọn (mỗi ngày / 3 ngày / 7 ngày). */
-export const nhacNo = onSchedule({ schedule: '0 9 * * *', timeZone: 'Asia/Ho_Chi_Minh' }, async () => {
+/**
+ * 6: nhắc nợ 3 lần trong ngày (9h, 12h, 15h). Mỗi người nhắc theo số ngày đã chọn (mỗi ngày / 3 ngày / 7 ngày);
+ * đến ngày nhắc thì nhắc đủ cả 3 giờ trong ngày đó.
+ */
+export const nhacNo = onSchedule({ schedule: '0 9,12,15 * * *', timeZone: 'Asia/Ho_Chi_Minh' }, async () => {
   const today = todayVN()
   // Người đã bật thông báo trên ít nhất một máy (đọc từ các máy nhận, kể cả khi chưa có tài liệu cài đặt).
   const owners = [...new Set((await db.collectionGroup('devices').get()).docs.map((d) => d.ref.parent.parent!.id))]

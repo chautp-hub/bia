@@ -33,7 +33,7 @@ export const PUSH_GROUPS: { title: string; items: { kind: PushKind; label: strin
     items: [
       { kind: 'paid', label: 'Được đánh dấu đã trả / được trả' },
       { kind: 'accountant', label: 'Mình được chọn làm kế toán buổi' },
-      { kind: 'debt', label: 'Nhắc nợ', hint: `Còn nợ buổi đã kết thúc quá ${DEBT_AFTER_DAYS} ngày, nhắc lúc 9h sáng` },
+      { kind: 'debt', label: 'Nhắc nợ', hint: `Còn nợ buổi đã kết thúc quá ${DEBT_AFTER_DAYS} ngày, nhắc lúc 9h, 12h và 15h` },
     ],
   },
   {
@@ -217,9 +217,12 @@ export function debtPush(items: { club: Pick<Club, 'id' | 'name'>; debt: NonNull
   }
 }
 
-/** Đến lượt nhắc chưa: lần nhắc trước cách hôm nay ít nhất `every` ngày (tính theo ngày, giờ Việt Nam). */
+/**
+ * Đến lượt nhắc chưa (tính theo ngày, giờ Việt Nam): lần nhắc trước cách hôm nay ít nhất `every` ngày,
+ * hoặc đã nhắc ngay hôm nay (nhắc tiếp các giờ sau trong cùng ngày: 9h, 12h, 15h).
+ */
 export function debtDue(last: string | undefined, today: string, every: number): boolean {
-  if (!last) return true
+  if (!last || last === today) return true
   const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
   return day(today) - day(last) >= every
 }
