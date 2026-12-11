@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { signInGoogle } from '../data/account'
-import { disablePush, enablePush, pushLater, setPushLater, testPush, usePushSettings, usePushState, type PushState } from '../data/push'
+import { useEffect, useState } from 'react'
+import { signInGoogle, useAccount } from '../data/account'
+import { autoPush, disablePush, enablePush, testPush, usePushSettings, usePushState, type PushState } from '../data/push'
 import { InstallSheet } from '../InstallGuide'
 import { DEBT_EVERY, PUSH_GROUPS, type DebtEvery } from '../lib/notify'
 import { Card, Row, Section } from '../ui'
@@ -20,15 +20,6 @@ function blockedText(state: PushState): string | null {
     default:
       return null
   }
-}
-
-function BellIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-felt">
-      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9" />
-      <path d="M10 20a2.2 2.2 0 0 0 4 0" />
-    </svg>
-  )
 }
 
 /** Nút sửa lỗi theo trạng thái: cài app, đăng nhập. */
@@ -52,53 +43,11 @@ function FixButton({ state }: { state: PushState }) {
   return null
 }
 
-/** Thẻ "Nhận thông báo" ở Trang đầu: hiện khi máy này bật được mà chưa bật. */
-export function NotifyCard() {
-  const state = usePushState()
-  const [later, setLater] = useState(pushLater)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  if (state === 'off-app' || state === 'on' || state === 'unsupported' || later) return null
-  const blocked = blockedText(state)
-  const on = async () => {
-    setBusy(true)
-    setErr((await enablePush()) ?? '')
-    setBusy(false)
-  }
-  return (
-    <Card className="flex flex-col gap-3 p-4">
-      <div className="flex items-start gap-3">
-        <BellIcon />
-        <div className="flex min-w-0 flex-col">
-          <span className="font-semibold">Nhận thông báo</span>
-          <span className="text-[0.8235rem] text-muted">Buổi mới, kết quả buổi, ai đã trả, nhắc nợ… hiện cả khi app đang đóng.</span>
-        </div>
-      </div>
-      {blocked && <p className="m-0 rounded-lg bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">{blocked}</p>}
-      {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
-      <div className="flex gap-2">
-        <button
-          type="button"
-          className="btn-secondary w-32! shrink-0"
-          onClick={() => {
-            setPushLater()
-            setLater(true)
-          }}
-        >
-          Để sau
-        </button>
-        {state === 'ready' ? (
-          <button type="button" className="btn-primary flex-1" disabled={busy} onClick={() => void on()}>
-            {busy ? 'Đang bật…' : 'Bật thông báo'}
-          </button>
-        ) : (
-          <div className="flex flex-1 flex-col">
-            <FixButton state={state} />
-          </div>
-        )}
-      </div>
-    </Card>
-  )
+/** Tự bật thông báo khi mở app đã cài (xem autoPush). Gắn một lần ở gốc app. */
+export function AutoPush() {
+  const acc = useAccount()
+  useEffect(() => autoPush(!!acc?.google), [acc?.google])
+  return null
 }
 
 function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {

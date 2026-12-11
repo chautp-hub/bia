@@ -10,7 +10,7 @@ import { CreateClub } from './screens/CreateClub'
 import { Home } from './screens/Home'
 import { NewSession } from './screens/NewSession'
 import { SessionScreen } from './screens/SessionScreen'
-import { ThongBaoScreen } from './screens/ThongBao'
+import { AutoPush, ThongBaoScreen } from './screens/ThongBao'
 import { MemberScreen } from './screens/MemberScreen'
 import { SettleMany } from './screens/SettleMany'
 
@@ -31,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="*" element={<Home />} />
       </Routes>
       <SavingOverlay />
+      <AutoPush />
     </BrowserRouter>
   </StrictMode>,
 )

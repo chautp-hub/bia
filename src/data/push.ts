@@ -14,7 +14,8 @@ import { useAccount } from './account'
  */
 const VAPID = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined
 const DEVICE_KEY = 'bia.pushDevice'
-const LATER_KEY = 'bia.pushLater'
+/** Người dùng đã tự tắt thông báo trên máy này (trang Thông báo): không tự bật lại nữa. */
+const OFF_KEY = 'bia.pushOff'
 
 export type PushState =
   /** Chưa cấu hình (chạy thử trên máy, hoặc chưa có khoá VAPID): ẩn hẳn. */
@@ -67,21 +68,37 @@ export function usePushState(): PushState {
   )
 }
 
-/** "Để sau" trên thẻ Nhận thông báo: ẩn 14 ngày. */
-export function pushLater(): boolean {
+function turnedOff(): boolean {
   try {
-    return Date.now() - Number(localStorage.getItem(LATER_KEY) ?? 0) < 14 * 86_400_000
+    return localStorage.getItem(OFF_KEY) === '1'
   } catch {
     return false
   }
 }
-export function setPushLater() {
-  try {
-    localStorage.setItem(LATER_KEY, String(Date.now()))
-  } catch {
-    // Không lưu được thì lần sau hiện lại.
+
+const runningAsApp = () => currentEnv() === 'standalone'
+
+let autoStarted = false
+/**
+ * Mặc định bật thông báo cho máy đã cài app (tài khoản Google), không hỏi trong app. Chỉ khi người dùng tắt ở
+ * trang Thông báo thì thôi. Điện thoại vẫn bắt hỏi "Cho phép" một lần, và iPhone chỉ cho hỏi khi người dùng
+ * vừa chạm màn hình: nên hỏi ngay lần chạm đầu tiên trong app. Đã cho phép rồi thì bật luôn, không hỏi gì.
+ * Đang bật thì mỗi lần mở app làm mới địa chỉ nhận (địa chỉ có thể đổi theo thời gian).
+ */
+export function autoPush(google: boolean) {
+  if (autoStarted || !google || !runningAsApp() || turnedOff()) return
+  const state = baseState(google)
+  if (state !== 'ready' && state !== 'on') return
+  autoStarted = true
+  if (Notification.permission === 'granted') {
+    void enablePush()
+    return
   }
-  emit()
+  const onTap = () => {
+    document.removeEventListener('click', onTap, true)
+    void enablePush()
+  }
+  document.addEventListener('click', onTap, true)
 }
 
 /**
@@ -101,7 +118,7 @@ async function registration() {
 export async function enablePush(): Promise<string | null> {
   const uid = auth?.currentUser?.uid
   if (!app || !db || !uid || !VAPID) return 'Cần đăng nhập Google.'
-  const perm = await Notification.requestPermission()
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   emit()
   if (perm !== 'granted') return perm === 'denied' ? 'Điện thoại đang chặn thông báo của app.' : 'Chưa cho phép thông báo.'
   try {
@@ -110,6 +127,7 @@ export async function enablePush(): Promise<string | null> {
     // Không đọc trước (đọc cần mạng, máy đang mất kết nối thì báo lỗi): tạo tài liệu cài đặt rỗng nếu chưa có,
     // thiếu công tắc nào thì app và máy chủ dùng mặc định. Đã có thì giữ nguyên.
     localStorage.setItem(DEVICE_KEY, id)
+    localStorage.removeItem(OFF_KEY)
     await settle(setDoc(doc(db, 'users', uid), {}, { merge: true }))
     await settle(setDoc(doc(db, 'users', uid, 'devices', id), { token, device: deviceLabel(navigator.userAgent), at: Date.now() }))
     emit()
@@ -128,6 +146,7 @@ export async function disablePush() {
   if (app) await deleteToken(getMessaging(app)).catch(() => {})
   if (db && uid && id) await deleteDoc(doc(db, 'users', uid, 'devices', id)).catch(() => {})
   localStorage.removeItem(DEVICE_KEY)
+  localStorage.setItem(OFF_KEY, '1')
   emit()
 }
 
