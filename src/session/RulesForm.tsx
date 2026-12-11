@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Rules } from '../data/types'
-import { MAX_MUL, momMul } from '../lib/bia'
+import { MAX_MUL, MAX_WIN_BONUS, momMul } from '../lib/bia'
 import { Field, Segmented, Stepper } from '../ui'
 
 const digits = (s: string) => Number(s.replace(/\D/g, '').slice(0, 9)) || 0
@@ -76,6 +76,11 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
           </Field>
           <Field group label="Một cơ dọn bàn nhân mấy?">
             <Stepper label="hệ số dọn bàn" value={clear} min={1} max={MAX_MUL} onChange={(v) => onChange({ ...value, clearMul: v ?? 1 })} />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 items-end gap-3">
+          <Field group label="Thắng ván cộng mấy?">
+            <Stepper label="số lá cộng khi thắng ván" value={value.winBonus ?? 0} min={0} max={MAX_WIN_BONUS} onChange={(v) => onChange({ ...value, winBonus: v ?? 0 })} />
           </Field>
         </div>
         <p className="m-0 -mt-1.5 text-[0.7647rem] text-muted">

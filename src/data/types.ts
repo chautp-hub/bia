@@ -57,6 +57,8 @@ export interface Rules {
   momMul?: number
   /** Một cơ dọn bàn nhân mấy: người thắng dọn bàn thì số lá người thua nhân hệ số này. */
   clearMul?: number
+  /** Thắng ván cộng mấy lá (0 đến `MAX_WIN_BONUS`). Mới chỉ lưu, chưa dùng để tính lá. Không có thì là 0. */
+  winBonus?: number
   /** Ngoại lệ theo người chơi: `mom` thì móm không nhân hệ số móm, `clear` thì không nhân hệ số dọn bàn. */
   exempt?: Record<string, Exempt>
   /** Luật chấp: `from` chấp `to` `n` lỗ 10. Mỗi cặp người chỉ có một chiều. */

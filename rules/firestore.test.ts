@@ -73,6 +73,10 @@ describe('nhóm chơi', () => {
     await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, split: 'abc' } }))
     await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { ...ok.defaults.rules, momMul: 3, clearMul: 4 } } }))
     await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { ...ok.defaults.rules, momMul: 0 } } }))
+    // Thắng ván cộng mấy: 0 đến 20 lá.
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { ...ok.defaults.rules, winBonus: 2 } } }))
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { ...ok.defaults.rules, winBonus: -1 } } }))
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { defaults: { ...ok.defaults, rules: { ...ok.defaults.rules, winBonus: 21 } } }))
     await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
     await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), ok))
   })
