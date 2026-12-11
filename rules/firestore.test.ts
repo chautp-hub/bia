@@ -4,7 +4,7 @@
  * GitHub Actions chạy file này cho mọi PR.
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, runTransaction, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import type { DraftResult, Rules, Session } from '../src/data/types'
@@ -254,20 +254,33 @@ describe('người vào nhóm bằng mã mời', () => {
     await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k1'), { device: 'Khác' }))
   })
 
-  it('tự thêm tên mình: chỉ thêm đúng một người vào cuối danh sách, đánh dấu một người đã có người chọn', async () => {
+  it('tự thêm tên mình: chỉ khi đồng thời chọn đúng tên đó cho máy mình, thêm đúng một người vào cuối danh sách', async () => {
     await enter('k1')
     const m1 = club('admin').members
     const me = { id: 'k1x', name: 'Hùng Béo', color: '#123' }
-    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [me] }))
-    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me, { ...me, id: 'k1y' }] }))
-    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, { ...me, name: '' }] }))
-    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me], name: 'Đổi tên nhóm' }))
-    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me], claimed: ['k1x'] }))
-    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { claimed: ['k1x', 'a', 'b'] }))
-    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { claimed: [] }))
-    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { claimed: ['k1x', 'm1'] }))
-    // Người chưa vào nhóm thì không tự thêm được.
-    await assertFails(updateDoc(doc(anon('k9'), 'clubs', CODE), { claimed: ['k1x', 'm1', 'k9'] }))
+    const claim = (club: object, member: string) => {
+      const b = writeBatch(anon('k1'))
+      b.update(doc(anon('k1'), 'clubs', CODE), club)
+      b.update(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member })
+      return b.commit()
+    }
+    // Thêm người mà không chọn là mình: bị chặn.
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me], claimed: ['k1x'] }))
+    // Thêm một người nhưng chọn tên khác, thêm hai người, tên rỗng, sửa tên nhóm: bị chặn.
+    await assertFails(claim({ members: [...m1, me], claimed: ['k1x'] }, 'm1'))
+    await assertFails(claim({ members: [...m1, me, { ...me, id: 'k1y' }], claimed: ['k1x'] }, 'k1x'))
+    await assertFails(claim({ members: [...m1, { ...me, name: '' }], claimed: ['k1x'] }, 'k1x'))
+    await assertFails(claim({ members: [...m1, me], claimed: ['k1x'], name: 'Đổi tên nhóm' }, 'k1x'))
+    await assertFails(claim({ members: [me], claimed: ['k1x'] }, 'k1x'))
+    await assertSucceeds(claim({ members: [...m1, me], claimed: ['k1x'] }, 'k1x'))
+    // Đã chọn rồi thì không tự chọn / đánh dấu thêm được nữa.
+    await assertFails(claim({ claimed: ['k1x', 'm1'] }, 'm1'))
+    // Máy khác chọn một thành viên có sẵn.
+    await enter('k2')
+    const b = writeBatch(anon('k2'))
+    b.update(doc(anon('k2'), 'clubs', CODE), { claimed: ['k1x', 'm1'] })
+    b.update(doc(anon('k2'), 'clubs', CODE, 'joins', 'k2'), { member: 'm1' })
+    await assertSucceeds(b.commit())
   })
 
   it('chủ nhóm xoá thì tài khoản bị chặn, không tự vào lại được; bỏ chặn thì vào lại được', async () => {

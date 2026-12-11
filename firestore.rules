@@ -57,12 +57,19 @@ service cloud.firestore {
         && request.resource.data.uids == [request.auth.uid];
       // Người đã vào nhóm chọn "tôi là ai": chỉ thêm được đúng một thành viên vào cuối danh sách (tự thêm tên mình)
       // và đánh dấu một thành viên là đã có người chọn.
+      // Phải đi cùng việc máy đó chọn tên (joins/{uid}.member từ null thành đúng tên được thêm / đánh dấu) trong cùng một lần ghi.
       function selfClaims() {
         let d = request.resource.data;
         let old = resource.data.members;
         let before = resource.data.get('claimed', []);
         let after = d.get('claimed', []);
+        let joinPath = /databases/$(database)/documents/clubs/$(code)/joins/$(request.auth.uid);
+        let chosen = getAfter(joinPath).data.member;
         return signedIn() && request.auth.uid in resource.data.uids
+          && exists(joinPath) && get(joinPath).data.member == null
+          && chosen is string
+          && (d.members == old || d.members[d.members.size() - 1].id == chosen)
+          && after.toSet().difference(before.toSet()).hasOnly([chosen])
           && validClub()
           && d.diff(resource.data).affectedKeys().hasOnly(['members', 'claimed', 'updatedAt'])
           && (d.members == old
