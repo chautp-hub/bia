@@ -205,6 +205,8 @@ describe('buổi chơi', () => {
     const played = finishGame(g, { t: { n: 0, m: false, c: 0, r: 0 }, h: { n: 3, m: false, c: 0, r: 0 } }, { cards: 9, momFirst: true, momDouble: false })
     await assertFails(setDoc(ref, session('admin', { groups: [played], ended: true })))
     await assertFails(setDoc(ref, session('admin', { groups: [g], ended: true, paper: { t: 5, h: -5 } })))
+    // Bảng giấy cũng vậy, kể cả khi tổng không đổi (xoá một bảng toàn số 0).
+    await assertFails(setDoc(ref, session('admin', { groups: [g], ended: true, papers: [{ id: 'a', players: ['t', 'h'], values: {}, at: 1 }] })))
     // Vẫn thanh toán, sửa tiền bàn được khi buổi đã xong.
     await assertSucceeds(setDoc(ref, session('admin', { groups: [g], ended: true, paid: ['h'], fee: { amount: 100000, payer: 't', split: 'equal' } })))
     // Mở lại rồi mới sửa.

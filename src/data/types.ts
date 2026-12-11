@@ -118,6 +118,17 @@ export interface TableFee {
   skip?: string[]
 }
 
+/** Một bảng chơi giấy: vài người chơi riêng, ghi số lá cuối bảng; tổng các số bằng 0. */
+export interface PaperTable {
+  id: string
+  /** Người chơi bảng này (id thành viên), theo thứ tự chọn. */
+  players: string[]
+  /** Số lá cuối bảng, chỉ người khác 0. */
+  values: Record<string, number>
+  /** Lúc tạo bảng (ms); bảng chuyển từ dữ liệu cũ là 0. */
+  at: number
+}
+
 export interface Session {
   id: string
   /** Mã nhóm chơi. */
@@ -137,8 +148,11 @@ export interface Session {
   fee?: TableFee
   /** Quy đổi: 1 lá bằng bao nhiêu đồng. Không có hoặc 0 là chưa quy đổi. */
   rate?: number
-  /** Chơi giấy: số lá cuối cùng của từng người (dương thắng, âm thua), cộng thêm vào các ván Live. Không có ai thì coi như 0. */
+  /** Chơi giấy: tổng số lá của từng người qua mọi bảng giấy (dương thắng, âm thua), cộng thêm vào các ván Live.
+   * Có `papers` thì đây là tổng các bảng (vẫn ghi để app cũ đọc được); buổi cũ chỉ có trường này thì coi là một bảng. */
   paper?: Record<string, number>
+  /** Các bảng chơi giấy của buổi, theo thứ tự tạo. Buổi cũ không có. */
+  papers?: PaperTable[]
   /** Kế toán buổi chơi: người thu lá của người âm và trả cho người dương. */
   accountant?: string | null
   createdBy: string

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useOwnsSession } from '../data/account'
 import { updateSession } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
-import { accountantMoves, currentGame, feeInLa, feeLa, feePeople, feeShares, feeSplit, formatMoney, paperOf, payStatus, playBalance, togglePaid, totals } from '../lib/bia'
+import { accountantMoves, currentGame, feeInLa, feeLa, feePeople, feeShares, feeSplit, formatMoney, paperCount, paperOf, payStatus, playBalance, togglePaid, totals } from '../lib/bia'
 import { Avatar, Balance, Card, Empty, Field, Row, Section, Segmented, Title } from '../ui'
 import { MoneyInput } from './RulesForm'
 
@@ -360,6 +360,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
   const { wins, moms, games, played } = totals(g, s.rules)
   const balance = playBalance(s)
   const paper = paperOf(s)
+  const tables = paperCount(s)
   if (!played && !Object.keys(paper).length)
     return (
       <>
@@ -401,12 +402,20 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[0.8824rem] font-medium">
                   {p(id).name}
-                  {resting.has(id) && <span className="ml-1.5 text-[0.7059rem] font-normal text-muted">đang nghỉ</span>}
+                  {resting.has(id) && !!games[id] && <span className="ml-1.5 text-[0.7059rem] font-normal text-muted">đang nghỉ</span>}
                 </span>
                 <span className="text-[0.7059rem] text-muted">
-                  chơi {games[id]}/{played} ván · thắng {wins[id]}
+                  {games[id] ? `chơi ${games[id]}/${played} ván · thắng ${wins[id]}` : 'chỉ chơi giấy'}
                   {moms[id] ? ` · móm ${moms[id]} lần` : ''}
-                  {paper[id] ? <span className="whitespace-nowrap"> · giấy {signed(paper[id])}</span> : ''}
+                  {paper[id] ? (
+                    <span className="whitespace-nowrap">
+                      {' '}
+                      · giấy {signed(paper[id])}
+                      {tables[id] > 1 ? ` (${tables[id]} bảng)` : ''}
+                    </span>
+                  ) : (
+                    ''
+                  )}
                 </span>
               </span>
               {withFee ? (
