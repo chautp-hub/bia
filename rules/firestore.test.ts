@@ -259,9 +259,10 @@ describe('người vào nhóm bằng mã mời', () => {
     const m1 = club('admin').members
     const me = { id: 'k1x', name: 'Hùng Béo', color: '#123' }
     const claim = (club: object, member: string) => {
-      const b = writeBatch(anon('k1'))
-      b.update(doc(anon('k1'), 'clubs', CODE), club)
-      b.update(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member })
+      const f = anon('k1')
+      const b = writeBatch(f)
+      b.update(doc(f, 'clubs', CODE), club)
+      b.update(doc(f, 'clubs', CODE, 'joins', 'k1'), { member })
       return b.commit()
     }
     // Thêm người mà không chọn là mình: bị chặn.
@@ -277,9 +278,10 @@ describe('người vào nhóm bằng mã mời', () => {
     await assertFails(claim({ claimed: ['k1x', 'm1'] }, 'm1'))
     // Máy khác chọn một thành viên có sẵn.
     await enter('k2')
-    const b = writeBatch(anon('k2'))
-    b.update(doc(anon('k2'), 'clubs', CODE), { claimed: ['k1x', 'm1'] })
-    b.update(doc(anon('k2'), 'clubs', CODE, 'joins', 'k2'), { member: 'm1' })
+    const f2 = anon('k2')
+    const b = writeBatch(f2)
+    b.update(doc(f2, 'clubs', CODE), { claimed: ['k1x', 'm1'] })
+    b.update(doc(f2, 'clubs', CODE, 'joins', 'k2'), { member: 'm1' })
     await assertSucceeds(b.commit())
   })
 
