@@ -48,11 +48,6 @@ export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
         <p className="m-0 px-0.5 text-[0.8235rem] text-muted">
           Mỗi bảng là một nhóm người chơi giấy riêng, tạo bao nhiêu bảng cũng được. Số lá của mọi bảng được cộng vào tab Kết quả.
         </p>
-        {s.ended && (
-          <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
-            Buổi đã chơi xong nên chỉ xem. Muốn thêm, sửa bảng thì mở lại buổi ở tab Kết quả.
-          </p>
-        )}
         {tables.map((t, i) => (
           <Card key={t.id} className="overflow-hidden">
             <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 py-1.5">
