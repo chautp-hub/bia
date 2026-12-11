@@ -14,8 +14,8 @@ service cloud.firestore {
     // Tài khoản có gắn Google (ẩn danh rồi đăng nhập Google vẫn giữ uid cũ).
     function google() { return signedIn() && 'google.com' in request.auth.token.firebase.identities; }
 
-    // Thông báo đẩy: users/{uid} là cài đặt (công tắc từng loại, nhắc nợ mấy ngày/lần), users/{uid}/devices/{máy}
-    // là địa chỉ nhận của từng máy. Chỉ chính tài khoản Google đó đọc, ghi. Máy chủ (Cloud Functions) đọc để gửi
+    // Thông báo đẩy (tài khoản Google, hoặc không đăng nhập mà đã chọn "Tôi là ai"): users/{uid} là cài đặt (công tắc từng loại, nhắc nợ mấy ngày/lần), users/{uid}/devices/{máy}
+    // là địa chỉ nhận của từng máy. Chỉ chính tài khoản đó đọc, ghi. Máy chủ (Cloud Functions) đọc để gửi
     // và ghi lastDebt (ngày nhắc nợ gần nhất), app không được sửa trường này.
     match /users/{uid} {
       function self() { return signedIn() && request.auth.uid == uid; }
@@ -39,11 +39,12 @@ service cloud.firestore {
           && d.get('lastDebt', null) == (resource == null ? null : resource.data.get('lastDebt', null));
       }
       allow read, delete: if self();
-      allow create, update: if self() && google() && validUser();
+      // Cả tài khoản không đăng nhập (chỉ có mã mời): máy chủ chỉ gửi khi tài khoản đã chọn "Tôi là ai" trong nhóm.
+      allow create, update: if self() && validUser();
 
       match /devices/{dev} {
         allow read, delete: if signedIn() && request.auth.uid == uid;
-        allow create, update: if signedIn() && request.auth.uid == uid && google()
+        allow create, update: if signedIn() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['token', 'device', 'at'])
           && request.resource.data.token is string && request.resource.data.token.size() <= 4096
           && request.resource.data.device is string && request.resource.data.device.size() <= 40

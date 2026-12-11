@@ -13,8 +13,8 @@ function blockedText(state: PushState): string | null {
       return 'Muốn nhận thông báo trên iPhone, cài app lên màn hình chính trước (iOS 16.4 trở lên), rồi mở app từ màn hình chính.'
     case 'unsupported':
       return 'Trình duyệt này không nhận được thông báo. Mở app bằng Chrome hoặc Safari (không mở trong Zalo, Messenger).'
-    case 'need-google':
-      return 'Đăng nhập Google để nhận thông báo.'
+    case 'need-member':
+      return 'Mở nhóm và chọn "Tôi là ai" để nhận thông báo của nhóm (hoặc đăng nhập Google).'
     case 'denied':
       return 'Điện thoại đang chặn thông báo của app. Mở Cài đặt › Thông báo › Sổ tay Bi-a (hoặc cài đặt trang web của trình duyệt) để bật lại.'
     default:
@@ -34,7 +34,7 @@ function FixButton({ state }: { state: PushState }) {
         {install && <InstallSheet onClose={() => setInstall(false)} />}
       </>
     )
-  if (state === 'need-google')
+  if (state === 'need-member')
     return (
       <button type="button" className="btn-secondary" onClick={() => void signInGoogle()}>
         Đăng nhập Google
@@ -109,7 +109,7 @@ export function ThongBaoScreen() {
                 </button>
               )}
             </Row>
-            {(state === 'ios-install' || state === 'need-google') && (
+            {(state === 'ios-install' || state === 'need-member') && (
               <div className="flex flex-col px-4 pb-3">
                 <FixButton state={state} />
               </div>

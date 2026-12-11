@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
 import { currentAccount } from './account'
 import { claimedOf, deviceLabel } from '../lib/bia'
+import { markChosen } from './push'
 import type { Club, Group, Join, Player, Session } from './types'
 
 /** Tài khoản Google đang dùng, để ghi vào buổi là người tạo. Chưa đăng nhập hoặc không có email thì không ghi. */
@@ -514,7 +515,10 @@ export function useMyJoin(code: string, ready: boolean) {
     if (!ready) return
     // Ghi máy này vào danh sách người đã vào nhóm (lỗi thì bỏ qua: chỉ là thông tin thêm).
     void backend.touchJoin(code).catch(() => {})
-    return backend.watchMyJoin(code, (join) => setState({ join, loaded: true }))
+    return backend.watchMyJoin(code, (join) => {
+      setState({ join, loaded: true })
+      if (join?.member && !join.removedAt) markChosen()
+    })
   }, [code, ready])
   return state
 }
