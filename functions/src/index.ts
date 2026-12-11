@@ -63,9 +63,9 @@ async function uidsFor(club: Club, push: Push, exceptUids: string[] = []): Promi
 async function sendTo(uids: string[], push: Omit<Push, 'to'>, check: PushKind | null = push.kind): Promise<number> {
   let sent = 0
   for (const uid of uids) {
+    // Chưa có tài liệu cài đặt (app chưa kịp ghi) thì dùng công tắc mặc định.
     const user = await db.doc(`users/${uid}`).get()
-    if (!user.exists) continue
-    const prefs = { ...DEFAULT_PREFS, ...((user.data() as PushUser).prefs ?? {}) }
+    const prefs = { ...DEFAULT_PREFS, ...((user.data() as PushUser | undefined)?.prefs ?? {}) }
     if (check && !prefs[check]) continue
     const devs = (await db.collection(`users/${uid}/devices`).get()).docs
     const tokens = devs.map((d) => (d.data() as Device).token).filter(Boolean)
@@ -131,12 +131,15 @@ const todayVN = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice
 /** 6: nhắc nợ lúc 9h sáng mỗi ngày; mỗi người nhắc theo số ngày đã chọn (mỗi ngày / 3 ngày / 7 ngày). */
 export const nhacNo = onSchedule({ schedule: '0 9 * * *', timeZone: 'Asia/Ho_Chi_Minh' }, async () => {
   const today = todayVN()
-  const users = (await db.collection('users').get()).docs.filter((d) => {
-    const u = d.data() as PushUser
-    return { ...DEFAULT_PREFS, ...(u.prefs ?? {}) }.debt && debtDue(u.lastDebt, today, u.debtEvery ?? 3)
-  })
+  // Người đã bật thông báo trên ít nhất một máy (đọc từ các máy nhận, kể cả khi chưa có tài liệu cài đặt).
+  const owners = [...new Set((await db.collectionGroup('devices').get()).docs.map((d) => d.ref.parent.parent!.id))]
+  const users: string[] = []
+  for (const uid of owners) {
+    const u = ((await db.doc(`users/${uid}`).get()).data() ?? {}) as PushUser
+    if ({ ...DEFAULT_PREFS, ...(u.prefs ?? {}) }.debt && debtDue(u.lastDebt, today, u.debtEvery ?? 3)) users.push(uid)
+  }
   if (!users.length) return
-  const want = new Set(users.map((u) => u.id))
+  const want = new Set(users)
   const items = new Map<string, Parameters<typeof debtPush>[0]>()
   for (const c of (await db.collection('clubs').get()).docs) {
     const club = { ...(c.data() as Omit<Club, 'id'>), id: c.id } as Club
