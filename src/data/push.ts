@@ -1,0 +1,154 @@
+import { deleteDoc, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore'
+import { getFunctions, httpsCallable } from 'firebase/functions'
+import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { deviceLabel } from '../lib/bia'
+import { app, auth, db, firebaseEnabled } from '../lib/firebase'
+import { currentEnv } from '../lib/install'
+import { DEFAULT_PREFS, type DebtEvery, type PushPrefs } from '../lib/notify'
+import { useAccount } from './account'
+
+/**
+ * Thông báo đẩy trên máy này. Bật: xin quyền của điện thoại → lấy "địa chỉ nhận" (token FCM) → lưu vào
+ * users/{uid}/devices/{mã máy}. Máy chủ (functions/) đọc chỗ này để gửi. Cài đặt từng loại ở users/{uid}.
+ */
+const VAPID = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined
+const DEVICE_KEY = 'bia.pushDevice'
+const LATER_KEY = 'bia.pushLater'
+
+export type PushState =
+  /** Chưa cấu hình (chạy thử trên máy, hoặc chưa có khoá VAPID): ẩn hẳn. */
+  | 'off-app'
+  /** Trình duyệt không hỗ trợ (ví dụ mở trong Zalo, Messenger). */
+  | 'unsupported'
+  /** iPhone/iPad chưa cài app lên màn hình chính. */
+  | 'ios-install'
+  | 'need-google'
+  /** Người dùng đã bấm "Không cho phép". */
+  | 'denied'
+  /** Bật được, chưa bật. */
+  | 'ready'
+  | 'on'
+
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+let supported: boolean | null = null
+if (firebaseEnabled && VAPID) void isSupported().then((ok) => ((supported = ok), emit()))
+
+function deviceId(): string | null {
+  try {
+    return localStorage.getItem(DEVICE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function baseState(google: boolean): PushState {
+  if (!firebaseEnabled || !VAPID) return 'off-app'
+  const env = currentEnv()
+  if (env === 'ios' || env === 'in-app') {
+    // iPhone chỉ nhận thông báo khi đã cài app lên màn hình chính (iOS 16.4+); trình duyệt trong Zalo/Messenger thì không.
+    return env === 'ios' ? 'ios-install' : 'unsupported'
+  }
+  if (supported === false || typeof Notification === 'undefined') return 'unsupported'
+  if (!google) return 'need-google'
+  if (Notification.permission === 'denied') return 'denied'
+  return Notification.permission === 'granted' && deviceId() ? 'on' : 'ready'
+}
+
+export function usePushState(): PushState {
+  const acc = useAccount()
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => void listeners.delete(l)
+    },
+    () => baseState(!!acc?.google),
+  )
+}
+
+/** "Để sau" trên thẻ Nhận thông báo: ẩn 14 ngày. */
+export function pushLater(): boolean {
+  try {
+    return Date.now() - Number(localStorage.getItem(LATER_KEY) ?? 0) < 14 * 86_400_000
+  } catch {
+    return false
+  }
+}
+export function setPushLater() {
+  try {
+    localStorage.setItem(LATER_KEY, String(Date.now()))
+  } catch {
+    // Không lưu được thì lần sau hiện lại.
+  }
+  emit()
+}
+
+async function registration() {
+  const reg = await navigator.serviceWorker?.ready
+  if (!reg) throw new Error('App chưa sẵn sàng, tải lại trang rồi thử lại.')
+  return reg
+}
+
+/** Bật thông báo trên máy này. Trả về lỗi để hiện cho người dùng, hoặc null nếu xong. */
+export async function enablePush(): Promise<string | null> {
+  const uid = auth?.currentUser?.uid
+  if (!app || !db || !uid || !VAPID) return 'Cần đăng nhập Google.'
+  const perm = await Notification.requestPermission()
+  emit()
+  if (perm !== 'granted') return perm === 'denied' ? 'Điện thoại đang chặn thông báo của app.' : 'Chưa cho phép thông báo.'
+  try {
+    const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: await registration() })
+    const id = deviceId() ?? Math.random().toString(36).slice(2, 12)
+    const user = doc(db, 'users', uid)
+    if (!(await getDoc(user)).exists()) await setDoc(user, { prefs: DEFAULT_PREFS, debtEvery: 3 })
+    await setDoc(doc(db, 'users', uid, 'devices', id), { token, device: deviceLabel(navigator.userAgent), at: Date.now() })
+    localStorage.setItem(DEVICE_KEY, id)
+    emit()
+    return null
+  } catch (e) {
+    return `Không bật được thông báo: ${(e as Error).message}`
+  }
+}
+
+/** Tắt hẳn trên máy này: huỷ địa chỉ nhận và xoá khỏi danh sách máy. */
+export async function disablePush() {
+  const uid = auth?.currentUser?.uid
+  const id = deviceId()
+  if (app) await deleteToken(getMessaging(app)).catch(() => {})
+  if (db && uid && id) await deleteDoc(doc(db, 'users', uid, 'devices', id)).catch(() => {})
+  localStorage.removeItem(DEVICE_KEY)
+  emit()
+}
+
+export interface PushSettings {
+  prefs: PushPrefs
+  debtEvery: DebtEvery
+}
+
+/** Cài đặt thông báo của tài khoản (áp dụng cho mọi nhóm, mọi máy). */
+export function usePushSettings(): { settings: PushSettings | null; save: (s: PushSettings) => Promise<void> } {
+  const acc = useAccount()
+  const uid = acc?.google ? acc.uid : null
+  const [settings, setSettings] = useState<PushSettings | null>(null)
+  useEffect(() => {
+    if (!db || !uid) return
+    return onSnapshot(doc(db, 'users', uid), (s) => {
+      const d = s.data() as Partial<PushSettings> | undefined
+      setSettings({ prefs: { ...DEFAULT_PREFS, ...(d?.prefs ?? {}) }, debtEvery: (d?.debtEvery ?? 3) as DebtEvery })
+    })
+  }, [uid])
+  const save = async (s: PushSettings) => {
+    if (!db || !uid) return
+    setSettings(s)
+    await setDoc(doc(db, 'users', uid), { prefs: s.prefs, debtEvery: s.debtEvery }, { merge: true })
+  }
+  return { settings, save }
+}
+
+/** Gửi thử một thông báo tới mọi máy đã bật của mình. Trả về số máy nhận. */
+export async function testPush(): Promise<number> {
+  if (!app) return 0
+  const call = httpsCallable<unknown, { sent: number }>(getFunctions(app, 'asia-southeast1'), 'guiThu')
+  return (await call()).data.sent
+}

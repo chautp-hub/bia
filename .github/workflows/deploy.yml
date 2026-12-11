@@ -22,6 +22,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vitest run src
+      # Máy chủ thông báo (functions/): kiểm tra kiểu và đóng gói.
+      - run: npm ci --prefix functions
+      - run: npm --prefix functions run check
+      - run: npm --prefix functions run build
       # Luật bảo mật Firestore chạy trên trình giả lập (cần Java).
       - uses: actions/setup-java@v4
         with:
@@ -63,6 +67,11 @@ jobs:
       # Project lấy từ .firebaserc (tạo bằng `npx firebase use --add`).
       - name: Deploy luật Firestore và Hosting
         run: npx firebase deploy --only firestore:rules,hosting --non-interactive
+      # Máy chủ thông báo đẩy (Cloud Functions, cần gói Blaze). --force: tự đặt dọn bản đóng gói cũ (đỡ tốn chỗ lưu).
+      - name: Deploy máy chủ thông báo
+        run: |
+          npm ci --prefix functions
+          npx firebase deploy --only functions --non-interactive --force
       - name: Xoá khoá
         if: always()
         run: rm -f "$RUNNER_TEMP/sa.json"

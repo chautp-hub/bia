@@ -299,3 +299,33 @@ describe('người vào nhóm bằng mã mời', () => {
     await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') }))
   })
 })
+
+describe('thông báo đẩy', () => {
+  const anonDb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous', identities: {} } }).firestore()
+  const prefs = { newSession: true, added: true, ended: true, paid: true, accountant: true, debt: true, newMember: true, rules: false }
+
+  it('chỉ chính tài khoản Google đó lưu cài đặt và máy nhận', async () => {
+    await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, debtEvery: 3 }))
+    await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1', 'devices', 'd1'), { token: 'abc', device: 'iPhone', at: 1 }))
+    await assertSucceeds(getDoc(doc(gdb('g1'), 'users', 'g1', 'devices', 'd1')))
+    // Người khác không đọc, không ghi được.
+    await assertFails(getDoc(doc(gdb('g2'), 'users', 'g1')))
+    await assertFails(getDoc(doc(gdb('g2'), 'users', 'g1', 'devices', 'd1')))
+    await assertFails(setDoc(doc(gdb('g2'), 'users', 'g1', 'devices', 'd2'), { token: 'x', device: 'iPhone', at: 1 }))
+    // Tài khoản không đăng nhập Google thì không bật được.
+    await assertFails(setDoc(doc(anonDb('a1'), 'users', 'a1'), { prefs }))
+    await assertFails(setDoc(doc(anonDb('a1'), 'users', 'a1', 'devices', 'd1'), { token: 'x', device: 'iPhone', at: 1 }))
+  })
+
+  it('cài đặt sai dạng bị chặn; app không sửa được ngày nhắc nợ của máy chủ', async () => {
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs: { ...prefs, la: true } }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs: { ...prefs, debt: 'yes' } }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { debtEvery: 2 }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, lastDebt: '2026-12-11' }))
+    await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, debtEvery: 7 }))
+    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'users', 'g1'), { lastDebt: '2026-12-10' }))
+    await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs: { ...prefs, rules: true } }, { merge: true }))
+    await assertFails(updateDoc(doc(gdb('g1'), 'users', 'g1'), { lastDebt: '2026-12-11' }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1', 'devices', 'd1'), { token: 'x', device: 'iPhone', at: 1, extra: 1 }))
+  })
+})
