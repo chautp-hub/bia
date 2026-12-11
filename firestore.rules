@@ -79,6 +79,7 @@ service cloud.firestore {
           && x.rules.momFirst is bool && x.rules.momDouble is bool
           && (!('momMul' in x.rules) || (x.rules.momMul is int && x.rules.momMul >= 1 && x.rules.momMul <= 10))
           && (!('clearMul' in x.rules) || (x.rules.clearMul is int && x.rules.clearMul >= 1 && x.rules.clearMul <= 10))
+          && (!('winBonus' in x.rules) || (x.rules.winBonus is int && x.rules.winBonus >= 0 && x.rules.winBonus <= 20))
           && (!('rate' in x) || (x.rate is int && x.rate >= 0 && x.rate <= 100000000))
           && (!('split' in x) || x.split in ['equal', 'games'])
           && (!('mode' in x) || x.mode in ['cash', 'la']);
@@ -176,6 +177,7 @@ service cloud.firestore {
             && d.rules.momFirst is bool && d.rules.momDouble is bool
             && (!('momMul' in d.rules) || (d.rules.momMul is int && d.rules.momMul >= 1 && d.rules.momMul <= 10))
             && (!('clearMul' in d.rules) || (d.rules.clearMul is int && d.rules.clearMul >= 1 && d.rules.clearMul <= 10))
+            && (!('winBonus' in d.rules) || (d.rules.winBonus is int && d.rules.winBonus >= 0 && d.rules.winBonus <= 20))
             && (!('exempt' in d.rules) || (d.rules.exempt is map && d.rules.exempt.size() <= 20))
             && (!('chap' in d.rules) || (d.rules.chap is list && d.rules.chap.size() <= 15))
             && d.title is string && d.title.size() <= 80

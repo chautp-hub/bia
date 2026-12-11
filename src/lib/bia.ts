@@ -22,6 +22,9 @@ export const DEFAULT_RULES: Rules = { cards: 9, momFirst: true, momDouble: false
 /** Hệ số nhân lớn nhất cho móm và dọn bàn. */
 export const MAX_MUL = 10
 
+/** Số lá cộng thêm lớn nhất khi thắng ván. */
+export const MAX_WIN_BONUS = 20
+
 /** Móm nhân mấy (buổi cũ chỉ có momDouble). */
 /** Chấp tối đa mấy lỗ 10 một cặp. */
 export const MAX_CHAP = 10
