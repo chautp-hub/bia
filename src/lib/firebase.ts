@@ -20,6 +20,8 @@ if (firebaseEnabled) {
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
     projectId: env.VITE_FIREBASE_PROJECT_ID || 'demo-bia-bai',
     appId: env.VITE_FIREBASE_APP_ID,
+    // Mã người gửi thông báo đẩy (bằng số hiệu project, chính là số giữa trong appId).
+    messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   })
   auth = getAuth(app)
   // Cache trên máy: mạng yếu ở quán vẫn ghi được, có mạng lại thì tự đồng bộ.
