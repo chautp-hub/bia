@@ -6,6 +6,7 @@ import type { DraftResult, Group, Session } from '../data/types'
 import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, winBonus, withChapLa } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 import { GameList } from './GameList'
+import { LiveTotal } from './LiveTotal'
 
 /** Lỗi ghi dữ liệu, nói dễ hiểu. */
 function saveError(e: Error & { code?: string }) {
@@ -67,6 +68,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
       <Empty title="Buổi đã chơi xong">
         {gi} ván đã lưu. Muốn chơi tiếp, sửa hay xoá ván thì mở lại buổi ở tab Kết quả.
       </Empty>
+      <LiveTotal s={s} g={g} />
       {errBox}
       {list}
     </>
