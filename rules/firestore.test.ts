@@ -214,3 +214,73 @@ describe('buổi chơi', () => {
     await assertSucceeds(setDoc(ref, session('admin', { groups: [played], ended: false, paper: { t: 5, h: -5 } })))
   })
 })
+
+describe('người vào nhóm bằng mã mời', () => {
+  /** Tài khoản ẩn danh (chỉ có mã mời), giống trên điện thoại thật. */
+  const anon = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous', identities: {} } }).firestore()
+  const join = (uid: string, extra: object = {}) => ({ uid, google: false, device: 'iPhone', joinedAt: 1, seenAt: 1, member: null, ...extra })
+  const enter = async (uid: string) => {
+    await updateDoc(doc(anon(uid), 'clubs', CODE), { uids: arrayUnion(uid) })
+    await setDoc(doc(anon(uid), 'clubs', CODE, 'joins', uid), join(uid))
+  }
+
+  it('vào nhóm thì tự ghi thông tin máy mình; không ghi hộ người khác, không tự chọn sẵn', async () => {
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1')))
+    await updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') })
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k2'), join('k2')))
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1', { member: 'm1' })))
+    await assertFails(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1', { google: true })))
+    await assertSucceeds(setDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), join('k1')))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { seenAt: 5, device: 'Android' }))
+  })
+
+  it('chỉ chủ nhóm và chính người đó đọc được thông tin máy', async () => {
+    await enter('k1')
+    await enter('k2')
+    await assertSucceeds(getDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1')))
+    await assertFails(getDoc(doc(anon('k2'), 'clubs', CODE, 'joins', 'k1')))
+    await assertFails(getDocs(collection(anon('k2'), 'clubs', CODE, 'joins')))
+    await assertSucceeds(getDocs(collection(db('admin'), 'clubs', CODE, 'joins')))
+  })
+
+  it('chọn "tôi là ai" một lần; chọn nhầm thì chỉ chủ nhóm đổi được', async () => {
+    await enter('k1')
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: 'm1' }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: 'm2' }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: null }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k1'), { member: null }))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE, 'joins', 'k1'), { member: 'm2' }))
+    // Chủ nhóm chỉ sửa thành viên đã chọn và trạng thái xoá, không sửa thông tin máy.
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k1'), { device: 'Khác' }))
+  })
+
+  it('tự thêm tên mình: chỉ thêm đúng một người vào cuối danh sách, đánh dấu một người đã có người chọn', async () => {
+    await enter('k1')
+    const m1 = club('admin').members
+    const me = { id: 'k1x', name: 'Hùng Béo', color: '#123' }
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [me] }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me, { ...me, id: 'k1y' }] }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, { ...me, name: '' }] }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me], name: 'Đổi tên nhóm' }))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { members: [...m1, me], claimed: ['k1x'] }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { claimed: ['k1x', 'a', 'b'] }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { claimed: [] }))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { claimed: ['k1x', 'm1'] }))
+    // Người chưa vào nhóm thì không tự thêm được.
+    await assertFails(updateDoc(doc(anon('k9'), 'clubs', CODE), { claimed: ['k1x', 'm1', 'k9'] }))
+  })
+
+  it('chủ nhóm xoá thì tài khoản bị chặn, không tự vào lại được; bỏ chặn thì vào lại được', async () => {
+    await enter('k1')
+    await assertFails(updateDoc(doc(anon('k2'), 'clubs', CODE), { blocked: ['k1'] }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { uids: ['admin'], blocked: ['k1'] }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k1'), { removedAt: 9 }))
+    await assertFails(updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') }))
+    await assertFails(getDoc(doc(anon('k1'), 'clubs', CODE, 'sessions', 's1')))
+    // Không xoá được chủ nhóm, không thêm người vào uids thay họ.
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { uids: [] }))
+    await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { uids: ['admin', 'k5'] }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { blocked: [] }))
+    await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') }))
+  })
+})

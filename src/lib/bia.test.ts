@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, memberDetail, memberDebt, paperTables, paperCount, putPaperTable, dropPaperTable, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, memberDetail, memberDebt, deviceLabel, claimedOf, guessMember, paperTables, paperCount, putPaperTable, dropPaperTable, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, overdueDebts, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -769,5 +769,26 @@ describe('chơi giấy nhiều bảng', () => {
     const s4 = dropPaperTable(s3, 'b')
     expect(s4.paper).toEqual({ c: 1, p: -1 })
     expect(dropPaperTable(s4, 'a')).toMatchObject({ papers: [], paper: {} })
+  })
+})
+
+describe('người vào nhóm', () => {
+  it('đọc loại máy từ user agent', () => {
+    expect(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toBe('iPhone')
+    expect(deviceLabel('Mozilla/5.0 (Linux; Android 14; SM-S918B)')).toBe('Android')
+    expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('Máy tính Windows')
+    expect(deviceLabel('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)')).toBe('iPad')
+    expect(deviceLabel('curl/8')).toBe('Máy khác')
+  })
+  it('thành viên đã có người chọn: bỏ tài khoản đã bị xoá, giữ thứ tự danh sách', () => {
+    const members = [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')]
+    const j = (uid: string, member: string | null, removedAt?: number) => ({ uid, google: false, device: 'iPhone', joinedAt: 1, seenAt: 1, member, ...(removedAt ? { removedAt } : {}) })
+    expect(claimedOf(members, [j('a', 'm'), j('b', 't'), j('c', 'h', 5), j('d', null), j('e', 'x')])).toEqual(['t', 'm'])
+  })
+  it('gợi ý thành viên trùng tên Google', () => {
+    const members = [P('t', 'Tùng'), P('c', 'Châu  TP')]
+    expect(guessMember(members, 'châu tp')).toBe('c')
+    expect(guessMember(members, 'Lan')).toBeNull()
+    expect(guessMember(members, undefined)).toBeNull()
   })
 })

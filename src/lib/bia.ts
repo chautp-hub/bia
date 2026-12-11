@@ -1,4 +1,4 @@
-import type { Chap, DraftResult, Exempt, Game, Group, PaperTable, Player, Result, Rules, Session } from '../data/types'
+import type { Chap, DraftResult, Exempt, Game, Group, Join, PaperTable, Player, Result, Rules, Session } from '../data/types'
 
 /**
  * Luật bi-a bài của nhóm. Mọi hàm ở đây là hàm thuần, có test trong bia.test.ts.
@@ -1001,4 +1001,30 @@ export function memberDebt(all: Session[], id: string, today: string) {
   const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
   if (out.since) out.days = Math.max(0, day(today) - day(out.since))
   return out
+}
+
+/* ---------- Người vào nhóm bằng mã mời ---------- */
+
+/** Loại máy đọc từ user agent, để chủ nhóm phân biệt các tài khoản không đăng nhập. */
+export function deviceLabel(ua: string): string {
+  if (/iPad/i.test(ua)) return 'iPad'
+  if (/iPhone|iPod/i.test(ua)) return 'iPhone'
+  if (/Android/i.test(ua)) return 'Android'
+  if (/Windows/i.test(ua)) return 'Máy tính Windows'
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'Máy Mac'
+  if (/Linux/i.test(ua)) return 'Máy tính Linux'
+  return 'Máy khác'
+}
+
+/** Thành viên đã có tài khoản (chưa bị xoá) chọn là mình, theo thứ tự danh sách thành viên. */
+export function claimedOf(members: Player[], joins: Join[]): string[] {
+  const taken = new Set(joins.filter((j) => j.member && !j.removedAt).map((j) => j.member!))
+  return members.filter((m) => taken.has(m.id)).map((m) => m.id)
+}
+
+/** Gợi ý tên cho người mới vào: thành viên trùng tên tài khoản Google (không phân biệt hoa thường, dấu cách thừa). */
+export function guessMember(members: Player[], name: string | undefined): string | null {
+  const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+  if (!name?.trim()) return null
+  return members.find((m) => key(m.name) === key(name))?.id ?? null
 }

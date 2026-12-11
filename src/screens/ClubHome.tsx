@@ -5,16 +5,23 @@ import { CLUB_TABS, ClubTabs } from '../club/parts'
 import { ThanhVien } from '../club/ThanhVien'
 import { ThongKe } from '../club/ThongKe'
 import { TongQuan } from '../club/TongQuan'
-import { useSessions } from '../data/store'
+import { NguoiVaoNhomCtx } from '../club/NguoiVaoNhom'
+import { useMyJoin, useSessions } from '../data/store'
 import type { Club } from '../data/types'
 import { InstallPill } from '../InstallGuide'
+import { askedLater, WhoAmI } from '../club/NguoiVaoNhom'
+import { useState } from 'react'
 import { Empty } from '../ui'
 import { ClubLoader, FeltHeader, rememberClubTab } from './ClubParts'
 
 /** Trang nhóm: 5 tab ở đáy (Tổng quan, Buổi chơi, Luật, Thành viên, Thống kê). */
-function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
+function Body({ club, isAdmin, uid }: { club: Club; isAdmin: boolean; uid: string | null }) {
   const { tab = '' } = useParams()
   const { sessions, loading, error } = useSessions(club.id, true)
+  const me = useMyJoin(club.id, true)
+  // Máy chưa chọn "tôi là ai" thì hỏi trước (trừ khi đã bấm "Để sau" trong phiên này, hoặc tự mở lại từ tab Thành viên).
+  const [asking, setAsking] = useState<boolean | null>(null)
+  const ask = asking ?? (me.loaded && !!me.join && !me.join.member && !askedLater(club.id))
   const current = CLUB_TABS.find((t) => t.to === tab)
   if (!current) return <Navigate to={`/g/${club.id}`} replace />
   rememberClubTab(club.id, current.to)
@@ -30,13 +37,17 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
       <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title={header.title} code={club.id} sub={header.sub} />
       <main className="flex flex-col gap-4 px-5 pt-4 pb-32">
         {error && <Empty title="Không tải được các buổi">{error === 'denied' ? 'Máy này chưa vào được nhóm, mở lại link mời nhé.' : error}</Empty>}
-        {!loading &&
+        {ask && me.join && !me.join.member ? (
+          <WhoAmI club={club} onDone={() => setAsking(false)} />
+        ) : !loading &&
           (current.to === 'buoi' ? (
             <BuoiChoi club={club} sessions={sessions} />
           ) : current.to === 'luat' ? (
             <Luat key={club.updatedAt} club={club} isAdmin={isAdmin} />
           ) : current.to === 'thanh-vien' ? (
-            <ThanhVien club={club} isAdmin={isAdmin} sessions={sessions} />
+            <NguoiVaoNhomCtx.Provider value={{ uid, join: me.join, choose: () => setAsking(true) }}>
+              <ThanhVien club={club} isAdmin={isAdmin} sessions={sessions} />
+            </NguoiVaoNhomCtx.Provider>
           ) : current.to === 'thong-ke' ? (
             <ThongKe club={club} sessions={sessions} />
           ) : (

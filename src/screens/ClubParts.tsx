@@ -29,6 +29,7 @@ export interface ClubCtx {
   club: Club
   /** Máy này có quyền quản trị nhóm. */
   isAdmin: boolean
+  uid: string | null
 }
 
 /** Nạp nhóm theo `:code` trên đường dẫn (tự vào nhóm bằng mã), báo lỗi nếu mã sai. */
@@ -40,13 +41,15 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
   if (!club)
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
-        <Empty title={error === 'missing' ? `Không có nhóm mã ${code}` : 'Không mở được nhóm này'}>{error === 'missing' ? 'Kiểm tra lại mã mời nhé.' : error}</Empty>
+        <Empty title={error === 'missing' ? `Không có nhóm mã ${code}` : error === 'blocked' ? 'Bạn đã bị xoá khỏi nhóm này' : 'Không mở được nhóm này'}>
+          {error === 'missing' ? 'Kiểm tra lại mã mời nhé.' : error === 'blocked' ? 'Chủ nhóm đã xoá máy này khỏi nhóm. Nếu nhầm, nhờ chủ nhóm bỏ chặn.' : error}
+        </Empty>
         <Link to="/" className="btn-secondary no-underline">
           Về trang đầu
         </Link>
       </main>
     )
-  return <>{children({ club, isAdmin: !!uid && club.admins.includes(uid) })}</>
+  return <>{children({ club, isAdmin: !!uid && club.admins.includes(uid), uid })}</>
 }
 
 /** Nút chép link mời vào nhóm. */

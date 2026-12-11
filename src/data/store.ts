@@ -1,9 +1,10 @@
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
-import { arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
 import { currentAccount } from './account'
-import type { Club, Group, Session } from './types'
+import { claimedOf, deviceLabel } from '../lib/bia'
+import type { Club, Group, Join, Player, Session } from './types'
 
 /** Tài khoản Google đang dùng, để ghi vào buổi là người tạo. Chưa đăng nhập hoặc không có email thì không ghi. */
 function me(): Session['creator'] {
@@ -28,7 +29,7 @@ export type NewSession = Omit<Session, 'id' | 'club' | 'createdBy' | 'updatedAt'
 export interface Backend {
   uid(): Promise<string>
   createClub(c: NewClub): Promise<string>
-  joinClub(code: string): Promise<'ok' | 'missing'>
+  joinClub(code: string): Promise<'ok' | 'missing' | 'blocked'>
   watchClub(code: string, cb: (c: Club | null, err?: string) => void): () => void
   mutateClub(code: string, fn: (c: Club) => Club): Promise<void>
   watchSessions(code: string, cb: (s: Session[], err?: string) => void): () => void
@@ -38,7 +39,29 @@ export interface Backend {
   deleteSession(code: string, id: string): Promise<void>
   /** Khôi phục một buổi từ file sao lưu, giữ mã buổi. Người khôi phục thành người tạo buổi (luật chỉ cho tạo buổi của mình). */
   restoreSession(code: string, s: Session): Promise<void>
+  /** Ghi (hoặc cập nhật) thông tin máy này trong danh sách người đã vào nhóm: loại máy, Google, lần mở gần nhất. */
+  touchJoin(code: string): Promise<void>
+  watchMyJoin(code: string, cb: (j: Join | null) => void): () => void
+  /** Chủ nhóm: mọi tài khoản đã vào nhóm. */
+  watchJoins(code: string, cb: (list: Join[], err?: string) => void): () => void
+  /** Máy này chọn "tôi là thành viên này"; truyền Player mới thì thêm người đó vào danh sách thành viên. Chỉ chọn được khi chưa chọn. */
+  chooseMember(code: string, m: string | Player): Promise<void>
+  /** Chủ nhóm đổi thành viên của một tài khoản (null: để người đó tự chọn lại). */
+  setJoinMember(code: string, uid: string, member: string | null): Promise<void>
+  /** Chủ nhóm xoá một tài khoản khỏi nhóm và chặn vào lại. */
+  removeJoin(code: string, uid: string): Promise<void>
+  unblockJoin(code: string, uid: string): Promise<void>
 }
+
+/** Thông tin máy này để ghi vào danh sách người đã vào nhóm. */
+function myJoinInfo(): Pick<Join, 'google' | 'gname' | 'device'> {
+  const a = currentAccount()
+  const google = !!a?.google
+  return { google, ...(google && a?.name ? { gname: a.name.slice(0, 100) } : {}), device: deviceLabel(navigator.userAgent) }
+}
+/** Đã ghi lần mở gần nhất trong vòng 10 phút thì thôi, đỡ ghi nhiều. */
+const TOUCH_EVERY = 10 * 60 * 1000
+const sameInfo = (j: Join, x: ReturnType<typeof myJoinInfo>) => j.google === x.google && (j.gname ?? '') === (x.gname ?? '') && j.device === x.device
 
 const sixDigits = () => String(Math.floor(100000 + Math.random() * 900000))
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
@@ -77,6 +100,18 @@ function afterAuth(start: () => () => void) {
 
 const clubRef = (code: string) => doc(db!, 'clubs', code)
 const sessionRef = (code: string, id: string) => doc(db!, 'clubs', code, 'sessions', id)
+const joinRef = (code: string, uid: string) => doc(db!, 'clubs', code, 'joins', uid)
+
+/** Chủ nhóm: tính lại danh sách thành viên đã có người chọn sau khi đổi, xoá, bỏ chặn. */
+async function recountClaimed(code: string) {
+  const joins = (await getDocs(collection(db!, 'clubs', code, 'joins'))).docs.map((d) => d.data() as Join)
+  await runTransaction(db!, async (tx) => {
+    const snap = await tx.get(clubRef(code))
+    if (!snap.exists()) return
+    const c = snap.data() as Omit<Club, 'id'>
+    tx.set(clubRef(code), { ...c, claimed: claimedOf(c.members, joins), updatedAt: Date.now() })
+  })
+}
 
 const firebaseBackend: Backend = {
   uid: firebaseUid,
@@ -100,8 +135,83 @@ const firebaseBackend: Backend = {
     const uid = await firebaseUid()
     const snap = await getDoc(clubRef(code))
     if (!snap.exists()) return 'missing'
+    if (((snap.data().blocked as string[] | undefined) ?? []).includes(uid)) return 'blocked'
     if (!(snap.data().uids as string[]).includes(uid)) await updateDoc(clubRef(code), { uids: arrayUnion(uid) })
     return 'ok'
+  },
+  async touchJoin(code) {
+    const uid = await firebaseUid()
+    const info = myJoinInfo()
+    const snap = await getDoc(joinRef(code, uid))
+    const now = Date.now()
+    if (!snap.exists()) {
+      await setDoc(joinRef(code, uid), { uid, ...info, joinedAt: now, seenAt: now, member: null })
+      return
+    }
+    const j = snap.data() as Join
+    if (sameInfo(j, info) && now - j.seenAt < TOUCH_EVERY) return
+    await updateDoc(joinRef(code, uid), { ...info, ...(info.gname ? {} : { gname: deleteField() }), seenAt: now })
+  },
+  watchMyJoin(code, cb) {
+    return afterAuth(() => {
+      const uid = auth!.currentUser!.uid
+      return onSnapshot(
+        joinRef(code, uid),
+        (snap) => cb(snap.exists() ? (snap.data() as Join) : null),
+        () => cb(null),
+      )
+    })
+  },
+  watchJoins(code, cb) {
+    return afterAuth(() =>
+      onSnapshot(
+        collection(db!, 'clubs', code, 'joins'),
+        (q) => cb(q.docs.map((d) => d.data() as Join)),
+        (e) => cb([], errText(e)),
+      ),
+    )
+  },
+  async chooseMember(code, m) {
+    const uid = await firebaseUid()
+    await runTransaction(db!, async (tx) => {
+      const cs = await tx.get(clubRef(code))
+      const js = await tx.get(joinRef(code, uid))
+      if (!cs.exists()) throw new Error('Nhóm không còn.')
+      if (!js.exists()) throw new Error('Chưa ghi được máy này vào nhóm, mở lại nhóm thử nhé.')
+      if ((js.data() as Join).member) throw new Error('Máy này đã chọn rồi. Chọn nhầm thì nhờ chủ nhóm đổi lại.')
+      const c = cs.data() as Omit<Club, 'id'>
+      const id = typeof m === 'string' ? m : m.id
+      const members = typeof m === 'string' || c.members.some((x) => x.id === id) ? c.members : [...c.members, m]
+      const claimed = (c.claimed ?? []).includes(id) ? (c.claimed ?? []) : [...(c.claimed ?? []), id]
+      tx.set(clubRef(code), { ...c, members, claimed, updatedAt: Date.now() })
+      tx.update(joinRef(code, uid), { member: id, seenAt: Date.now() })
+    })
+  },
+  async setJoinMember(code, uid, member) {
+    await updateDoc(joinRef(code, uid), { member })
+    await recountClaimed(code)
+  },
+  async removeJoin(code, uid) {
+    await runTransaction(db!, async (tx) => {
+      const snap = await tx.get(clubRef(code))
+      if (!snap.exists()) throw new Error('Nhóm không còn.')
+      const c = snap.data() as Omit<Club, 'id'>
+      if (c.admins.includes(uid)) throw new Error('Không xoá được chủ nhóm.')
+      tx.set(clubRef(code), { ...c, uids: c.uids.filter((x) => x !== uid), blocked: [...new Set([...(c.blocked ?? []), uid])], updatedAt: Date.now() })
+    })
+    // Tài khoản cũ chưa có thông tin máy thì không có gì để đánh dấu.
+    if ((await getDoc(joinRef(code, uid))).exists()) await updateDoc(joinRef(code, uid), { removedAt: Date.now() })
+    await recountClaimed(code)
+  },
+  async unblockJoin(code, uid) {
+    await runTransaction(db!, async (tx) => {
+      const snap = await tx.get(clubRef(code))
+      if (!snap.exists()) throw new Error('Nhóm không còn.')
+      const c = snap.data() as Omit<Club, 'id'>
+      tx.set(clubRef(code), { ...c, blocked: (c.blocked ?? []).filter((x) => x !== uid), updatedAt: Date.now() })
+    })
+    if ((await getDoc(joinRef(code, uid))).exists()) await updateDoc(joinRef(code, uid), { removedAt: deleteField() })
+    await recountClaimed(code)
   },
   watchClub(code, cb) {
     return afterAuth(() =>
@@ -169,6 +279,8 @@ const KEY = 'bia.v2'
 interface LocalData {
   clubs: Record<string, Club>
   sessions: Record<string, Session>
+  /** Người đã vào nhóm, khoá `mã/uid`. */
+  joins?: Record<string, Join>
 }
 const listeners = new Set<() => void>()
 const read = (): LocalData => {
@@ -189,6 +301,12 @@ const listen = (run: () => void) => {
   return () => void listeners.delete(run)
 }
 
+function localRecount(d: LocalData, code: string) {
+  const c = d.clubs[code]
+  const joins = Object.entries(d.joins ?? {}).filter(([k]) => k.startsWith(code + '/')).map(([, j]) => j)
+  if (c) d.clubs[code] = { ...c, claimed: claimedOf(c.members, joins) }
+}
+
 const localBackend: Backend = {
   uid: async () => 'local',
   async createClub(c) {
@@ -200,7 +318,67 @@ const localBackend: Backend = {
     return code
   },
   async joinClub(code) {
-    return read().clubs[code] ? 'ok' : 'missing'
+    const c = read().clubs[code]
+    return !c ? 'missing' : (c.blocked ?? []).includes('local') ? 'blocked' : 'ok'
+  },
+  async touchJoin(code) {
+    const d = read()
+    const k = `${code}/local`
+    const info = myJoinInfo()
+    const j = d.joins?.[k]
+    const now = Date.now()
+    if (j && sameInfo(j, info) && now - j.seenAt < TOUCH_EVERY) return
+    const { gname: _g, ...rest } = j ?? { uid: 'local', joinedAt: now, member: null }
+    void _g
+    d.joins = { ...d.joins, [k]: { ...(rest as Join), ...info, seenAt: now } }
+    write(d)
+  },
+  watchMyJoin: (code, cb) => listen(() => cb(read().joins?.[`${code}/local`] ?? null)),
+  watchJoins: (code, cb) => listen(() => cb(Object.entries(read().joins ?? {}).filter(([k]) => k.startsWith(code + '/')).map(([, j]) => j))),
+  async chooseMember(code, m) {
+    const d = read()
+    const c = d.clubs[code]
+    const j = d.joins?.[`${code}/local`]
+    if (!c || !j) throw new Error('Nhóm không còn.')
+    if (j.member) throw new Error('Máy này đã chọn rồi. Chọn nhầm thì nhờ chủ nhóm đổi lại.')
+    const id = typeof m === 'string' ? m : m.id
+    const members = typeof m === 'string' || c.members.some((x) => x.id === id) ? c.members : [...c.members, m]
+    d.clubs[code] = { ...c, members, claimed: [...new Set([...(c.claimed ?? []), id])], updatedAt: Date.now() }
+    d.joins![`${code}/local`] = { ...j, member: id, seenAt: Date.now() }
+    write(d)
+  },
+  async setJoinMember(code, uid, member) {
+    const d = read()
+    const k = `${code}/${uid}`
+    if (!d.joins?.[k]) return
+    d.joins[k] = { ...d.joins[k], member }
+    localRecount(d, code)
+    write(d)
+  },
+  async removeJoin(code, uid) {
+    const d = read()
+    const c = d.clubs[code]
+    if (!c) throw new Error('Nhóm không còn.')
+    if (c.admins.includes(uid)) throw new Error('Không xoá được chủ nhóm.')
+    d.clubs[code] = { ...c, uids: c.uids.filter((x) => x !== uid), blocked: [...new Set([...(c.blocked ?? []), uid])], updatedAt: Date.now() }
+    const k = `${code}/${uid}`
+    if (d.joins?.[k]) d.joins[k] = { ...d.joins[k], removedAt: Date.now() }
+    localRecount(d, code)
+    write(d)
+  },
+  async unblockJoin(code, uid) {
+    const d = read()
+    const c = d.clubs[code]
+    if (!c) throw new Error('Nhóm không còn.')
+    d.clubs[code] = { ...c, blocked: (c.blocked ?? []).filter((x) => x !== uid), updatedAt: Date.now() }
+    const k = `${code}/${uid}`
+    if (d.joins?.[k]) {
+      const { removedAt: _r, ...rest } = d.joins[k]
+      void _r
+      d.joins[k] = rest
+    }
+    localRecount(d, code)
+    write(d)
   },
   watchClub: (code, cb) => listen(() => cb(read().clubs[code] ?? null)),
   async mutateClub(code, fn) {
@@ -285,6 +463,14 @@ export const backend: Backend = {
   mutateSession: (code, id, fn) => track(() => raw.mutateSession(code, id, fn)),
   deleteSession: (code, id) => track(() => raw.deleteSession(code, id)),
   restoreSession: (code, s) => track(() => raw.restoreSession(code, s)),
+  // Ghi ngầm khi mở nhóm: không khoá màn hình.
+  touchJoin: (code) => raw.touchJoin(code),
+  watchMyJoin: (code, cb) => raw.watchMyJoin(code, cb),
+  watchJoins: (code, cb) => raw.watchJoins(code, cb),
+  chooseMember: (code, m) => track(() => raw.chooseMember(code, m)),
+  setJoinMember: (code, uid, m) => track(() => raw.setJoinMember(code, uid, m)),
+  removeJoin: (code, uid) => track(() => raw.removeJoin(code, uid)),
+  unblockJoin: (code, uid) => track(() => raw.unblockJoin(code, uid)),
 }
 
 /* ---------- Hook ---------- */
@@ -306,7 +492,7 @@ export function useClub(code: string) {
       .joinClub(code)
       .then((r) => {
         if (!alive) return
-        if (r === 'missing') return setState({ club: null, loading: false, error: 'missing' })
+        if (r !== 'ok') return setState({ club: null, loading: false, error: r })
         off = backend.watchClub(code, (club, error) => {
           setState({ club, loading: false, error })
           if (club) remember(club.id, club.name)
@@ -318,6 +504,28 @@ export function useClub(code: string) {
       off()
     }
   }, [code])
+  return state
+}
+
+/** Thông tin máy này trong nhóm (đã chọn là ai chưa). `loaded` false khi chưa đọc xong. */
+export function useMyJoin(code: string, ready: boolean) {
+  const [state, setState] = useState<{ join: Join | null; loaded: boolean }>({ join: null, loaded: false })
+  useEffect(() => {
+    if (!ready) return
+    // Ghi máy này vào danh sách người đã vào nhóm (lỗi thì bỏ qua: chỉ là thông tin thêm).
+    void backend.touchJoin(code).catch(() => {})
+    return backend.watchMyJoin(code, (join) => setState({ join, loaded: true }))
+  }, [code, ready])
+  return state
+}
+
+/** Chủ nhóm: mọi tài khoản đã vào nhóm. */
+export function useJoins(code: string, enabled: boolean) {
+  const [state, setState] = useState<{ joins: Join[]; error?: string }>({ joins: [] })
+  useEffect(() => {
+    if (!enabled) return
+    return backend.watchJoins(code, (joins, error) => setState({ joins, error }))
+  }, [code, enabled])
   return state
 }
 
