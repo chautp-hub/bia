@@ -7,7 +7,7 @@ import { accountantMoves, combinePay, formatMoney, payStatus, setPaid } from '..
 import { viDate } from '../lib/dates'
 import { Owes, PaidButton, payVerb, PersonSelect } from '../session/BangLa'
 import { Avatar, Card, Empty, Row, Section } from '../ui'
-import { ClubLoader, FeltHeader } from './ClubParts'
+import { clubBack, ClubLoader, FeltHeader } from './ClubParts'
 
 /**
  * Thanh toán gộp: chọn các buổi đã kết thúc, cộng lá và tiền bàn của từng người thành một bảng.
@@ -72,7 +72,7 @@ function Body({ club }: { club: Club }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <FeltHeader back={{ to: `/g/${club.id}`, label: club.name }} title="Thanh toán nhiều buổi" sub="Chọn các buổi, gộp lại trả một lần" />
+      <FeltHeader back={{ to: clubBack(club.id), label: club.name }} title="Thanh toán nhiều buổi" sub="Chọn các buổi, gộp lại trả một lần" />
       <main className="flex flex-col gap-5 px-5 pt-4 pb-10">
         {error && <Empty title="Không tải được các buổi">{error}</Empty>}
         {!ended.length ? (
@@ -181,7 +181,7 @@ function Body({ club }: { club: Club }) {
             )}
           </>
         )}
-        <Link to={`/g/${club.id}`} className="btn-secondary no-underline">
+        <Link to={clubBack(club.id)} className="btn-secondary no-underline">
           Về trang nhóm
         </Link>
       </main>
