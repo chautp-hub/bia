@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { updateGroup, useCanPlay } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
@@ -28,9 +28,23 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const tgame = g.games[ti] ?? game
   // Ván mới ghi thì trừ lá chấp (chapLa); ván lưu trước khi có tính năng này giữ luật cũ.
   const trules = tgame.rules ?? withChapLa(s.rules)
+  /**
+   * Ván đang nhập kết quả (lúc bấm "Kết thúc ván"). Máy khác lưu ván đó trước thì ván đang chơi nhảy sang ván sau:
+   * đóng ô nhập và báo, không để số đang gõ thành kết quả ván sau. Lúc chính máy này đang lưu thì bỏ qua.
+   */
+  const [openGi, setOpenGi] = useState<number | null>(null)
+  const savingHere = useRef(false)
+  const stale = !!rawDraft && !editing && openGi !== null && openGi !== gi && !savingHere.current
+  useEffect(() => {
+    if (!stale || openGi === null) return
+    setDraft(null)
+    setOpenGi(null)
+    setErr(`Ván ${openGi + 1} vừa được lưu ở máy khác nên số bạn đang nhập chưa lưu. Xem kết quả ván ${openGi + 1} ở danh sách bên dưới; giờ đang chơi ván ${gi + 1}.`)
+  }, [stale, openGi, gi])
   const close = () => {
     setDraft(null)
     setEditing(null)
+    setOpenGi(null)
   }
   const startEdit = (i: number) => {
     const x = g.games[i]
@@ -66,7 +80,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
     </>
   )
 
-  if (rawDraft && own && !s.ended && (editing || game.order.length >= MIN_PLAYERS)) {
+  if (rawDraft && !stale && own && !s.ended && (editing || game.order.length >= MIN_PLAYERS)) {
     const order = tgame.order
     const rules = trules
     // Máy khác vừa thêm người vào ván khi đang nhập: người mới có ô trống, người đã nghỉ thì bỏ qua.
@@ -205,10 +219,12 @@ export function Van({ s, g }: { s: Session; g: Group }) {
               // Ghi xong mới đóng form: ghi lỗi thì giữ nguyên số đã nhập và báo lỗi ngay trên nút.
               const res = tidyChap(order, toResults(draft), rules)
               setSaving(true)
+              savingHere.current = true
               setErr('')
               try {
                 if (editing) await updateGroup(s, g.id, (x) => editGame(x, editing.i, res, rules, editing.before))
-                else await updateGroup(s, g.id, (x) => finishGame(x, res, rules, gi))
+                // Lưu đúng ván đã mở; máy khác đã lưu ván đó thì finishGame báo AlreadySaved, không lưu thành ván sau.
+                else await updateGroup(s, g.id, (x) => finishGame(x, res, rules, openGi ?? gi))
                 close()
                 scrollTo(0, 0)
               } catch (e) {
@@ -219,6 +235,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                   setErr(`Chưa lưu: ${(e as Error).message}${e instanceof AlreadySaved ? ' Không lưu thêm lần nữa.' : ''}`)
                 } else setErr(saveError(e as Error))
               } finally {
+                savingHere.current = false
                 setSaving(false)
               }
             }}
@@ -278,7 +295,14 @@ export function Van({ s, g }: { s: Session; g: Group }) {
       )}
       {errBox}
       {own && (
-      <button className="btn-primary" onClick={() => setDraft(emptyDraft(game.order))}>
+      <button
+        className="btn-primary"
+        onClick={() => {
+          setErr('')
+          setOpenGi(gi)
+          setDraft(emptyDraft(game.order))
+        }}
+      >
         Kết thúc ván {gi + 1} · nhập kết quả
       </button>
       )}
