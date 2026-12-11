@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ownsSession, useAccount } from '../data/account'
 import { updateSession, useSessions } from '../data/store'
@@ -12,10 +12,14 @@ import { ClubLoader, FeltHeader } from './ClubParts'
 /**
  * Thanh toán gộp: chọn các buổi đã kết thúc, cộng lá và tiền bàn của từng người thành một bảng.
  * Đánh dấu một người đã trả / đã nhận thì đánh dấu người đó ở từng buổi đã chọn.
+ * Chỉ liệt kê buổi còn người chưa thanh toán; buổi vừa xong ngay trên trang này vẫn giữ lại tới khi rời trang.
  */
 function Body({ club }: { club: Club }) {
   const { sessions, loading, error } = useSessions(club.id, true)
-  const ended = sessions.filter((s) => s.ended && payStatus(s).due.length > 0)
+  // Buổi đã từng hiện trên trang (lúc còn người chưa thanh toán): đánh dấu xong cũng không biến mất giữa chừng.
+  const shown = useRef(new Set<string>())
+  for (const s of sessions) if (s.ended && !payStatus(s).done && payStatus(s).due.length > 0) shown.current.add(s.id)
+  const ended = sessions.filter((s) => s.ended && payStatus(s).due.length > 0 && shown.current.has(s.id))
   // Mặc định chọn các buổi còn người chưa thanh toán; giữ nguyên lựa chọn khi đánh dấu xong.
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -72,7 +76,7 @@ function Body({ club }: { club: Club }) {
       <main className="flex flex-col gap-5 px-5 pt-4 pb-10">
         {error && <Empty title="Không tải được các buổi">{error}</Empty>}
         {!ended.length ? (
-          <Empty title="Chưa có buổi nào cần thanh toán">Kết thúc một buổi chơi thì buổi đó hiện ở đây.</Empty>
+          <Empty title="Không còn buổi nào cần thanh toán">Buổi đã thanh toán xong không hiện ở đây. Kết thúc một buổi chơi mà còn người chưa thanh toán thì buổi đó hiện ở đây.</Empty>
         ) : (
           <>
             <Section title="Chọn buổi" right={`${selected.length}/${ended.length} buổi`}>
