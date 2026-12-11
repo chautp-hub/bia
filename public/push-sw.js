@@ -13,6 +13,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(d.title || 'Sổ tay Bi-a', {
       body: d.body || '',
       tag: d.tag || undefined,
+      // Thông báo mới cùng loại (vd. nhắc nợ 12h thay cho 9h) vẫn kêu, không thay im lặng.
+      renotify: !!d.tag,
       icon: '/pwa-192.png',
       badge: '/pwa-192.png',
       data: { url: d.url || '/' },
