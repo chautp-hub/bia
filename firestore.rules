@@ -194,7 +194,19 @@ service cloud.firestore {
               && (!('mode' in d.fee) || d.fee.mode in ['cash', 'la'])
               && (!('skip' in d.fee) || (d.fee.skip is list && d.fee.skip.size() <= 20))))
             && (!('rate' in d) || (d.rate is int && d.rate >= 0 && d.rate <= 100000000))
-            && (!('accountant' in d) || d.accountant == null || d.accountant is string);
+            && (!('accountant' in d) || d.accountant == null || d.accountant is string)
+            && (!('who' in d) || (d.who is list && d.who.size() <= 40));
+        }
+        // Người đang chơi trong buổi: đăng nhập Google, đã chọn "Tôi là ai" (chưa bị chủ nhóm xoá) và tên đó có trong buổi.
+        function plays() {
+          let j = get(/databases/$(database)/documents/clubs/$(code)/joins/$(request.auth.uid)).data;
+          return j.get('member', null) is string && !('removedAt' in j)
+            && j.member in resource.data.get('who', []);
+        }
+        // Người chơi được đổi: ván (Live), bảng chơi giấy, tiền bàn, kế toán, thanh toán, kết thúc / mở lại buổi.
+        // Luật buổi (cả giá lá), tên, ngày, chỗ chơi giữ nguyên.
+        function onlyPlay() {
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groups', 'paper', 'papers', 'ended', 'who', 'fee', 'accountant', 'paid', 'updatedAt']);
         }
         // Người tạo buổi (tên, gmail): chỉ ghi đúng email của tài khoản đang đăng nhập; đã có thì không đổi.
         function newCreatorOk() {
@@ -226,6 +238,12 @@ service cloud.firestore {
           && resource.data.createdBy == request.auth.uid
           && request.resource.data.createdBy == resource.data.createdBy
           && creatorKept()
+          && !playChanged();
+        // Người đang chơi trong buổi (không phải người tạo): nhập kết quả, thêm bớt người, tiền bàn, kế toán, thanh toán,
+        // kết thúc buổi; không sửa luật, không xoá buổi.
+        allow update: if google() && inClub() && validSession()
+          && resource.data.createdBy != request.auth.uid
+          && onlyPlay() && plays()
           && !playChanged();
         // Đã có người được đánh dấu thanh toán thì không xoá buổi được nữa.
         allow delete: if google() && resource.data.createdBy == request.auth.uid

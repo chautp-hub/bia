@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useOwnsSession } from '../data/account'
-import { updateGroup } from '../data/store'
+import { updateGroup, useCanPlay } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
 import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, winBonus, withChapLa } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
@@ -20,7 +19,8 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const [saving, setSaving] = useState(false)
   /** Đang sửa ván đã lưu nào (null: đang nhập ván đang chơi) và kết quả lúc mở form để biết máy khác có sửa chen không. */
   const [editing, setEditing] = useState<{ i: number; before: string } | null>(null)
-  const own = useOwnsSession(s)
+  // Người tạo buổi, hoặc người đang chơi trong buổi (đăng nhập Google, đã chọn Tôi là ai).
+  const own = useCanPlay(s)
   const gi = g.games.length - 1
   const game = g.games[gi]
   // Ván đang nhập trong form: ván đang chơi, hoặc ván đã lưu đang sửa (tính theo luật lúc chơi ván đó).

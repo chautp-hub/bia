@@ -157,6 +157,8 @@ export interface PaperTable {
 
 export interface Session {
   id: string
+  /** Mã thành viên có trong buổi (mọi bàn), app tự ghi mỗi lần lưu. Luật Firestore dùng để cho người đang chơi ghi ván. */
+  who?: string[]
   /** Mã nhóm chơi. */
   club: string
   title: string

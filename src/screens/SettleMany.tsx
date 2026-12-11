@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ownsSession, useAccount } from '../data/account'
-import { updateSession, useSessions } from '../data/store'
+import { useAccount } from '../data/account'
+import { canPlay, updateSession, useMyMember, useSessions } from '../data/store'
 import type { Club, Session } from '../data/types'
 import { accountantMoves, combinePay, formatMoney, payStatus, setPaid } from '../lib/bia'
 import { viDate } from '../lib/dates'
@@ -26,6 +26,7 @@ function Body({ club }: { club: Club }) {
   const [err, setErr] = useState('')
   const [accountant, setAccountant] = useState<string | null>(null)
   const me = useAccount()
+  const member = useMyMember(club.id)
   if (loading) return null
   const chosen = picked ?? new Set(ended.filter((s) => !payStatus(s).done).map((s) => s.id))
   const selected = ended.filter((s) => chosen.has(s.id))
@@ -51,8 +52,8 @@ function Body({ club }: { club: Club }) {
   const moves = acc ? accountantMoves(openLa, openMoney, acc) : []
   const part = (la: number, money: number) => [la ? `${la} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
 
-  // Chỉ đánh dấu được nếu mọi buổi của người đó (trong các buổi đã chọn) đều do máy này tạo.
-  const mine = new Set(selected.filter((s) => ownsSession(me, s)).map((s) => s.id))
+  // Chỉ đánh dấu được nếu máy này có quyền ở mọi buổi của người đó (trong các buổi đã chọn): tạo buổi, hoặc đang chơi trong buổi.
+  const mine = new Set(selected.filter((s) => canPlay(me, s, member)).map((s) => s.id))
   const canMark = (id: string) => now.sessionsOf[id].every((sid) => mine.has(sid))
   const others = selected.filter((s) => !mine.has(s.id))
 
@@ -131,7 +132,7 @@ function Body({ club }: { club: Club }) {
                   )}
                   {me?.google && others.length > 0 && (
                     <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">
-                      Chỉ người tạo buổi mới đánh dấu thanh toán được. {others.map((s) => s.title).join(', ')} do người khác tạo, nên người có lá ở các buổi đó chỉ xem được.
+                      Chỉ người tạo buổi và người đang chơi trong buổi mới đánh dấu thanh toán được. Máy này không chơi {others.map((s) => s.title).join(", ")}, nên người có lá ở các buổi đó chỉ xem được.
                     </p>
                   )}
                   <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Đánh dấu một người thì người đó được đánh dấu đã thanh toán ở từng buổi đã chọn. Bấm lại để bỏ.</p>
