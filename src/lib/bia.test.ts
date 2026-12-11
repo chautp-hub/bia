@@ -188,6 +188,15 @@ describe('vòng đời nhóm', () => {
 })
 
 describe('lưu lặp, xoá ván', () => {
+  it('ván lưu ghi người lưu; sửa ván giữ người lưu cũ', () => {
+    let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
+    g = finishGame(g, { t: R(0), h: R(3) }, RULES, 0, 'uidA')
+    expect(g.games[0].by).toBe('uidA')
+    expect(g.games[1].by).toBeUndefined()
+    g = editGame(g, 0, { t: R(2), h: R(0) }, RULES)
+    expect(g.games[0].by).toBe('uidA')
+    expect(finishGame(g, { t: R(0), h: R(1) }, RULES, 1).games[1].by).toBeUndefined()
+  })
   it('bấm Lưu nhiều lần cho cùng một ván chỉ lưu một lần', () => {
     let g = newGroup('A', 'Bàn', [P('t', 'Tùng'), P('h', 'Hải')])
     g = finishGame(g, { t: R(0), h: R(3) }, RULES, 0)

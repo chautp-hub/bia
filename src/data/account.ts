@@ -81,6 +81,12 @@ async function redirect(provider: GoogleAuthProvider) {
 export const canCreateSession = (acc: Account | null) => !!acc?.google
 export const ownsSession = (acc: Account | null, s: { createdBy: string }) => !!acc?.google && acc.uid === s.createdBy
 
+/**
+ * Sửa, xoá được một ván / bảng chơi giấy đã lưu không: người tạo buổi được hết; người khác chỉ cái do chính mình lưu (`by`).
+ * Còn cần quyền chơi buổi (`useCanPlay`).
+ */
+export const ownsEntry = (acc: Account | null, s: { createdBy: string }, by: string | undefined) => ownsSession(acc, s) || (!!by && !!acc && acc.uid === by)
+
 /** Máy này có được sửa / chơi buổi `s` không. */
 export function useOwnsSession(s: { createdBy: string }) {
   return ownsSession(useAccount(), s)

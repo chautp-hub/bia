@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { currentAccount } from '../data/account'
 import { updateGroup, useCanPlay } from '../data/store'
 import type { DraftResult, Group, Session } from '../data/types'
 import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, winBonus, withChapLa } from '../lib/bia'
@@ -224,7 +225,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
               try {
                 if (editing) await updateGroup(s, g.id, (x) => editGame(x, editing.i, res, rules, editing.before))
                 // Lưu đúng ván đã mở; máy khác đã lưu ván đó thì finishGame báo AlreadySaved, không lưu thành ván sau.
-                else await updateGroup(s, g.id, (x) => finishGame(x, res, rules, openGi ?? gi))
+                else await updateGroup(s, g.id, (x) => finishGame(x, res, rules, openGi ?? gi, currentAccount()?.uid))
                 close()
                 scrollTo(0, 0)
               } catch (e) {

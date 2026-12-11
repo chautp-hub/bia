@@ -280,12 +280,12 @@ export class AlreadySaved extends Error {}
  * Lưu kết quả ván đang chơi và sinh ván kế tiếp.
  * `index`: số thứ tự (từ 0) của ván đang nhập lúc mở form; nếu ván đó đã lưu rồi thì báo `AlreadySaved`, không lưu lặp.
  */
-export function finishGame(group: Group, res: Record<string, Result>, rules: Rules, index?: number): Group {
+export function finishGame(group: Group, res: Record<string, Result>, rules: Rules, index?: number, by?: string): Group {
   if (index !== undefined && group.games.length - 1 !== index) throw new AlreadySaved(`Ván ${index + 1} đã được lưu rồi.`)
   const games = group.games.slice()
   const cur = games[games.length - 1]
   // Ván mở lại để sửa thì giữ luật lúc chơi ván đó.
-  games[games.length - 1] = { ...cur, res, rules: cur.rules ?? rules }
+  games[games.length - 1] = { ...cur, res, rules: cur.rules ?? rules, ...(by && !cur.by ? { by } : {}) }
   games.push({ order: nextOrder(cur.order, res, rules), res: null })
   return { ...group, games }
 }
