@@ -1,4 +1,4 @@
-import { deleteDoc, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore'
+import { deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging'
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -84,6 +84,13 @@ export function setPushLater() {
   emit()
 }
 
+/**
+ * Ghi lên Firestore mà không bắt người dùng chờ mạng: đợi tối đa 8 giây. Mạng chập chờn (iPhone vừa bật lại app,
+ * Firestore chưa nối lại) thì lần ghi đã nằm trong bộ nhớ trên máy và Firestore tự gửi khi có mạng.
+ * Bị luật bảo mật từ chối thì vẫn báo lỗi ngay.
+ */
+const settle = (p: Promise<unknown>) => Promise.race([p, new Promise((r) => setTimeout(r, 8000))])
+
 async function registration() {
   const reg = await navigator.serviceWorker?.ready
   if (!reg) throw new Error('App chưa sẵn sàng, tải lại trang rồi thử lại.')
@@ -100,13 +107,16 @@ export async function enablePush(): Promise<string | null> {
   try {
     const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: await registration() })
     const id = deviceId() ?? Math.random().toString(36).slice(2, 12)
-    const user = doc(db, 'users', uid)
-    if (!(await getDoc(user)).exists()) await setDoc(user, { prefs: DEFAULT_PREFS, debtEvery: 3 })
-    await setDoc(doc(db, 'users', uid, 'devices', id), { token, device: deviceLabel(navigator.userAgent), at: Date.now() })
+    // Không đọc trước (đọc cần mạng, máy đang mất kết nối thì báo lỗi): tạo tài liệu cài đặt rỗng nếu chưa có,
+    // thiếu công tắc nào thì app và máy chủ dùng mặc định. Đã có thì giữ nguyên.
     localStorage.setItem(DEVICE_KEY, id)
+    await settle(setDoc(doc(db, 'users', uid), {}, { merge: true }))
+    await settle(setDoc(doc(db, 'users', uid, 'devices', id), { token, device: deviceLabel(navigator.userAgent), at: Date.now() }))
     emit()
     return null
   } catch (e) {
+    localStorage.removeItem(DEVICE_KEY)
+    emit()
     return `Không bật được thông báo: ${(e as Error).message}`
   }
 }
