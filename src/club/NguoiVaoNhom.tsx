@@ -1,5 +1,7 @@
 import { createContext, useContext, useState } from 'react'
+import { Link } from 'react-router'
 import { currentAccount } from '../data/account'
+import { firebaseEnabled } from '../lib/firebase'
 import { backend, newId, useJoins } from '../data/store'
 import type { Club, Join, Player } from '../data/types'
 import { guessMember, newMember } from '../lib/bia'
@@ -168,6 +170,11 @@ export function MeCard({ club, join, onChoose }: { club: Club; join: Join | null
           {join.google && join.gname ? <span className="text-muted"> · Google · {join.gname}</span> : null}
         </span>
         <span className="text-muted">Chọn nhầm? Nhờ chủ nhóm đổi lại ở mục Người đã vào nhóm.</span>
+        {firebaseEnabled && (
+          <Link to="/thong-bao" className="mt-1 self-start font-semibold text-felt">
+            Cài đặt thông báo ›
+          </Link>
+        )}
       </span>
     </Card>
   )

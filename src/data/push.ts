@@ -24,7 +24,8 @@ export type PushState =
   | 'unsupported'
   /** iPhone/iPad chưa cài app lên màn hình chính. */
   | 'ios-install'
-  | 'need-google'
+  /** Chưa đăng nhập Google và chưa chọn "Tôi là ai" ở nhóm nào: máy chủ không biết gửi cho ai. */
+  | 'need-member'
   /** Người dùng đã bấm "Không cho phép". */
   | 'denied'
   /** Bật được, chưa bật. */
@@ -44,6 +45,28 @@ function deviceId(): string | null {
   }
 }
 
+/** Máy này đã chọn "Tôi là ai" ở ít nhất một nhóm (ghi khi đọc thấy lựa chọn của máy trong nhóm). */
+const CHOSEN_KEY = 'bia.chosen'
+function chosen(): boolean {
+  try {
+    return localStorage.getItem(CHOSEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+let lastGoogle = false
+/** Gọi khi thấy máy này đã chọn "Tôi là ai" trong một nhóm: từ đó máy không đăng nhập cũng nhận được thông báo. */
+export function markChosen() {
+  if (chosen()) return
+  try {
+    localStorage.setItem(CHOSEN_KEY, '1')
+  } catch {
+    return
+  }
+  emit()
+  autoPush(lastGoogle)
+}
+
 function baseState(google: boolean): PushState {
   if (!firebaseEnabled || !VAPID) return 'off-app'
   const env = currentEnv()
@@ -52,7 +75,7 @@ function baseState(google: boolean): PushState {
     return env === 'ios' ? 'ios-install' : 'unsupported'
   }
   if (supported === false || typeof Notification === 'undefined') return 'unsupported'
-  if (!google) return 'need-google'
+  if (!google && !chosen()) return 'need-member'
   if (Notification.permission === 'denied') return 'denied'
   return Notification.permission === 'granted' && deviceId() ? 'on' : 'ready'
 }
@@ -80,13 +103,14 @@ const runningAsApp = () => currentEnv() === 'standalone'
 
 let autoStarted = false
 /**
- * Mặc định bật thông báo cho máy đã cài app (tài khoản Google), không hỏi trong app. Chỉ khi người dùng tắt ở
+ * Mặc định bật thông báo cho máy đã cài app (tài khoản Google, hoặc không đăng nhập nhưng đã chọn "Tôi là ai"), không hỏi trong app. Chỉ khi người dùng tắt ở
  * trang Thông báo thì thôi. Điện thoại vẫn bắt hỏi "Cho phép" một lần, và iPhone chỉ cho hỏi khi người dùng
  * vừa chạm màn hình: nên hỏi ngay lần chạm đầu tiên trong app. Đã cho phép rồi thì bật luôn, không hỏi gì.
  * Đang bật thì mỗi lần mở app làm mới địa chỉ nhận (địa chỉ có thể đổi theo thời gian).
  */
 export function autoPush(google: boolean) {
-  if (autoStarted || !google || !runningAsApp() || turnedOff()) return
+  lastGoogle = google
+  if (autoStarted || !(google || chosen()) || !runningAsApp() || turnedOff()) return
   const state = baseState(google)
   if (state !== 'ready' && state !== 'on') return
   autoStarted = true
@@ -117,7 +141,7 @@ async function registration() {
 /** Bật thông báo trên máy này. Trả về lỗi để hiện cho người dùng, hoặc null nếu xong. */
 export async function enablePush(): Promise<string | null> {
   const uid = auth?.currentUser?.uid
-  if (!app || !db || !uid || !VAPID) return 'Cần đăng nhập Google.'
+  if (!app || !db || !uid || !VAPID) return 'App chưa sẵn sàng, mở lại app thử nhé.'
   const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   emit()
   if (perm !== 'granted') return perm === 'denied' ? 'Điện thoại đang chặn thông báo của app.' : 'Chưa cho phép thông báo.'
@@ -158,7 +182,7 @@ export interface PushSettings {
 /** Cài đặt thông báo của tài khoản (áp dụng cho mọi nhóm, mọi máy). */
 export function usePushSettings(): { settings: PushSettings | null; save: (s: PushSettings) => Promise<void> } {
   const acc = useAccount()
-  const uid = acc?.google ? acc.uid : null
+  const uid = acc?.uid ?? null
   const [settings, setSettings] = useState<PushSettings | null>(null)
   useEffect(() => {
     if (!db || !uid) return
