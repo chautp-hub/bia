@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ownsEntry, useAccount } from '../data/account'
 import { updateGroup, useCanPlay } from '../data/store'
 import type { Group, Session } from '../data/types'
 import { chapCuts, clearsTable, deleteGame, gameRules, lossOf, scoreGame, victimOf, winBonus, winnerOf } from '../lib/bia'
@@ -8,12 +9,13 @@ import { Balance, Card, Section } from '../ui'
 const key = (res: NonNullable<Group['games'][number]['res']>) => JSON.stringify(Object.keys(res).sort().map((id) => [id, res[id]]))
 const same = (a: Group['games'][number] | undefined, b: Group['games'][number]) => !!a?.res && !!b.res && key(a.res) === key(b.res)
 
-/** Các ván đã lưu, ván mới nhất trên cùng; người tạo buổi sửa hoặc xoá được từng ván. Nằm dưới tab Chơi Live. */
+/** Các ván đã lưu, ván mới nhất trên cùng. Sửa, xoá: người tạo buổi mọi ván; người chơi khác chỉ ván mình lưu. Nằm dưới tab Chơi Live. */
 export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: number) => void }) {
   const [asking, setAsking] = useState<number | null>(null)
   const [err, setErr] = useState('')
   // Buổi đã chơi xong thì không sửa, xoá ván; muốn sửa phải mở lại buổi.
-  const own = useCanPlay(s) && !s.ended
+  const play = useCanPlay(s) && !s.ended
+  const acc = useAccount()
   const done = g.games.map((x, i) => ({ x, i })).filter(({ x }) => x.res).reverse()
   if (!done.length) return null
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'
@@ -35,6 +37,8 @@ export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: n
         const clear = clearsTable(res, w, rules)
         const bonus = winBonus(rules)
         const dup = same(g.games[i - 1], x)
+        // Người tạo buổi sửa, xoá được mọi ván; người chơi khác chỉ ván do chính mình lưu.
+        const own = play && ownsEntry(acc, s, x.by)
         return (
           <Card key={i} className="overflow-hidden pb-1.5">
             <div className="flex items-center gap-2 px-4 pt-2.5 pb-1">
@@ -57,7 +61,9 @@ export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: n
                 </div>
               )
             })}
-            {!own ? null : asking === i ? (
+            {!play ? null : !own ? (
+              <p className="m-0 px-4 pt-1 pb-1.5 text-[0.7059rem] text-muted">Ván do người khác ghi: chỉ người ghi hoặc người tạo buổi sửa, xoá được.</p>
+            ) : asking === i ? (
               <div className="mx-4 mt-1.5 mb-1 flex flex-col gap-2 rounded-xl bg-amber-soft p-3">
                 <span className="text-[0.8235rem] text-amber-ink">Xoá ván {i + 1}? Lá của ván này bị trừ khỏi bảng lá, không lấy lại được. Các ván sau giữ nguyên.</span>
                 <div className="flex gap-2">

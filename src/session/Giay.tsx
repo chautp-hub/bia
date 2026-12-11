@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ownsEntry, useAccount } from '../data/account'
 import { newId, updateSession, useCanPlay } from '../data/store'
 import type { Club, Group, PaperTable, Player, Session } from '../data/types'
 import { dropPaperTable, formatLa, paperCount, paperOf, paperTables, putPaperTable } from '../lib/bia'
@@ -26,6 +27,7 @@ const clock = (at: number) => (at ? new Date(at).toLocaleTimeString('vi-VN', { h
 export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
   // Buổi đã chơi xong thì chỉ xem; muốn nhập, sửa phải mở lại buổi.
   const own = useCanPlay(s) && !s.ended
+  const acc = useAccount()
   const [draft, setDraft] = useState<Draft | null>(null)
   const tables = paperTables(s)
   const who = (id: string): Player => g.players.find((p) => p.id === id) ?? club.members.find((m) => m.id === id) ?? { id, name: '?', color: '#888' }
@@ -35,7 +37,10 @@ export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const total = paperOf(s)
   const count = paperCount(s)
   const people = Object.keys(count).sort((a, b) => (total[b] ?? 0) - (total[a] ?? 0))
-  const add = () => setDraft({ t: { id: newId(), players: [], values: {}, at: Date.now() }, no: tables.length + 1, step: 1, isNew: true })
+  const add = () => {
+    const by = acc?.uid
+    setDraft({ t: { id: newId(), players: [], values: {}, at: Date.now(), ...(by ? { by } : {}) }, no: tables.length + 1, step: 1, isNew: true })
+  }
 
   return (
     <>
@@ -53,7 +58,9 @@ export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
             <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 py-1.5">
               <span className="flex-1 text-[0.9412rem] font-semibold">Bảng {i + 1}</span>
               <span className="text-[0.7647rem] text-muted">{[`${t.players.length} người`, clock(t.at)].filter(Boolean).join(' · ')}</span>
-              {own && (
+              {/* Người tạo buổi sửa, xoá được mọi bảng; người chơi khác chỉ bảng do chính mình tạo. */}
+              {own && !ownsEntry(acc, s, t.by) && <span className="text-[0.7059rem] text-muted">người khác ghi</span>}
+              {own && ownsEntry(acc, s, t.by) && (
                 <button
                   type="button"
                   aria-label={`Sửa bảng ${i + 1}`}

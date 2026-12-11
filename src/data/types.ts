@@ -28,6 +28,8 @@ export interface Player {
 }
 
 export interface Game {
+  /** Tài khoản đã lưu ván (uid). Chỉ người này và người tạo buổi sửa, xoá được; ván cũ không có thì chỉ người tạo buổi. */
+  by?: string
   /** Thứ tự đánh, phần tử đầu đánh trước. */
   order: string[]
   /** null khi ván chưa kết thúc. */
@@ -153,6 +155,8 @@ export interface PaperTable {
   values: Record<string, number>
   /** Lúc tạo bảng (ms); bảng chuyển từ dữ liệu cũ là 0. */
   at: number
+  /** Tài khoản đã tạo bảng (uid). Chỉ người này và người tạo buổi sửa, xoá được; bảng cũ không có thì chỉ người tạo buổi. */
+  by?: string
 }
 
 export interface Session {

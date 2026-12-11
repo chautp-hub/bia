@@ -1,7 +1,6 @@
 import { Link, NavLink, useParams } from 'react-router'
-import { ownsSession, useAccount } from '../data/account'
-import { useCanPlay, useSession } from '../data/store'
-import type { Club, Session } from '../data/types'
+import { useSession } from '../data/store'
+import type { Club } from '../data/types'
 import { describeRules } from '../lib/bia'
 import { viDate } from '../lib/dates'
 import { BangLa } from '../session/BangLa'
@@ -18,25 +17,6 @@ const TABS = [
   { to: 'bang-la', label: 'Kết quả', icon: <><rect x="3.5" y="5" width="10" height="14" rx="1.6" transform="rotate(-10 8.5 12)" /><rect x="10.5" y="5" width="10" height="14" rx="1.6" transform="rotate(8 15.5 12)" /><path d="M15.6 10.2l-1.6 2 1.6 2 1.6-2z" /></> },
   { to: 'ban', label: 'Người & luật', icon: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.5a5 5 0 0 1 5 5" /></> },
 ]
-
-/** Buổi người khác tạo: nói rõ máy này chỉ xem, hay đang chơi trong buổi (ghi ván được, không sửa luật). */
-function PlayNote({ s }: { s: Session }) {
-  const acc = useAccount()
-  const play = useCanPlay(s)
-  if (!acc?.google || ownsSession(acc, s)) return null
-  if (!play)
-    return (
-      <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
-        <b>Chỉ xem.</b> Chỉ người tạo buổi và người đang chơi trong buổi (đã chọn "Tôi là ai" ở trang nhóm) mới ghi ván được.
-      </p>
-    )
-  if (s.ended) return null
-  return (
-    <p role="status" className="m-0 rounded-lg bg-felt-soft px-3.5 py-2.5 text-[0.8235rem] text-ink">
-      Bạn đang chơi buổi này: ghi ván, thêm bớt người, tiền bàn, thanh toán, kết thúc buổi được. Luật buổi và xoá buổi chỉ người tạo.
-    </p>
-  )
-}
 
 function Body({ club }: { club: Club }) {
   const { sid = '', tab = '' } = useParams()
@@ -67,8 +47,6 @@ function Body({ club }: { club: Club }) {
       />
 
       <main className="flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-24">
-        {/* Chưa đăng nhập thì chỉ xem, không cần nhắc; đã đăng nhập mà là buổi của người khác thì nói rõ vì sao không ghi được. */}
-        <PlayNote s={session} />
         {tab === 'bang-la' ? (
           <BangLa s={session} g={group} />
         ) : tab === 'giay' ? (
