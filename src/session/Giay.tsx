@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useOwnsSession } from '../data/account'
-import { newId, updateSession } from '../data/store'
+import { newId, updateSession, useCanPlay } from '../data/store'
 import type { Club, Group, PaperTable, Player, Session } from '../data/types'
 import { dropPaperTable, formatLa, paperCount, paperOf, paperTables, putPaperTable } from '../lib/bia'
 import { Avatar, Card, Row, SaveBar, Section } from '../ui'
@@ -26,7 +25,7 @@ const clock = (at: number) => (at ? new Date(at).toLocaleTimeString('vi-VN', { h
  */
 export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
   // Buổi đã chơi xong thì chỉ xem; muốn nhập, sửa phải mở lại buổi.
-  const own = useOwnsSession(s) && !s.ended
+  const own = useCanPlay(s) && !s.ended
   const [draft, setDraft] = useState<Draft | null>(null)
   const tables = paperTables(s)
   const who = (id: string): Player => g.players.find((p) => p.id === id) ?? club.members.find((m) => m.id === id) ?? { id, name: '?', color: '#888' }

@@ -2,8 +2,8 @@ import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
-import { currentAccount } from './account'
-import { claimedOf, deviceLabel } from '../lib/bia'
+import { currentAccount, ownsSession, useAccount } from './account'
+import { claimedOf, deviceLabel, whoOf } from '../lib/bia'
 import { markChosen } from './push'
 import type { Club, Group, Join, Player, Session } from './types'
 
@@ -252,14 +252,15 @@ const firebaseBackend: Backend = {
     const uid = await firebaseUid()
     const id = newId()
     const creator = me()
-    await setDoc(sessionRef(code, id), { ...s, club: code, createdBy: uid, ...(creator ? { creator } : {}), updatedAt: Date.now() })
+    await setDoc(sessionRef(code, id), { ...s, who: whoOf(s), club: code, createdBy: uid, ...(creator ? { creator } : {}), updatedAt: Date.now() })
     return id
   },
   async mutateSession(code, id, fn) {
     await runTransaction(db!, async (tx) => {
       const snap = await tx.get(sessionRef(code, id))
       if (!snap.exists()) throw new Error('Buổi chơi không còn.')
-      tx.set(sessionRef(code, id), { ...strip(withCreator(fn({ ...(snap.data() as Omit<Session, 'id'>), id }), auth!.currentUser?.uid)), updatedAt: Date.now() })
+      const next = strip(withCreator(fn({ ...(snap.data() as Omit<Session, 'id'>), id }), auth!.currentUser?.uid))
+      tx.set(sessionRef(code, id), { ...next, who: whoOf(next), updatedAt: Date.now() })
     })
   },
   async deleteSession(code, id) {
@@ -270,7 +271,7 @@ const firebaseBackend: Backend = {
     const { creator: _c, ...rest } = strip(s)
     void _c
     const creator = me()
-    await setDoc(sessionRef(code, s.id), { ...rest, club: code, createdBy: uid, ...(creator ? { creator } : {}), updatedAt: Date.now() })
+    await setDoc(sessionRef(code, s.id), { ...rest, who: whoOf(rest), club: code, createdBy: uid, ...(creator ? { creator } : {}), updatedAt: Date.now() })
   },
 }
 
@@ -394,7 +395,7 @@ const localBackend: Backend = {
     const d = read()
     const id = newId()
     const creator = me()
-    d.sessions[`${code}/${id}`] = { ...s, id, club: code, createdBy: 'local', ...(creator ? { creator } : {}), updatedAt: Date.now() }
+    d.sessions[`${code}/${id}`] = { ...s, who: whoOf(s), id, club: code, createdBy: 'local', ...(creator ? { creator } : {}), updatedAt: Date.now() }
     write(d)
     return id
   },
@@ -402,7 +403,8 @@ const localBackend: Backend = {
     const d = read()
     const k = `${code}/${id}`
     if (!d.sessions[k]) throw new Error('Buổi chơi không còn.')
-    d.sessions[k] = { ...withCreator(fn(d.sessions[k]), 'local'), id, club: code, updatedAt: Date.now() }
+    const next = withCreator(fn(d.sessions[k]), 'local')
+    d.sessions[k] = { ...next, who: whoOf(next), id, club: code, updatedAt: Date.now() }
     write(d)
   },
   async deleteSession(code, id) {
@@ -415,7 +417,7 @@ const localBackend: Backend = {
     const { creator: _c, ...rest } = s
     void _c
     const creator = me()
-    d.sessions[`${code}/${s.id}`] = { ...rest, club: code, createdBy: 'local', ...(creator ? { creator } : {}), updatedAt: Date.now() }
+    d.sessions[`${code}/${s.id}`] = { ...rest, who: whoOf(rest), club: code, createdBy: 'local', ...(creator ? { creator } : {}), updatedAt: Date.now() }
     write(d)
   },
 }
@@ -553,6 +555,23 @@ export function useSession(code: string, id: string, ready: boolean) {
     return backend.watchSession(code, id, (session, error) => setState({ session, loading: false, error }))
   }, [code, id, ready])
   return state
+}
+
+/**
+ * Máy này có được chơi buổi `s` không: ghi ván (Live và giấy), thêm bớt người, kết thúc buổi.
+ * Người tạo buổi luôn được. Người khác phải đăng nhập Google, đã chọn "Tôi là ai" và đang có trong buổi (khớp firestore.rules).
+ * Sửa luật, tiền bàn, thanh toán, xoá buổi vẫn chỉ người tạo (`useOwnsSession`).
+ */
+export function useCanPlay(s: Session): boolean {
+  const acc = useAccount()
+  const own = ownsSession(acc, s)
+  const [member, setMember] = useState<string | null>(null)
+  const google = !!acc?.google
+  useEffect(() => {
+    if (own || !google) return
+    return backend.watchMyJoin(s.club, (j) => setMember(j && !j.removedAt ? j.member : null))
+  }, [s.club, own, google])
+  return own || (google && !!member && (s.who ?? []).includes(member))
 }
 
 export function updateSession(s: Session, fn: (s: Session) => Session) {

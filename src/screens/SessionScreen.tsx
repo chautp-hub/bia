@@ -1,7 +1,7 @@
 import { Link, NavLink, useParams } from 'react-router'
 import { ownsSession, useAccount } from '../data/account'
-import { useSession } from '../data/store'
-import type { Club } from '../data/types'
+import { useCanPlay, useSession } from '../data/store'
+import type { Club, Session } from '../data/types'
 import { describeRules } from '../lib/bia'
 import { viDate } from '../lib/dates'
 import { BangLa } from '../session/BangLa'
@@ -19,10 +19,28 @@ const TABS = [
   { to: 'ban', label: 'Người & luật', icon: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.5a5 5 0 0 1 5 5" /></> },
 ]
 
+/** Buổi người khác tạo: nói rõ máy này chỉ xem, hay đang chơi trong buổi (ghi ván được, không sửa luật). */
+function PlayNote({ s }: { s: Session }) {
+  const acc = useAccount()
+  const play = useCanPlay(s)
+  if (!acc?.google || ownsSession(acc, s)) return null
+  if (!play)
+    return (
+      <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
+        <b>Chỉ xem.</b> Chỉ người tạo buổi và người đang chơi trong buổi (đã chọn "Tôi là ai" ở trang nhóm) mới ghi ván được.
+      </p>
+    )
+  if (s.ended) return null
+  return (
+    <p role="status" className="m-0 rounded-lg bg-felt-soft px-3.5 py-2.5 text-[0.8235rem] text-ink">
+      Bạn đang chơi buổi này: ghi ván, thêm bớt người, kết thúc buổi được. Luật buổi chỉ người tạo sửa.
+    </p>
+  )
+}
+
 function Body({ club }: { club: Club }) {
   const { sid = '', tab = '' } = useParams()
   const { session, loading, error } = useSession(club.id, sid, true)
-  const acc = useAccount()
 
   if (loading) return null
   if (!session)
@@ -50,11 +68,7 @@ function Body({ club }: { club: Club }) {
 
       <main className="flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-24">
         {/* Chưa đăng nhập thì chỉ xem, không cần nhắc; đã đăng nhập mà là buổi của người khác thì nói rõ vì sao không ghi được. */}
-        {acc?.google && !ownsSession(acc, session) && (
-          <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-2.5 text-[0.8235rem] text-amber-ink">
-            <b>Chỉ xem.</b> Buổi này do người khác tạo, chỉ người tạo mới ghi ván và sửa được.
-          </p>
-        )}
+        <PlayNote s={session} />
         {tab === 'bang-la' ? (
           <BangLa s={session} g={group} />
         ) : tab === 'giay' ? (

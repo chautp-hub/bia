@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useOwnsSession } from '../data/account'
-import { backend, updateGroup, updateSession } from '../data/store'
+import { backend, updateGroup, updateSession, useCanPlay } from '../data/store'
 import type { Club, Group, Player, Session } from '../data/types'
 import { addPlayer, changeRules, currentGame, exemptText, flipExempt, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, pruneChap, removePlayer, rulesLocked, totals, withChap } from '../lib/bia'
 import { Avatar, Card, Row, Section } from '../ui'
@@ -17,6 +17,8 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
   // Chỉ người tạo buổi (đăng nhập Google) mới sửa, xoá được; người khác chỉ xem.
   const own = useOwnsSession(s)
   const edit = own && !s.ended
+  // Thêm, cho nghỉ người chơi: cả người đang chơi trong buổi. Luật, ngoại lệ, chấp: chỉ người tạo buổi.
+  const play = useCanPlay(s) && !s.ended
   const nav = useNavigate()
   const rLocked = rulesLocked(s.groups)
   const catchErr = (p: Promise<unknown>) => p.catch((e: Error) => setErr(e.message))
@@ -54,7 +56,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
                     {sub && <span className="text-[0.7647rem] text-muted">{sub}</span>}
                   </span>
                   {edit && <ExemptButton name={p.name} ex={ex} open={open} onClick={() => setOpened(open ? null : p.id)} />}
-                  {edit && (
+                  {play && (
                     <button onClick={() => run((x) => removePlayer(x, p.id))} className="h-11 min-w-11 px-2 text-[0.8235rem] font-semibold text-danger">
                       {hasPlayed(g, p.id) ? 'Nghỉ' : 'Bỏ'}
                     </button>
@@ -74,8 +76,8 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           })}
           {playing.length === 0 && <Row className="text-[0.8235rem] text-muted">Chưa có ai chơi.</Row>}
         </Card>
-        {edit && order.length < MIN_PLAYERS && <p className="m-0 text-[0.7647rem] text-amber-ink">Cần ít nhất {MIN_PLAYERS} người mới chơi được ván {gi + 1}.</p>}
-        {gi > 0 && edit && <p className="m-0 text-[0.7647rem] text-muted">Thêm, cho nghỉ lúc nào cũng được; các ván đã lưu giữ nguyên. Người mới vào đánh cuối, đổi tay ở tab Chơi Live.</p>}
+        {play && order.length < MIN_PLAYERS && <p className="m-0 text-[0.7647rem] text-amber-ink">Cần ít nhất {MIN_PLAYERS} người mới chơi được ván {gi + 1}.</p>}
+        {gi > 0 && play && <p className="m-0 text-[0.7647rem] text-muted">Thêm, cho nghỉ lúc nào cũng được; các ván đã lưu giữ nguyên. Người mới vào đánh cuối, đổi tay ở tab Chơi Live.</p>}
       </Section>
 
       {resting.length > 0 && (
@@ -88,7 +90,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
                   <span className="font-medium text-muted">{p.name}</span>
                   <span className="text-[0.7647rem] text-muted">{record(p.id)}</span>
                 </span>
-                {edit && (
+                {play && (
                   <button disabled={full} onClick={() => run((x) => addPlayer(x, p))} className="px-1 text-[0.8235rem] font-semibold text-chalk disabled:opacity-40">
                     Vào lại
                   </button>
@@ -99,7 +101,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
         </Section>
       )}
 
-      {edit && (
+      {play && (
         <Section title="Thêm người vào chơi" right={full ? `ván đã đủ ${MAX_PLAYERS} người` : undefined}>
           {outside.length > 0 ? (
             <div className="flex flex-wrap gap-1.5" aria-label="Thêm thành viên vào buổi">

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { useOwnsSession } from '../data/account'
-import { updateGroup } from '../data/store'
+import { updateGroup, useCanPlay } from '../data/store'
 import type { Group, Session } from '../data/types'
 import { chapCuts, clearsTable, deleteGame, gameRules, lossOf, scoreGame, victimOf, winBonus, winnerOf } from '../lib/bia'
 import { Balance, Card, Section } from '../ui'
@@ -14,7 +13,7 @@ export function GameList({ s, g, onEdit }: { s: Session; g: Group; onEdit: (i: n
   const [asking, setAsking] = useState<number | null>(null)
   const [err, setErr] = useState('')
   // Buổi đã chơi xong thì không sửa, xoá ván; muốn sửa phải mở lại buổi.
-  const own = useOwnsSession(s) && !s.ended
+  const own = useCanPlay(s) && !s.ended
   const done = g.games.map((x, i) => ({ x, i })).filter(({ x }) => x.res).reverse()
   if (!done.length) return null
   const name = (id: string) => g.players.find((p) => p.id === id)?.name ?? '?'

@@ -353,6 +353,9 @@ export function flipExempt(rules: Rules, id: string, k: keyof Exempt): Rules {
   return Object.keys(exempt).length ? { ...rest, exempt } : rest
 }
 
+/** Mã thành viên có trong buổi (mọi bàn, kể cả người đã nghỉ), không trùng. */
+export const whoOf = (s: Pick<Session, 'groups'>) => [...new Set(s.groups.flatMap((g) => g.players.map((p) => p.id)))]
+
 /** Luật đã dùng cho một ván đã lưu. */
 export const gameRules = (s: Session, g: Game) => g.rules ?? s.rules
 

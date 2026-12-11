@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useOwnsSession } from '../data/account'
-import { updateSession } from '../data/store'
+import { updateSession, useCanPlay } from '../data/store'
 import type { Group, Player, Session, TableFee } from '../data/types'
 import { accountantMoves, currentGame, feeInLa, feeLa, feePeople, feeShares, feeSplit, formatMoney, paperCount, paperOf, payStatus, playBalance, togglePaid, totals } from '../lib/bia'
 import { Avatar, Balance, Card, Empty, Field, Row, Section, Segmented, Title } from '../ui'
@@ -357,6 +357,8 @@ function EndSession({ s }: { s: Session }) {
 /** Tab Kết quả của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
 export function BangLa({ s, g }: { s: Session; g: Group }) {
   const own = useOwnsSession(s)
+  // Kết thúc, mở lại buổi: cả người đang chơi trong buổi. Tiền bàn, kế toán, thanh toán: chỉ người tạo buổi.
+  const play = useCanPlay(s)
   const { wins, moms, games, played } = totals(g, s.rules)
   const balance = playBalance(s)
   const paper = paperOf(s)
@@ -365,7 +367,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
     return (
       <>
         <Empty title="Chưa có ván nào">Kết thúc ván 1 để bắt đầu cộng lá.</Empty>
-        {own && <EndSession s={s} />}
+        {play && <EndSession s={s} />}
       </>
     )
   const la = feeLa(s)
@@ -435,7 +437,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
       </Section>
       <TienBan s={s} g={g} p={p} own={own} />
       <KeToan s={s} g={g} p={p} own={own} />
-      {own && <EndSession s={s} />}
+      {play && <EndSession s={s} />}
     </>
   )
 }
