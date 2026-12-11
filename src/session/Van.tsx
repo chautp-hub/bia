@@ -61,14 +61,19 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const player = (id: string) => g.players.find((p) => p.id === id) ?? { name: '?', color: '#888' }
   const run = (fn: (g: Group) => Group) => updateGroup(s, g.id, fn).catch((e: Error) => setErr(saveError(e)))
 
-  const list = <GameList s={s} g={g} onEdit={startEdit} />
+  // Tổng hợp các ván live, đặt trên danh sách ván: lúc đang chơi và khi buổi đã chơi xong.
+  const list = (
+    <>
+      <LiveTotal s={s} g={g} />
+      <GameList s={s} g={g} onEdit={startEdit} />
+    </>
+  )
   const errBox = err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">{err}</p>
   const ended = (
     <>
       <Empty title="Buổi đã chơi xong">
         {gi} ván đã lưu. Muốn chơi tiếp, sửa hay xoá ván thì mở lại buổi ở tab Kết quả.
       </Empty>
-      <LiveTotal s={s} g={g} />
       {errBox}
       {list}
     </>
