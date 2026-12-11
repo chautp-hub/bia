@@ -57,7 +57,7 @@ export function parseBackup(text: string): Backup {
   } catch {
     throw new Error('File không phải JSON hợp lệ.')
   }
-  if (!isObj(d) || d.app !== 'so-bia') throw new Error('File này không phải file sao lưu của app Sổ bi-a.')
+  if (!isObj(d) || d.app !== 'so-bia') throw new Error('File này không phải file sao lưu của app Billiard Manager.')
   if (d.version !== 1) throw new Error('File sao lưu của phiên bản app khác, chưa đọc được.')
   if (!isObj(d.club) || !Array.isArray(d.club.members) || !d.club.members.every(isPlayer)) throw new Error('File sao lưu thiếu danh sách thành viên.')
   if (!Array.isArray(d.sessions)) throw new Error('File sao lưu thiếu danh sách buổi chơi.')

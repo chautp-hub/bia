@@ -133,7 +133,7 @@ export function InstallSheet({ onClose }: { onClose: () => void }) {
   }, [onClose])
 
   const ios = isIOS(navigator.userAgent, navigator.maxTouchPoints)
-  let title = 'Cài Sổ ván bi-a bài lên màn hình chính'
+  let title = 'Cài Billiard Manager lên màn hình chính'
   let intro: ReactNode = 'Mở nhanh như app thật, toàn màn hình, không phải tìm lại link mỗi lần đi đánh.'
   let steps: ReactNode[] = []
 

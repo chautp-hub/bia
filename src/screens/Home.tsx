@@ -45,7 +45,7 @@ export function Home() {
         </div>
         <div className="flex items-end gap-3">
           <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="display m-0 text-[2.2rem] leading-none font-bold">Sổ bi-a Gà</h1>
+            <h1 className="display m-0 text-[2.2rem] leading-none font-bold">Billiard Manager</h1>
             <p className="m-0 mt-1.5 text-[0.8824rem] text-[#cfe3d7]">Tự xếp thứ tự đánh, tự cộng lá cho cả nhóm.</p>
           </div>
           <HeaderArt />
@@ -86,6 +86,9 @@ export function Home() {
         <InstallRow />
         {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa chia sẻ mã mời cho máy khác được.</Empty>}
       </main>
+      <footer className="mt-auto border-t border-hairline px-5 pt-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-center text-[0.7647rem] text-muted">
+        Bản quyền: <a href="mailto:chautp@gmail.com" className="text-muted">chautp@gmail.com</a>
+      </footer>
     </div>
   )
 }

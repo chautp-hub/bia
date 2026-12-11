@@ -13,8 +13,9 @@ export default defineConfig({
       // Trang đăng nhập của Firebase (/__/auth/...) phải đi thẳng tới máy chủ, không được service worker trả index.html.
       workbox: { navigateFallbackDenylist: [/^\/__\//] },
       manifest: {
-        name: 'Sổ ván bi-a bài',
-        short_name: 'Bi-a bài',
+        name: 'Billiard Manager',
+        // Tên dưới biểu tượng trên màn hình chính: ngắn để không bị cắt.
+        short_name: 'Billiard',
         description: 'Ghi ván bi-a bài, tự xếp thứ tự đánh và cộng lá cho cả nhóm.',
         lang: 'vi',
         theme_color: '#0F5236',
