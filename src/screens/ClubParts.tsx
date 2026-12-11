@@ -4,6 +4,26 @@ import { useClub, useUid } from '../data/store'
 import type { Club } from '../data/types'
 import { Empty } from '../ui'
 
+/** Nhớ tab đang xem ở trang nhóm (trong phiên trình duyệt) để các trang con quay lại đúng tab đó. */
+const tabKey = (code: string) => `bia.tab.${code}`
+export function rememberClubTab(code: string, tab: string) {
+  try {
+    sessionStorage.setItem(tabKey(code), tab)
+  } catch {
+    // Trình duyệt chặn bộ nhớ phiên thì quay về Tổng quan như cũ.
+  }
+}
+/** Đường quay lại trang nhóm, đúng tab vừa xem trước khi mở trang con (mặc định Tổng quan). */
+export function clubBack(code: string): string {
+  let tab = ''
+  try {
+    tab = sessionStorage.getItem(tabKey(code)) ?? ''
+  } catch {
+    tab = ''
+  }
+  return tab ? `/g/${code}/${tab}` : `/g/${code}`
+}
+
 export interface ClubCtx {
   club: Club
   /** Máy này có quyền quản trị nhóm. */

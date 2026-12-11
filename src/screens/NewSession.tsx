@@ -10,7 +10,7 @@ import { ChapCard } from '../session/Chap'
 import { ExemptButton, ExemptPanel } from '../session/Exempt'
 import { RulesForm } from '../session/RulesForm'
 import { Avatar, Card, Empty, Field, inputCls, Row, Section } from '../ui'
-import { ClubLoader, FeltHeader } from './ClubParts'
+import { clubBack, ClubLoader, FeltHeader } from './ClubParts'
 
 /** Một buổi = một bàn. Chơi nhiều bàn cùng lúc thì thêm nhiều buổi cùng ngày. */
 function Body({ club }: { club: Club }) {
@@ -74,7 +74,7 @@ function Body({ club }: { club: Club }) {
   if (!canCreateSession(acc))
     return (
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-        <FeltHeader back={{ to: `/g/${club.id}`, label: club.name }} title="Thêm buổi chơi" />
+        <FeltHeader back={{ to: clubBack(club.id), label: club.name }} title="Thêm buổi chơi" />
         <main className="flex flex-col gap-3.5 px-5 pt-4 pb-10">
           <Empty title="Cần đăng nhập Google">Vào nhóm bằng mã mời thì chỉ xem được. Đăng nhập Google để tạo buổi chơi; buổi mình tạo thì mình ghi ván, sửa, kết thúc được.</Empty>
           <GoogleButton />
@@ -83,7 +83,7 @@ function Body({ club }: { club: Club }) {
     )
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <FeltHeader back={{ to: `/g/${club.id}`, label: club.name }} title="Thêm buổi chơi" />
+      <FeltHeader back={{ to: clubBack(club.id), label: club.name }} title="Thêm buổi chơi" />
       <form onSubmit={create} className="flex flex-col gap-5 px-5 pt-4 pb-10">
         <Section title="Thông tin buổi">
           <Card className="flex flex-col gap-3.5 p-4">

@@ -9,7 +9,7 @@ import { useSessions } from '../data/store'
 import type { Club } from '../data/types'
 import { InstallPill } from '../InstallGuide'
 import { Empty } from '../ui'
-import { ClubLoader, FeltHeader } from './ClubParts'
+import { ClubLoader, FeltHeader, rememberClubTab } from './ClubParts'
 
 /** Trang nhóm: 5 tab ở đáy (Tổng quan, Buổi chơi, Luật, Thành viên, Thống kê). */
 function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
@@ -17,6 +17,7 @@ function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
   const { sessions, loading, error } = useSessions(club.id, true)
   const current = CLUB_TABS.find((t) => t.to === tab)
   if (!current) return <Navigate to={`/g/${club.id}`} replace />
+  rememberClubTab(club.id, current.to)
 
   const owner = isAdmin ? 'Bạn là chủ nhóm' : club.ownerName ? `Chủ nhóm: ${club.ownerName}` : ''
   const header =

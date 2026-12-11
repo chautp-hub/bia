@@ -9,7 +9,7 @@ import { Giay } from '../session/Giay'
 import { Nhom } from '../session/Nhom'
 import { Van } from '../session/Van'
 import { Empty } from '../ui'
-import { ClubLoader, FeltHeader } from './ClubParts'
+import { clubBack, ClubLoader, FeltHeader } from './ClubParts'
 
 const TABS = [
   // Chơi Live: viên bi có chấm số; Chơi giấy: tờ giấy có dòng kẻ; Kết quả: hai lá bài xoè.
@@ -29,7 +29,7 @@ function Body({ club }: { club: Club }) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
         <Empty title="Không mở được buổi này">{error === 'denied' ? 'Máy này chưa vào nhóm.' : error ?? 'Buổi chơi không còn.'}</Empty>
-        <Link to={`/g/${club.id}`} className="btn-secondary no-underline">
+        <Link to={clubBack(club.id)} className="btn-secondary no-underline">
           Về nhóm {club.name}
         </Link>
       </main>
@@ -42,7 +42,7 @@ function Body({ club }: { club: Club }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <FeltHeader
-        back={{ to: `/g/${club.id}`, label: club.name }}
+        back={{ to: clubBack(club.id), label: club.name }}
         code={club.id}
         title={session.title}
         sub={[session.title.includes(viDate(session.date)) ? '' : viDate(session.date), session.place, describeRules(session.rules), session.ended ? 'đã chơi xong' : ''].filter(Boolean).join(' · ')}
