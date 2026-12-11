@@ -5,7 +5,7 @@ import { canCreateSession, useAccount } from '../data/account'
 import { backend } from '../data/store'
 import type { Chap, Club, Exempt, Rules } from '../data/types'
 import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup, pruneChap } from '../lib/bia'
-import { today, viDate } from '../lib/dates'
+import { defaultSessionTitle, today } from '../lib/dates'
 import { ChapCard } from '../session/Chap'
 import { ExemptButton, ExemptPanel } from '../session/Exempt'
 import { RulesForm } from '../session/RulesForm'
@@ -55,7 +55,8 @@ function Body({ club }: { club: Club }) {
       const players = picked.map((id) => club.members.find((m) => m.id === id)!).filter(Boolean)
       const id = await backend.createSession(club.id, {
         date,
-        title: title.trim() || `Buổi ${viDate(date)}`,
+        // Để trống thì tự đặt tên theo ngày của buổi: "Buổi ngày 11/12/2026 - thứ Sáu".
+        title: title.trim() || defaultSessionTitle(date),
         place: place.trim(),
         rules: { ...rules, ...(Object.keys(ex).length ? { exempt: ex } : {}), ...(chap.length ? { chap: pruneChap(chap, picked) } : {}) },
         ...(rate ? { rate } : {}),
@@ -93,7 +94,7 @@ function Body({ club }: { club: Club }) {
                   <input type="date" required className={inputCls} value={date} onChange={(e) => setDate(e.target.value || today())} />
                 </Field>
                 <Field label="Tên buổi">
-                  <input className={`${inputCls} min-w-0`} value={title} maxLength={80} placeholder={`Buổi ${viDate(date).slice(0, 5)}`} onChange={(e) => setTitle(e.target.value)} />
+                  <input className={`${inputCls} min-w-0`} value={title} maxLength={80} placeholder={defaultSessionTitle(date)} onChange={(e) => setTitle(e.target.value)} />
                 </Field>
               </div>
               <p className="m-0 text-[0.7647rem] text-muted">Chơi nhiều bàn cùng lúc thì thêm mỗi bàn một buổi, ví dụ Bàn 1, Bàn 2.</p>
