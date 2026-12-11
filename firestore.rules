@@ -203,9 +203,10 @@ service cloud.firestore {
           return j.get('member', null) is string && !('removedAt' in j)
             && j.member in resource.data.get('who', []);
         }
-        // Người chơi chỉ được đổi phần chơi: ván (Live), bảng chơi giấy, kết thúc / mở lại buổi. Luật, tên, tiền bàn, thanh toán giữ nguyên.
+        // Người chơi được đổi: ván (Live), bảng chơi giấy, tiền bàn, kế toán, thanh toán, kết thúc / mở lại buổi.
+        // Luật buổi (cả giá lá), tên, ngày, chỗ chơi giữ nguyên.
         function onlyPlay() {
-          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groups', 'paper', 'papers', 'ended', 'who', 'updatedAt']);
+          return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groups', 'paper', 'papers', 'ended', 'who', 'fee', 'accountant', 'paid', 'updatedAt']);
         }
         // Người tạo buổi (tên, gmail): chỉ ghi đúng email của tài khoản đang đăng nhập; đã có thì không đổi.
         function newCreatorOk() {
@@ -238,7 +239,8 @@ service cloud.firestore {
           && request.resource.data.createdBy == resource.data.createdBy
           && creatorKept()
           && !playChanged();
-        // Người đang chơi trong buổi (không phải người tạo): nhập kết quả, thêm bớt người, kết thúc buổi; không sửa luật.
+        // Người đang chơi trong buổi (không phải người tạo): nhập kết quả, thêm bớt người, tiền bàn, kế toán, thanh toán,
+        // kết thúc buổi; không sửa luật, không xoá buổi.
         allow update: if google() && inClub() && validSession()
           && resource.data.createdBy != request.auth.uid
           && onlyPlay() && plays()

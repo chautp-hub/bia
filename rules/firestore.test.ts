@@ -111,7 +111,7 @@ describe('buổi chơi', () => {
     // Đăng nhập Google nhưng chưa vào nhóm: không tạo được.
     await assertFails(setDoc(doc(gdb('la'), 'clubs', CODE, 'sessions', 's9'), session('la')))
   })
-  it('người đang chơi trong buổi (Google, đã chọn Tôi là ai): ghi ván, kết thúc; không sửa luật', async () => {
+  it('người đang chơi trong buổi (Google, đã chọn Tôi là ai): ghi ván, tiền bàn, thanh toán, kết thúc; không sửa luật, không xoá buổi', async () => {
     const j = (uid: string, member: string, extra: object = {}) => ({ uid, google: true, device: 'iPhone', joinedAt: 1, seenAt: 1, member, ...extra })
     await env.withSecurityRulesDisabled(async (c) => {
       const f = c.firestore()
@@ -127,10 +127,13 @@ describe('buổi chơi', () => {
     await assertSucceeds(updateDoc(ref(gdb('p1')), { groups, who: ['m1'], updatedAt: 2 }))
     await assertSucceeds(updateDoc(ref(gdb('p1')), { ended: true }))
     await assertSucceeds(updateDoc(ref(gdb('p1')), { ended: false }))
-    // Không sửa luật, tên buổi, tiền bàn; không xoá buổi.
+    // Tiền bàn, kế toán, thanh toán được.
+    await assertSucceeds(updateDoc(ref(gdb('p1')), { fee: { amount: 1000, payer: null, split: 'equal' }, accountant: 'm1' }))
+    await assertSucceeds(updateDoc(ref(gdb('p1')), { paid: ['m1'] }))
+    // Không sửa luật, giá lá, tên buổi; không xoá buổi.
     await assertFails(updateDoc(ref(gdb('p1')), { rules: { cards: 5, momFirst: true, momDouble: false } }))
+    await assertFails(updateDoc(ref(gdb('p1')), { rate: 5000 }))
     await assertFails(updateDoc(ref(gdb('p1')), { title: 'Đổi tên' }))
-    await assertFails(updateDoc(ref(gdb('p1')), { fee: { amount: 1000, payer: null, split: 'equal' } }))
     await assertFails(deleteDoc(ref(gdb('p1'))))
     // Không có trong buổi, bị chủ nhóm xoá, hoặc chưa đăng nhập Google: không ghi được.
     await assertFails(updateDoc(ref(gdb('p2')), { ended: true }))

@@ -558,20 +558,29 @@ export function useSession(code: string, id: string, ready: boolean) {
 }
 
 /**
- * Máy này có được chơi buổi `s` không: ghi ván (Live và giấy), thêm bớt người, kết thúc buổi.
+ * Máy này có được chơi buổi `s` không: ghi ván (Live và giấy), thêm bớt người, tiền bàn, kế toán, thanh toán, kết thúc buổi.
  * Người tạo buổi luôn được. Người khác phải đăng nhập Google, đã chọn "Tôi là ai" và đang có trong buổi (khớp firestore.rules).
- * Sửa luật, tiền bàn, thanh toán, xoá buổi vẫn chỉ người tạo (`useOwnsSession`).
+ * Sửa luật buổi và xoá buổi vẫn chỉ người tạo (`useOwnsSession`).
  */
 export function useCanPlay(s: Session): boolean {
   const acc = useAccount()
-  const own = ownsSession(acc, s)
+  return canPlay(acc, s, useMyMember(s.club, !ownsSession(acc, s)))
+}
+
+/** Xem `useCanPlay`; `member` là lựa chọn "Tôi là ai" của máy này trong nhóm (`useMyMember`). */
+export function canPlay(acc: ReturnType<typeof currentAccount>, s: Session, member: string | null): boolean {
+  return ownsSession(acc, s) || (!!acc?.google && !!member && (s.who ?? []).includes(member))
+}
+
+/** Lựa chọn "Tôi là ai" của tài khoản Google trên máy này trong nhóm `code` (null nếu chưa chọn, bị xoá, hay không đăng nhập Google). */
+export function useMyMember(code: string, need = true): string | null {
+  const google = !!useAccount()?.google
   const [member, setMember] = useState<string | null>(null)
-  const google = !!acc?.google
   useEffect(() => {
-    if (own || !google) return
-    return backend.watchMyJoin(s.club, (j) => setMember(j && !j.removedAt ? j.member : null))
-  }, [s.club, own, google])
-  return own || (google && !!member && (s.who ?? []).includes(member))
+    if (!need || !google) return
+    return backend.watchMyJoin(code, (j) => setMember(j && !j.removedAt ? j.member : null))
+  }, [code, need, google])
+  return need && google ? member : null
 }
 
 export function updateSession(s: Session, fn: (s: Session) => Session) {

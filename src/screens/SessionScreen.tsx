@@ -33,7 +33,7 @@ function PlayNote({ s }: { s: Session }) {
   if (s.ended) return null
   return (
     <p role="status" className="m-0 rounded-lg bg-felt-soft px-3.5 py-2.5 text-[0.8235rem] text-ink">
-      Bạn đang chơi buổi này: ghi ván, thêm bớt người, kết thúc buổi được. Luật buổi chỉ người tạo sửa.
+      Bạn đang chơi buổi này: ghi ván, thêm bớt người, tiền bàn, thanh toán, kết thúc buổi được. Luật buổi và xoá buổi chỉ người tạo.
     </p>
   )
 }
