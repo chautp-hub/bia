@@ -188,6 +188,9 @@ export function clearsTable(res: Record<string, Result>, w: string, rules: Rules
 /** Số lá lớn nhất nhập được cho người móm (cả bộ bài). */
 export const MAX_MOM_CARDS = 52
 
+/** Thắng ván cộng mấy lá (luật `winBonus`), 0 nếu không đặt. */
+export const winBonus = (r: Rules) => r.winBonus ?? 0
+
 /** Số lá âm dương của từng người trong một ván. Tổng luôn bằng 0. */
 export function scoreGame(order: string[], res: Record<string, Result>, rules: Rules): Record<string, number> {
   const N = order.length
@@ -196,7 +199,8 @@ export function scoreGame(order: string[], res: Record<string, Result>, rules: R
   const clear = clearsTable(res, w, rules)
   for (const p of order) {
     if (p === w) continue
-    const loss = lossOf(res[p], rules, clear, p, w)
+    // Tính xong lá của ván thì cộng luật thắng ván: mỗi người không thắng mất thêm winBonus lá cho người thắng.
+    const loss = lossOf(res[p], rules, clear, p, w) + winBonus(rules)
     d[p] -= loss
     d[w] += loss
   }

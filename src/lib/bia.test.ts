@@ -43,6 +43,13 @@ describe('scoreGame', () => {
     const d = scoreGame(order, { long: R(1), hai: R(4), phuc: R(3), tung: R(0), minh: R(3) }, RULES)
     expect(d).toEqual({ long: -1, hai: -4, phuc: -3, tung: 11, minh: -3 })
   })
+  it('thắng ván cộng mấy: mỗi người không thắng mất thêm, người thắng hưởng hết', () => {
+    const res = { long: R(1), hai: R(5, true), phuc: R(3), tung: R(0), minh: R(3) }
+    expect(scoreGame(order, res, { ...RULES, winBonus: 2 })).toEqual({ long: -3, hai: -7, phuc: -5, tung: 20, minh: -5 })
+    // Cộng sau khi đã nhân móm, nhân dọn bàn; không đặt hoặc 0 thì như cũ.
+    expect(scoreGame(order, { ...res, tung: { ...R(0), d: true } }, { ...RULES, momMul: 2, clearMul: 3, winBonus: 1 }).hai).toBe(-16)
+    expect(scoreGame(order, res, { ...RULES, winBonus: 0 })).toEqual(scoreGame(order, res, RULES))
+  })
   it('móm mất số lá chia, nhân 2 thì gấp đôi', () => {
     const res = { long: R(1), hai: R(5, true), phuc: R(3), tung: R(0), minh: R(3) }
     expect(scoreGame(order, res, RULES).hai).toBe(-5)

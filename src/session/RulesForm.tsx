@@ -85,6 +85,7 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
         </div>
         <p className="m-0 -mt-1.5 text-[0.7647rem] text-muted">
           Người móm mất {value.cards * mom} lá cho người thắng.{clear > 1 ? ` Thắng dọn bàn thì số lá người thua nhân ${clear}.` : ''}
+          {value.winBonus ? ` Thắng ván: mỗi người còn lại mất thêm ${value.winBonus} lá cho người thắng.` : ''}
         </p>
       </fieldset>
     </div>
