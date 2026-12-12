@@ -83,8 +83,13 @@ export function PersonSelect({ value, people, none, label, onChange }: { value: 
 const NO_FEE: TableFee = { amount: 0, payer: null, split: 'equal' }
 const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`)
 
+/** Buổi đã thanh toán xong thì khoá tiền bàn và kế toán, để số đã trả không bị đổi. */
+function LockedNote() {
+  return <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Buổi đã thanh toán xong nên không sửa được. Muốn sửa thì bỏ đánh dấu một người ở mục Thanh toán trước.</p>
+}
+
 /** Tiền bàn của buổi: số tiền, ai đã trả cho quán, góp tiền mặt hay quy ra lá, chia đều hay theo số ván. */
-function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean }) {
+function TienBan({ s, g, p, own, locked }: { s: Session; g: Group; p: Who; own: boolean; locked: boolean }) {
   const fee = s.fee ?? NO_FEE
   const [err, setErr] = useState('')
   const save = (next: Partial<TableFee>) => updateSession(s, (x) => ({ ...x, fee: { ...(x.fee ?? NO_FEE), ...next } })).catch((e: Error) => setErr(e.message))
@@ -106,8 +111,9 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
 
   return (
     <Section title="Tiền bàn" right={fee.amount ? formatMoney(fee.amount) + (inLa ? ` = ${totalLa} lá` : '') : 'chưa nhập'}>
-      {/* Người chỉ xem: vẫn thấy số liệu, mọi ô bị khoá. */}
-      <fieldset disabled={!own} className="min-w-0">
+      {/* Người chỉ xem, hoặc buổi đã thanh toán xong: vẫn thấy số liệu, mọi ô bị khoá. */}
+      {own && locked && <LockedNote />}
+      <fieldset disabled={!own || locked} className={`min-w-0 ${own && locked ? 'opacity-60' : ''}`}>
       <Card className="flex flex-col gap-3.5 p-4">
         <div className="grid grid-cols-2 gap-3">
           <Field group label="Tổng tiền bàn">
@@ -152,7 +158,7 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
       {fee.amount > 0 && people.length > 0 && (
         <>
         <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
-          {own ? 'Bỏ chọn người không góp tiền bàn; phần của họ chia cho người còn lại.' : 'Người góp tiền bàn:'}
+          {own && !locked ? 'Bỏ chọn người không góp tiền bàn; phần của họ chia cho người còn lại.' : 'Người góp tiền bàn:'}
         </p>
         <Card className="overflow-hidden">
           {people.map((id) => {
@@ -160,13 +166,13 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
             const share = shares[id] ?? 0
             return (
               <Row key={id}>
-                <label className={`flex min-w-0 flex-1 items-center gap-3 ${own && (!on || ids.length > 1) ? 'cursor-pointer' : ''}`}>
+                <label className={`flex min-w-0 flex-1 items-center gap-3 ${own && !locked && (!on || ids.length > 1) ? 'cursor-pointer' : ''}`}>
                   <input
                     type="checkbox"
                     className="size-5 shrink-0 accent-[var(--color-felt)]"
                     aria-label={`${p(id).name} góp tiền bàn`}
                     checked={on}
-                    disabled={!own || (on && ids.length <= 1)}
+                    disabled={!own || locked || (on && ids.length <= 1)}
                     onChange={() => toggle(id)}
                   />
                   <Avatar p={p(id)} size={28} />
@@ -204,7 +210,7 @@ function TienBan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean 
 }
 
 /** Kế toán buổi chơi: người âm chuyển cho kế toán, kế toán chuyển cho người dương; gồm cả lá bàn (và tiền bàn nếu góp tiền mặt). */
-function KeToan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean }) {
+function KeToan({ s, g, p, own, locked }: { s: Session; g: Group; p: Who; own: boolean; locked: boolean }) {
   const [err, setErr] = useState('')
   const pay = payStatus(s)
   const acc = s.accountant && pay.balance[s.accountant] !== undefined ? s.accountant : null
@@ -215,7 +221,8 @@ function KeToan({ s, g, p, own }: { s: Session; g: Group; p: Who; own: boolean }
   const part = (la: number, money: number) => [la ? `${Math.abs(la)} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
   return (
     <Section title="Kế toán buổi chơi" right="gồm cả lá bàn">
-      <fieldset disabled={!own} className="min-w-0">
+      {own && locked && <LockedNote />}
+      <fieldset disabled={!own || locked} className={`min-w-0 ${own && locked ? 'opacity-60' : ''}`}>
       <Card className="flex flex-col gap-2 p-4">
         <Field label="Kế toán là" group>
           <PersonSelect
@@ -377,6 +384,9 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
   const resting = new Set(s.ended ? [] : g.players.map((x) => x.id).filter((id) => !currentGame(g).order.includes(id)))
   const acc = s.accountant ? g.players.find((x) => x.id === s.accountant) : undefined
   const col = 'w-12 shrink-0 text-right'
+  // Đã thanh toán xong (có người được đánh dấu và không còn ai chưa trả) thì khoá tiền bàn và kế toán.
+  const pay = payStatus(s)
+  const locked = s.ended && pay.done && (s.paid?.length ?? 0) > 0
   return (
     <>
       <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Kết quả'} sub={`Cộng dồn ${played} ván đã lưu`} />
@@ -434,8 +444,8 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
           ))}
         </Card>
       </Section>
-      <TienBan s={s} g={g} p={p} own={own} />
-      <KeToan s={s} g={g} p={p} own={own} />
+      <TienBan s={s} g={g} p={p} own={own} locked={locked} />
+      <KeToan s={s} g={g} p={p} own={own} locked={locked} />
       {play && <EndSession s={s} />}
     </>
   )
