@@ -34,7 +34,7 @@ export function hoursText(hours: number[]): string {
   return t.length > 1 ? `${t.slice(0, -1).join(', ')} và ${t[t.length - 1]}` : (t[0] ?? '')
 }
 /** Chỉ nhắc khi buổi nợ lâu nhất đã kết thúc ít nhất chừng này ngày. */
-export const DEBT_AFTER_DAYS = 3
+export const DEBT_AFTER_DAYS = 1
 
 export const PUSH_GROUPS: { title: string; items: { kind: PushKind; label: string; hint?: string }[] }[] = [
   {

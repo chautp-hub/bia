@@ -78,8 +78,10 @@ describe('thông báo nhóm', () => {
 describe('nhắc nợ', () => {
   const old = sess({ id: 'a', date: '2026-12-01', ended: true, paper: { t: 5, h: -5 } })
   const recent = sess({ id: 'b', date: '2026-12-10', ended: true, paper: { t: 3, h: -3 } })
-  it('chỉ nhắc khi nợ quá 3 ngày, gom các buổi', () => {
-    expect(debtLine([recent], 'h', '2026-12-11')).toBeNull()
+  it('chỉ nhắc khi nợ quá 1 ngày, gom các buổi', () => {
+    // Buổi kết thúc hôm nay chưa nhắc; sang hôm sau thì nhắc.
+    expect(debtLine([recent], 'h', '2026-12-10')).toBeNull()
+    expect(debtLine([recent], 'h', '2026-12-11')?.owe).toBe(3)
     const d = debtLine([old, recent], 'h', '2026-12-11')!
     expect([d.owe, d.sessions, d.dates]).toEqual([8, 2, ['2026-12-01', '2026-12-10']])
     expect(debtLine([old], 't', '2026-12-11')).toBeNull()
