@@ -160,7 +160,6 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
   const playing = sessions.filter((s) => !s.ended)
   const done = sessions.filter((s) => s.ended).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt)
   const unpaid = done.filter((s) => !payStatus(s).done)
-  const owed = unpaid.reduce((n, s) => n + payStatus(s).owedLeft, 0)
   const month = clubStats(sessions, monthStart())
   // Xếp hạng đủ cả nhóm: mọi thành viên (chưa chơi tháng này thì xếp cuối) và cả người chơi ngoài danh sách.
   const ids = [...new Set([...club.members.map((m) => m.id), ...Object.keys(month.people)])]
@@ -169,6 +168,8 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
     .sort((a, b) => Number(!!b.p) - Number(!!a.p) || (b.p?.balance ?? 0) - (a.p?.balance ?? 0))
   const last = done[0]
   const debts = openBalances(sessions, today())
+  // Tổng lá còn nợ theo số dư cộng dồn (giống bảng Công nợ): cộng phần âm của từng người, buổi thắng đã bù trừ buổi thua.
+  const owed = debts.reduce((n, d) => n + Math.max(0, -d.la), 0)
 
   if (!sessions.length)
     return (
@@ -190,7 +191,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
           <span className="flex flex-1 flex-col rounded-xl bg-felt-soft px-3 py-2.5">
             <span className="text-[0.7059rem] text-muted">Chưa thanh toán</span>
             <span className={`text-[1.0588rem] leading-snug font-bold ${unpaid.length ? 'text-amber-ink' : 'text-go'}`}>{unpaid.length ? `${unpaid.length} buổi` : '✓ Xong hết'}</span>
-            <span className="text-[0.7059rem] text-muted">{unpaid.length ? `còn ${owed} lá chưa trả ›` : 'không ai nợ lá'}</span>
+            <span className="text-[0.7059rem] text-muted">{unpaid.length ? (owed ? `còn ${owed} lá chưa trả ›` : 'không ai còn nợ lá ›') : 'không ai nợ lá'}</span>
           </span>
         </Link>
         <Stat label="Tháng này" value={`${month.sessions} buổi`} sub={`${month.games} ván`} />
