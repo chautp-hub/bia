@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { deviceLabel } from '../lib/bia'
 import { app, auth, db, firebaseEnabled } from '../lib/firebase'
 import { currentEnv } from '../lib/install'
-import { DEFAULT_PREFS, type DebtEvery, type PushPrefs } from '../lib/notify'
+import { DEFAULT_PREFS, debtHours, type PushPrefs } from '../lib/notify'
 import { useAccount } from './account'
 
 /**
@@ -176,7 +176,8 @@ export async function disablePush() {
 
 export interface PushSettings {
   prefs: PushPrefs
-  debtEvery: DebtEvery
+  /** Giờ nhắc nợ trong ngày (giờ Việt Nam). */
+  debtHours: number[]
 }
 
 /** Cài đặt thông báo của tài khoản (áp dụng cho mọi nhóm, mọi máy). */
@@ -188,13 +189,13 @@ export function usePushSettings(): { settings: PushSettings | null; save: (s: Pu
     if (!db || !uid) return
     return onSnapshot(doc(db, 'users', uid), (s) => {
       const d = s.data() as Partial<PushSettings> | undefined
-      setSettings({ prefs: { ...DEFAULT_PREFS, ...(d?.prefs ?? {}) }, debtEvery: (d?.debtEvery ?? 3) as DebtEvery })
+      setSettings({ prefs: { ...DEFAULT_PREFS, ...(d?.prefs ?? {}) }, debtHours: debtHours(d?.debtHours) })
     })
   }, [uid])
   const save = async (s: PushSettings) => {
     if (!db || !uid) return
     setSettings(s)
-    await setDoc(doc(db, 'users', uid), { prefs: s.prefs, debtEvery: s.debtEvery }, { merge: true })
+    await setDoc(doc(db, 'users', uid), { prefs: s.prefs, debtHours: s.debtHours }, { merge: true })
   }
   return { settings, save }
 }

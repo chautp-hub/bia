@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { signInGoogle, useAccount } from '../data/account'
 import { autoPush, disablePush, enablePush, testPush, usePushSettings, usePushState, type PushState } from '../data/push'
 import { InstallSheet } from '../InstallGuide'
-import { DEBT_EVERY, PUSH_GROUPS, type DebtEvery } from '../lib/notify'
+import { DEBT_HOUR_MAX, DEBT_HOUR_MIN, hoursText, MAX_DEBT_TIMES, PUSH_GROUPS } from '../lib/notify'
 import { Card, Row, Section } from '../ui'
 import { FeltHeader } from './ClubParts'
 
@@ -58,7 +58,44 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   )
 }
 
-const everyLabel = (n: DebtEvery) => (n === 1 ? 'Mỗi ngày' : n === 7 ? 'Mỗi tuần' : `${n} ngày/lần`)
+/** Chọn giờ nhắc nợ trong ngày: mỗi giờ một lần nhắc. Bỏ được từng giờ (còn ít nhất 1), thêm giờ từ 6h tới 22h. */
+function DebtHours({ hours, onChange }: { hours: number[]; onChange: (h: number[]) => void }) {
+  const free = Array.from({ length: DEBT_HOUR_MAX - DEBT_HOUR_MIN + 1 }, (_, i) => DEBT_HOUR_MIN + i).filter((h) => !hours.includes(h))
+  return (
+    <div className="flex flex-col gap-2 border-b border-hairline px-4 py-3 last:border-b-0">
+      <span className="text-[0.8235rem] text-muted">
+        Nhắc {hours.length} lần mỗi ngày, lúc {hoursText(hours)}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        {hours.map((h) => (
+          <span key={h} className="inline-flex h-9 items-center gap-1 rounded-full border border-edge bg-field pr-1 pl-3 text-[0.8824rem] font-semibold">
+            {h}h
+            {hours.length > 1 && (
+              <button type="button" aria-label={`Bỏ giờ nhắc ${h}h`} className="flex size-7 items-center justify-center rounded-full text-muted" onClick={() => onChange(hours.filter((x) => x !== h))}>
+                ✕
+              </button>
+            )}
+          </span>
+        ))}
+        {hours.length < MAX_DEBT_TIMES && (
+          <select
+            aria-label="Thêm giờ nhắc"
+            className="h-9 rounded-full border border-edge bg-card px-3 text-[0.8824rem] font-semibold text-felt"
+            value=""
+            onChange={(e) => e.target.value && onChange([...hours, Number(e.target.value)].sort((a, b) => a - b))}
+          >
+            <option value="">+ Thêm giờ</option>
+            {free.map((h) => (
+              <option key={h} value={h}>
+                {h}h
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    </div>
+  )
+}
 
 /** Trang Thông báo: bật / tắt trên máy này, gửi thử, công tắc từng loại. */
 export function ThongBaoScreen() {
@@ -127,28 +164,16 @@ export function ThongBaoScreen() {
             <Section key={g.title} title={g.title}>
               <Card>
                 {g.items.map((it) => (
-                  <Row key={it.kind}>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span>{it.label}</span>
-                      {it.hint && <span className="text-[0.7647rem] text-muted">{it.hint}</span>}
-                    </span>
-                    {it.kind === 'debt' && (
-                      <select
-                        aria-label="Nhắc nợ bao lâu một lần"
-                        className="h-9 shrink-0 rounded-lg border border-edge bg-card px-2 text-[0.8235rem] font-semibold text-felt"
-                        value={settings.debtEvery}
-                        disabled={!settings.prefs.debt}
-                        onChange={(e) => void save({ ...settings, debtEvery: Number(e.target.value) as DebtEvery })}
-                      >
-                        {DEBT_EVERY.map((n) => (
-                          <option key={n} value={n}>
-                            {everyLabel(n)}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <Switch on={settings.prefs[it.kind]} label={it.label} onChange={(v) => void save({ ...settings, prefs: { ...settings.prefs, [it.kind]: v } })} />
-                  </Row>
+                  <Fragment key={it.kind}>
+                    <Row>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span>{it.label}</span>
+                        {it.hint && <span className="text-[0.7647rem] text-muted">{it.hint}</span>}
+                      </span>
+                      <Switch on={settings.prefs[it.kind]} label={it.label} onChange={(v) => void save({ ...settings, prefs: { ...settings.prefs, [it.kind]: v } })} />
+                    </Row>
+                    {it.kind === 'debt' && settings.prefs.debt && <DebtHours hours={settings.debtHours} onChange={(h) => void save({ ...settings, debtHours: h })} />}
+                  </Fragment>
                 ))}
               </Card>
             </Section>
