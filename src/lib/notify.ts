@@ -13,9 +13,26 @@ export type PushPrefs = Record<PushKind, boolean>
 /** Mặc định bật hết, trừ "Luật nhóm bị sửa" (ít quan trọng, dễ phiền). */
 export const DEFAULT_PREFS: PushPrefs = { newSession: true, added: true, ended: true, paid: true, accountant: true, debt: true, newMember: true, rules: false }
 
-/** Nhắc nợ mấy ngày một lần. */
-export const DEBT_EVERY = [1, 3, 7] as const
-export type DebtEvery = (typeof DEBT_EVERY)[number]
+/** Nhắc nợ mỗi ngày, vào các giờ người dùng chọn (giờ Việt Nam, giờ chẵn). Mặc định 9h, 12h, 15h. */
+export const DEFAULT_DEBT_HOURS = [9, 12, 15]
+/** Giờ được chọn: từ 6h sáng tới 22h tối. */
+export const DEBT_HOUR_MIN = 6
+export const DEBT_HOUR_MAX = 22
+/** Nhắc tối đa mấy lần một ngày. */
+export const MAX_DEBT_TIMES = 6
+
+/** Giờ nhắc đã lưu, làm sạch: giờ chẵn trong khoảng cho phép, không trùng, tăng dần. Chưa lưu (hoặc hỏng) thì mặc định. */
+export function debtHours(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return DEFAULT_DEBT_HOURS
+  const ok = [...new Set(raw.filter((h): h is number => Number.isInteger(h) && h >= DEBT_HOUR_MIN && h <= DEBT_HOUR_MAX))].sort((a, b) => a - b).slice(0, MAX_DEBT_TIMES)
+  return ok.length ? ok : DEFAULT_DEBT_HOURS
+}
+
+/** "9h, 12h và 15h" */
+export function hoursText(hours: number[]): string {
+  const t = hours.map((h) => `${h}h`)
+  return t.length > 1 ? `${t.slice(0, -1).join(', ')} và ${t[t.length - 1]}` : (t[0] ?? '')
+}
 /** Chỉ nhắc khi buổi nợ lâu nhất đã kết thúc ít nhất chừng này ngày. */
 export const DEBT_AFTER_DAYS = 3
 
@@ -33,7 +50,7 @@ export const PUSH_GROUPS: { title: string; items: { kind: PushKind; label: strin
     items: [
       { kind: 'paid', label: 'Được đánh dấu đã trả / được trả' },
       { kind: 'accountant', label: 'Mình được chọn làm kế toán buổi' },
-      { kind: 'debt', label: 'Nhắc nợ', hint: `Còn nợ buổi đã kết thúc quá ${DEBT_AFTER_DAYS} ngày, nhắc lúc 9h, 12h và 15h` },
+      { kind: 'debt', label: 'Nhắc nợ', hint: `Còn nợ buổi đã kết thúc quá ${DEBT_AFTER_DAYS} ngày` },
     ],
   },
   {
@@ -217,12 +234,3 @@ export function debtPush(items: { club: Pick<Club, 'id' | 'name'>; debt: NonNull
   }
 }
 
-/**
- * Đến lượt nhắc chưa (tính theo ngày, giờ Việt Nam): lần nhắc trước cách hôm nay ít nhất `every` ngày,
- * hoặc đã nhắc ngay hôm nay (nhắc tiếp các giờ sau trong cùng ngày: 9h, 12h, 15h).
- */
-export function debtDue(last: string | undefined, today: string, every: number): boolean {
-  if (!last || last === today) return true
-  const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
-  return day(today) - day(last) >= every
-}

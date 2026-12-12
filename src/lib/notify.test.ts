@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Club, Join, Session } from '../data/types'
-import { debtDue, debtLine, debtPush, joinPush, resultLine, rulesPush, sessionPushes } from './notify'
+import { debtHours, debtLine, hoursText, debtPush, joinPush, resultLine, rulesPush, sessionPushes } from './notify'
 
 const P = (id: string, name: string) => ({ id, name, color: '#000' })
 const members = [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')]
@@ -85,13 +85,12 @@ describe('nhắc nợ', () => {
     expect(debtLine([old], 't', '2026-12-11')).toBeNull()
     expect(debtPush([{ club, debt: d }])?.body).toBe('Bạn còn nợ 8 lá, 2 buổi (01/12, 10/12).')
   })
-  it('đến lượt nhắc theo số ngày đã chọn', () => {
-    expect(debtDue(undefined, '2026-12-11', 3)).toBe(true)
-    expect(debtDue('2026-12-09', '2026-12-11', 3)).toBe(false)
-    expect(debtDue('2026-12-08', '2026-12-11', 3)).toBe(true)
-    // Đã nhắc lúc 9h hôm nay thì 12h, 15h vẫn nhắc tiếp; hôm sau thì chờ đủ số ngày.
-    expect(debtDue('2026-12-11', '2026-12-11', 3)).toBe(true)
-    expect(debtDue('2026-12-11', '2026-12-12', 3)).toBe(false)
-    expect(debtDue('2026-12-11', '2026-12-12', 1)).toBe(true)
+  it('giờ nhắc nợ: mặc định 9h, 12h, 15h; bỏ giờ sai, trùng, xếp tăng dần', () => {
+    expect(debtHours(undefined)).toEqual([9, 12, 15])
+    expect(debtHours([])).toEqual([9, 12, 15])
+    expect(debtHours([20, 8, 8, 5, 23, 9.5, '10'])).toEqual([8, 20])
+    expect(debtHours([6, 7, 8, 9, 10, 11, 12])).toEqual([6, 7, 8, 9, 10, 11])
+    expect(hoursText([9, 12, 15])).toBe('9h, 12h và 15h')
+    expect(hoursText([20])).toBe('20h')
   })
 })

@@ -3,7 +3,7 @@
  *
  * - Theo dõi thay đổi trên Firestore: buổi chơi, nhóm, người vào nhóm → tính "báo gì, cho ai" bằng
  *   ../../src/lib/notify.ts (dùng chung với app, có test) → gửi qua Firebase Cloud Messaging (miễn phí).
- * - 9h, 12h, 15h mỗi ngày (giờ Việt Nam): nhắc nợ.
+ * - Mỗi giờ chẵn từ 6h tới 22h (giờ Việt Nam): nhắc nợ ai đã chọn giờ đó (mặc định 9h, 12h, 15h).
  * - Hàm "guiThu": người dùng bấm "Gửi thử" để kiểm tra máy mình nhận được chưa.
  *
  * Người nhận: tài khoản Google đã bật thông báo (users/{uid}/devices) và đã chọn "tôi là thành viên nào"
@@ -20,7 +20,7 @@ import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/fire
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import type { Club, Join, Session } from '../../src/data/types'
-import { DEFAULT_PREFS, debtDue, debtLine, debtPush, joinPush, rulesPush, sessionPushes, type Push, type PushKind, type PushPrefs } from '../../src/lib/notify'
+import { DEFAULT_PREFS, DEBT_HOUR_MAX, DEBT_HOUR_MIN, debtHours, debtLine, debtPush, joinPush, rulesPush, sessionPushes, type Push, type PushKind, type PushPrefs } from '../../src/lib/notify'
 
 // Cùng vùng với Firestore (Singapore).
 setGlobalOptions({ region: 'asia-southeast1', maxInstances: 3, memory: '256MiB' })
@@ -29,9 +29,8 @@ const db = getFirestore()
 
 interface PushUser {
   prefs?: Partial<PushPrefs>
-  debtEvery?: number
-  /** Ngày nhắc nợ gần nhất (yyyy-mm-dd, giờ Việt Nam). Chỉ máy chủ ghi. */
-  lastDebt?: string
+  /** Giờ nhắc nợ trong ngày (giờ Việt Nam). Chưa có thì mặc định 9h, 12h, 15h. */
+  debtHours?: number[]
 }
 interface Device {
   token: string
@@ -128,18 +127,16 @@ export const baoThanhVienMoi = onDocumentWritten('clubs/{code}/joins/{uid}', asy
 
 const todayVN = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
 
-/**
- * 6: nhắc nợ 3 lần trong ngày (9h, 12h, 15h). Mỗi người nhắc theo số ngày đã chọn (mỗi ngày / 3 ngày / 7 ngày);
- * đến ngày nhắc thì nhắc đủ cả 3 giờ trong ngày đó.
- */
-export const nhacNo = onSchedule({ schedule: '0 9,12,15 * * *', timeZone: 'Asia/Ho_Chi_Minh' }, async () => {
+/** 6: nhắc nợ mỗi ngày, chạy mỗi giờ chẵn từ 6h tới 22h; mỗi người chỉ nhận vào các giờ mình đã chọn. */
+export const nhacNo = onSchedule({ schedule: `0 ${DEBT_HOUR_MIN}-${DEBT_HOUR_MAX} * * *`, timeZone: 'Asia/Ho_Chi_Minh' }, async () => {
   const today = todayVN()
+  const hour = new Date(Date.now() + 7 * 3600 * 1000).getUTCHours()
   // Người đã bật thông báo trên ít nhất một máy (đọc từ các máy nhận, kể cả khi chưa có tài liệu cài đặt).
   const owners = [...new Set((await db.collectionGroup('devices').get()).docs.map((d) => d.ref.parent.parent!.id))]
   const users: string[] = []
   for (const uid of owners) {
     const u = ((await db.doc(`users/${uid}`).get()).data() ?? {}) as PushUser
-    if ({ ...DEFAULT_PREFS, ...(u.prefs ?? {}) }.debt && debtDue(u.lastDebt, today, u.debtEvery ?? 3)) users.push(uid)
+    if ({ ...DEFAULT_PREFS, ...(u.prefs ?? {}) }.debt && debtHours(u.debtHours).includes(hour)) users.push(uid)
   }
   if (!users.length) return
   const want = new Set(users)
@@ -158,9 +155,9 @@ export const nhacNo = onSchedule({ schedule: '0 9,12,15 * * *', timeZone: 'Asia/
   for (const [uid, list] of items) {
     const p = debtPush(list)
     if (!p) continue
-    if (await sendTo([uid], p)) await db.doc(`users/${uid}`).set({ lastDebt: today }, { merge: true })
+    await sendTo([uid], p)
   }
-  logger.info('Nhắc nợ', { users: users.length, sent: items.size })
+  logger.info('Nhắc nợ', { hour, users: users.length, sent: items.size })
 })
 
 /** "Gửi thử" trên trang Thông báo: gửi một thông báo tới mọi máy đã bật của chính người bấm. */

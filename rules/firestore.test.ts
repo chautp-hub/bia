@@ -338,7 +338,7 @@ describe('thông báo đẩy', () => {
   const prefs = { newSession: true, added: true, ended: true, paid: true, accountant: true, debt: true, newMember: true, rules: false }
 
   it('chỉ chính tài khoản đó lưu cài đặt và máy nhận (cả tài khoản không đăng nhập)', async () => {
-    await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, debtEvery: 3 }))
+    await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, debtHours: [9, 12, 15] }))
     await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1', 'devices', 'd1'), { token: 'abc', device: 'iPhone', at: 1 }))
     await assertSucceeds(getDoc(doc(gdb('g1'), 'users', 'g1', 'devices', 'd1')))
     // Người khác không đọc, không ghi được.
@@ -356,6 +356,11 @@ describe('thông báo đẩy', () => {
     await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs: { ...prefs, la: true } }))
     await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs: { ...prefs, debt: 'yes' } }))
     await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { debtEvery: 2 }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { debtHours: [5] }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { debtHours: [] }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { debtHours: [6, 7, 8, 9, 10, 11, 12] }))
+    await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { debtHours: '9' }))
+    await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, debtHours: [7, 20] }))
     await assertFails(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, lastDebt: '2026-12-11' }))
     await assertSucceeds(setDoc(doc(gdb('g1'), 'users', 'g1'), { prefs, debtEvery: 7 }))
     await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'users', 'g1'), { lastDebt: '2026-12-10' }))
