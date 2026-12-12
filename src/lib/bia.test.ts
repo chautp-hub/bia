@@ -480,6 +480,23 @@ describe('công nợ quá hạn', () => {
     expect(list[0]).toMatchObject({ since: '2026-11-25', days: 15, sessions: 1 })
     expect(overdueDebts([{ ...a, paid: ['h', 'm'] }], '2026-12-10')).toEqual([])
   })
+  it('số dư cộng dồn: buổi thắng chưa thanh toán bù trừ buổi thua', () => {
+    // Buổi c: Hải thắng, Tùng thua.
+    const c = mk('c', '2026-12-08', { h: R(0), t: R(5), m: R(1) })
+    const bal = (s: Session) => payStatus(s).balance
+    const net = (id: string) => bal(a)[id] + bal(b)[id] + bal(c)[id]
+    const list = overdueDebts([a, b, c], '2026-12-10')
+    for (const id of ['t', 'h', 'm']) {
+      const d = list.find((x) => x.id === id)
+      if (net(id) < 0) expect(d?.la).toBe(-net(id))
+      else expect(d).toBeUndefined()
+    }
+    // Tùng chỉ thua buổi c: chậm từ 08/12, 1 buổi.
+    if (net('t') < 0) expect(list.find((x) => x.id === 't')).toMatchObject({ since: '2026-12-08', sessions: 1 })
+    // Thắng bù hết thì không còn trong danh sách.
+    const big = mk('d', '2026-12-09', { h: R(0), t: R(5), m: R(5) })
+    expect(overdueDebts([a, big], '2026-12-10').map((x) => x.id)).not.toContain('h')
+  })
   it('xếp người chậm lâu nhất trước', () => {
     const list = overdueDebts([{ ...a, paid: ['h'] }, b], '2026-12-10')
     expect(list[0].id).toBe('m')

@@ -782,18 +782,19 @@ export function payStatus(s: Session) {
 /** Một người còn nợ lá chưa thanh toán ở các buổi đã kết thúc. */
 export interface OverdueDebt {
   id: string
-  /** Tổng số lá còn nợ (số dương). */
+  /** Số lá còn nợ sau khi bù trừ các buổi thắng chưa thanh toán (số dương). */
   la: number
   /** Ngày của buổi nợ chưa trả lâu nhất (yyyy-mm-dd). */
   since: string
   /** Số ngày chậm, tính từ `since` đến `today`. */
   days: number
-  /** Số buổi còn nợ. */
+  /** Số buổi thua chưa thanh toán. */
   sessions: number
 }
 
 /**
- * Công nợ quá hạn: ai âm lá (lá chơi + lá bàn) ở buổi đã kết thúc mà chưa được đánh dấu thanh toán.
+ * Công nợ quá hạn: số dư (lá chơi + lá bàn) cộng dồn mọi buổi đã kết thúc mà người đó chưa thanh toán,
+ * buổi thắng bù trừ buổi thua. Chỉ ai tổng còn âm mới là nợ. Ngày chậm tính từ buổi thua chưa trả lâu nhất.
  * Xếp người chậm lâu nhất lên trước, bằng ngày thì nợ nhiều hơn trước.
  */
 export function overdueDebts(sessions: Session[], today: string): OverdueDebt[] {
@@ -802,15 +803,18 @@ export function overdueDebts(sessions: Session[], today: string): OverdueDebt[] 
     if (!s.ended) continue
     const pay = payStatus(s)
     for (const [id, v] of Object.entries(pay.balance)) {
-      if (v >= 0 || pay.paid.has(id)) continue
-      const d = (out[id] ??= { id, la: 0, since: s.date, days: 0, sessions: 0 })
+      if (!v || pay.paid.has(id)) continue
+      const d = (out[id] ??= { id, la: 0, since: '', days: 0, sessions: 0 })
       d.la -= v
-      d.sessions++
-      if (s.date < d.since) d.since = s.date
+      if (v < 0) {
+        d.sessions++
+        if (!d.since || s.date < d.since) d.since = s.date
+      }
     }
   }
   const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
   return Object.values(out)
+    .filter((d) => d.la > 0)
     .map((d) => ({ ...d, days: Math.max(0, day(today) - day(d.since)) }))
     .sort((a, b) => b.days - a.days || b.la - a.la)
 }

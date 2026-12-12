@@ -118,7 +118,7 @@ function LastSession({ club, s, name }: { club: Club; s: Session; name: Who }) {
   )
 }
 
-/** Thẻ Công nợ quá hạn: ai còn âm lá ở buổi đã xong mà chưa thanh toán, chậm bao nhiêu lá, bao nhiêu ngày. */
+/** Thẻ Công nợ quá hạn: ai còn âm sau khi cộng dồn số dư các buổi đã xong chưa thanh toán, nợ bao nhiêu lá, chậm bao nhiêu ngày. */
 function Overdue({ club, list, name }: { club: Club; list: OverdueDebt[]; name: Who }) {
   return (
     <Section title="Công nợ quá hạn" right={list.length ? <Link className="hit" to={`/g/${club.id}/thanh-toan`}>Thanh toán ›</Link> : undefined}>
