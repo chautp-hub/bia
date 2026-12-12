@@ -779,40 +779,54 @@ export function payStatus(s: Session) {
 }
 
 /** Bấm đánh dấu / bỏ đánh dấu một người đã thanh toán. */
-/** Một người còn nợ lá chưa thanh toán ở các buổi đã kết thúc. */
-export interface OverdueDebt {
+/** Số dư chưa thanh toán của một người, cộng dồn các buổi đã kết thúc. */
+export interface OpenBalance {
   id: string
-  /** Tổng số lá còn nợ (số dương). */
+  /** Số lá: âm là còn nợ, dương là chưa được trả. Buổi thắng bù trừ buổi thua. */
   la: number
-  /** Ngày của buổi nợ chưa trả lâu nhất (yyyy-mm-dd). */
+  /** Tiền bàn trả bằng tiền mặt, cùng quy ước dấu. */
+  money: number
+  /** Ngày các buổi chưa thanh toán cùng chiều với số dư (thua nếu âm, thắng nếu dương), tăng dần. */
+  dates: string[]
+  /** Buổi cũ nhất trong `dates` (yyyy-mm-dd). */
   since: string
-  /** Số ngày chậm, tính từ `since` đến `today`. */
+  /** Số ngày tính từ `since` đến `today`. */
   days: number
-  /** Số buổi còn nợ. */
+  /** Số buổi trong `dates`. */
   sessions: number
 }
 
 /**
- * Công nợ quá hạn: ai âm lá (lá chơi + lá bàn) ở buổi đã kết thúc mà chưa được đánh dấu thanh toán.
- * Xếp người chậm lâu nhất lên trước, bằng ngày thì nợ nhiều hơn trước.
+ * Công nợ chưa thanh toán: cộng dồn số dư (lá chơi + lá bàn, và tiền bàn tiền mặt) mọi buổi đã kết thúc
+ * mà người đó chưa được đánh dấu thanh toán. Ai bằng 0 thì bỏ. Người âm xếp trước người dương;
+ * cùng chiều thì ai lâu ngày hơn trước, bằng ngày thì số lá lớn hơn trước.
  */
-export function overdueDebts(sessions: Session[], today: string): OverdueDebt[] {
-  const out: Record<string, OverdueDebt> = {}
+export function openBalances(sessions: Session[], today: string): OpenBalance[] {
+  const acc: Record<string, { la: number; money: number; rows: { date: string; sign: number }[] }> = {}
   for (const s of sessions) {
     if (!s.ended) continue
     const pay = payStatus(s)
-    for (const [id, v] of Object.entries(pay.balance)) {
-      if (v >= 0 || pay.paid.has(id)) continue
-      const d = (out[id] ??= { id, la: 0, since: s.date, days: 0, sessions: 0 })
-      d.la -= v
-      d.sessions++
-      if (s.date < d.since) d.since = s.date
+    for (const id of pay.due) {
+      if (pay.paid.has(id)) continue
+      const la = pay.balance[id] ?? 0
+      const money = pay.money[id] ?? 0
+      const a = (acc[id] ??= { la: 0, money: 0, rows: [] })
+      a.la += la
+      a.money += money
+      a.rows.push({ date: s.date, sign: Math.sign(la || money) })
     }
   }
   const day = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
-  return Object.values(out)
-    .map((d) => ({ ...d, days: Math.max(0, day(today) - day(d.since)) }))
-    .sort((a, b) => b.days - a.days || b.la - a.la)
+  const out: OpenBalance[] = []
+  for (const [id, a] of Object.entries(acc)) {
+    if (!a.la && !a.money) continue
+    const sign = Math.sign(a.la || a.money)
+    const same = a.rows.filter((r) => r.sign === sign)
+    const dates = (same.length ? same : a.rows).map((r) => r.date).sort()
+    out.push({ id, la: a.la, money: a.money, dates, since: dates[0], days: Math.max(0, day(today) - day(dates[0])), sessions: dates.length })
+  }
+  const neg = (d: OpenBalance) => (d.la || d.money) < 0
+  return out.sort((x, y) => Number(neg(y)) - Number(neg(x)) || y.days - x.days || Math.abs(y.la) - Math.abs(x.la))
 }
 
 export function togglePaid(s: Session, id: string): Session {

@@ -81,11 +81,25 @@ describe('nhắc nợ', () => {
   it('chỉ nhắc khi nợ quá 1 ngày, gom các buổi', () => {
     // Buổi kết thúc hôm nay chưa nhắc; sang hôm sau thì nhắc.
     expect(debtLine([recent], 'h', '2026-12-10')).toBeNull()
-    expect(debtLine([recent], 'h', '2026-12-11')?.owe).toBe(3)
+    expect(debtLine([recent], 'h', '2026-12-11')?.la).toBe(-3)
     const d = debtLine([old, recent], 'h', '2026-12-11')!
-    expect([d.owe, d.sessions, d.dates]).toEqual([8, 2, ['2026-12-01', '2026-12-10']])
-    expect(debtLine([old], 't', '2026-12-11')).toBeNull()
-    expect(debtPush([{ club, debt: d }])?.body).toBe('Bạn còn nợ 8 lá, 2 buổi (01/12, 10/12).')
+    expect([d.la, d.sessions, d.dates]).toEqual([-8, 2, ['2026-12-01', '2026-12-10']])
+    expect(debtPush([{ club, debt: d }])).toMatchObject({ title: 'Nhắc nợ: Bi-a Thứ Sáu', body: 'Bạn còn nợ 8 lá chưa thanh toán, 2 buổi (01/12, 10/12).', url: '/g/550011/thanh-toan' })
+  })
+  it('người dương: nhắc khoản thu; bằng 0 thì không nhắc', () => {
+    const t = debtLine([old, recent], 't', '2026-12-11')!
+    expect(t.la).toBe(8)
+    expect(debtPush([{ club, debt: t }])).toMatchObject({ title: 'Khoản thu: Bi-a Thứ Sáu', body: 'Bạn còn 8 lá chưa được thanh toán, 2 buổi (01/12, 10/12).' })
+    const back = sess({ id: 'c', date: '2026-12-05', ended: true, paper: { t: -8, h: 8 } })
+    expect(debtLine([old, recent, back], 't', '2026-12-11')).toBeNull()
+  })
+  it('nhiều nhóm thì gộp một tin; có tiền bàn thì ghi thêm', () => {
+    const h = debtLine([old, recent], 'h', '2026-12-11')!
+    const t = debtLine([old, recent], 't', '2026-12-11')!
+    const other = { id: '660022', name: 'Nhóm Bàn 5' }
+    expect(debtPush([{ club, debt: h }, { club: other, debt: t }])).toMatchObject({ title: 'Nhắc công nợ', body: 'Bi-a Thứ Sáu: bạn nợ 8 lá; Nhóm Bàn 5: bạn chưa được trả 8 lá.', url: '/' })
+    expect(debtPush([{ club, debt: { ...h, money: -50000 } }])?.body).toMatch(/^Bạn còn nợ 8 lá \+ 50\.000.* tiền bàn chưa thanh toán/)
+    expect(debtPush([{ club, debt: { ...h, money: 50000 } }])?.title).toBe('Nhắc công nợ: Bi-a Thứ Sáu')
   })
   it('giờ nhắc nợ: mặc định 9h, 12h, 15h; bỏ giờ sai, trùng, xếp tăng dần', () => {
     expect(debtHours(undefined)).toEqual([9, 12, 15])
