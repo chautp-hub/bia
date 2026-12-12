@@ -90,7 +90,7 @@ describe('scoreGame', () => {
     expect(toggleMom(setCards(mom, 7, RULES), RULES)).toMatchObject({ n: null, m: false })
     const draft = { a: setCards(mom, 7, RULES), b: { n: 0, m: false, c: 0, r: 0 } }
     expect(checkDraft(['a', 'b'], draft, RULES, (x) => x)).toBeNull()
-    expect(checkDraft(['a', 'b'], { ...draft, a: { n: 7, m: false, c: 0, r: 0 } }, RULES, (x) => x)).toMatch(/nhiều hơn/)
+    expect(checkDraft(['a', 'b'], { ...draft, a: { n: 7, m: false, c: 0, r: 0 } }, RULES, (x) => x)).toBeNull()
   })
   it('dọn bàn: lá mọi người nhân hệ số dọn bàn; móm chỉ nhân hệ số dọn bàn, bỏ hệ số móm; lỗ 10 không nhân', () => {
     const W = (c = 0, r = 0): Result => ({ n: 0, m: false, c, r, d: true })
@@ -140,8 +140,8 @@ describe('scoreGame', () => {
 describe('nhập kết quả', () => {
   const name = (id: string) => id.toUpperCase()
   const base = { m: false, c: 0, r: 0 }
-  it('còn nguyên số lá chia thì tự đánh dấu móm', () => {
-    expect(setCards({ ...base, n: null }, 5, RULES).m).toBe(true)
+  it('chỉ móm khi bấm nút Móm, còn nguyên số lá chia cũng không tự móm', () => {
+    expect(setCards({ ...base, n: null }, 5, RULES)).toEqual({ ...base, n: 5 })
     expect(setCards({ ...base, n: null }, 4, RULES).m).toBe(false)
     expect(toggleMom({ ...base, n: 2 }, RULES)).toEqual({ ...base, n: 5, m: true })
     expect(toggleMom({ ...base, n: 5, m: true }, RULES)).toEqual({ ...base, n: null, m: false })
@@ -149,12 +149,14 @@ describe('nhập kết quả', () => {
   it('móm thì xoá lỗ 10 chung, lỗ 10 riêng về 0', () => {
     const holes = { ...base, n: 3, c: 2, r: 1 }
     expect(toggleMom(holes, RULES)).toEqual({ n: 5, m: true, c: 0, r: 0 })
-    expect(setCards(holes, 5, RULES)).toEqual({ n: 5, m: true, c: 0, r: 0 })
+    expect(setCards(holes, 5, RULES)).toEqual({ ...holes, n: 5 })
     expect(setCards(holes, 4, RULES)).toEqual({ ...holes, n: 4 })
   })
-  it('bắt nhập đủ, không quá số lá chia, đúng một người thắng', () => {
+  it('bắt nhập đủ, đúng một người thắng; không móm vẫn được nhiều hơn số lá chia', () => {
     expect(checkDraft(['a', 'b'], { a: { ...base, n: 0 }, b: { ...base, n: null } }, RULES, name)).toMatch('B')
-    expect(checkDraft(['a', 'b'], { a: { ...base, n: 0 }, b: { ...base, n: 6 } }, RULES, name)).toMatch('nhiều hơn 5')
+    expect(checkDraft(['a', 'b'], { a: { ...base, n: 0 }, b: { ...base, n: 6 } }, RULES, name)).toBeNull()
+    expect(setCards({ ...base, n: null }, 12, RULES)).toEqual({ ...base, n: 12 })
+    expect(setCards({ ...base, n: null }, 99, RULES).n).toBe(52)
     expect(checkDraft(['a', 'b'], { a: { ...base, n: 0 }, b: { ...base, n: 0 } }, RULES, name)).toMatch('một người')
     expect(checkDraft(['a', 'b'], { a: { ...base, n: 1 }, b: { ...base, n: 2 } }, RULES, name)).toMatch('thắng')
     expect(checkDraft(['a', 'b'], { a: { ...base, n: 0 }, b: { ...base, n: 2 } }, RULES, name)).toBeNull()

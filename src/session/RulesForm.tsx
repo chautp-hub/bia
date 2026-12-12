@@ -54,7 +54,7 @@ export function RulesForm({ value, onChange, disabled, rate, onRate }: { value: 
         )}
       </div>
       <p className="m-0 -mt-1.5 text-[0.7647rem] text-muted">
-        Còn nguyên số lá chia khi hết ván là móm.
+        Móm thì bấm nút Móm khi nhập kết quả ván.
         {showRate && (rate ?` 1 lá = ${rate.toLocaleString('vi-VN')}đ, dùng để quy tiền bàn ra lá.` : ' Đặt giá 1 lá nếu muốn quy tiền bàn ra lá.')}
       </p>
       <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">

@@ -227,15 +227,16 @@ export function emptyDraft(order: string[]): Record<string, DraftResult> {
 }
 
 /**
- * Nhập số lá: còn nguyên số lá chia thì tự đánh dấu móm. Người đã móm thì được tăng thêm lá
+ * Nhập số lá. Chỉ móm khi người dùng bấm nút Móm (còn nguyên số lá chia cũng không tự móm). Người đã móm thì được tăng thêm lá
  * nhưng không giảm dưới số lá chia (muốn ít hơn thì bỏ móm trước).
  */
 export function setCards(r: DraftResult, n: number | null, rules: Rules): DraftResult {
   const { d: _d, ...rest } = r
   if (r.m) return { ...rest, n: n == null ? null : Math.min(MAX_MOM_CARDS, Math.max(rules.cards, n)), m: true, c: 0, r: 0 }
-  // Chỉ người thắng (0 lá) mới dọn bàn. Còn nguyên số lá chia là móm: móm thì không có lỗ 10.
+  // Chỉ người thắng (0 lá) mới dọn bàn.
   if (n === 0) return { ...r, n, m: false }
-  return n === rules.cards ? { ...rest, n, m: true, c: 0, r: 0 } : { ...rest, n, m: false }
+  // Không móm vẫn có thể còn nhiều hơn số lá chia (tối đa cả bộ bài).
+  return { ...rest, n: n == null ? null : Math.min(MAX_MOM_CARDS, n), m: false }
 }
 
 /** Bật tắt dọn bàn của người thắng. */
@@ -255,8 +256,6 @@ export function toggleMom(r: DraftResult, rules: Rules): DraftResult {
 export function checkDraft(order: string[], draft: Record<string, DraftResult>, rules: Rules, nameOf: (id: string) => string): string | null {
   const missing = order.filter((id) => draft[id]?.n == null)
   if (missing.length) return `Chưa nhập số lá của ${missing.map(nameOf).join(', ')}.`
-  const over = order.filter((id) => !draft[id].m && (draft[id].n ?? 0) > rules.cards)
-  if (over.length) return `${over.map(nameOf).join(', ')} còn nhiều hơn ${rules.cards} lá chia.`
   const winners = order.filter((id) => draft[id].n === 0)
   if (winners.length === 0) return 'Cần đúng một người thắng (0 lá).'
   if (winners.length > 1) return 'Chỉ được một người còn 0 lá.'
