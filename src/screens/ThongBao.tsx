@@ -58,7 +58,7 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   )
 }
 
-const everyLabel = (n: DebtEvery) => (n === 1 ? 'Mỗi ngày' : n === 7 ? 'Mỗi tuần' : `${n} ngày/lần`)
+const everyLabel = (n: DebtEvery) => (n === 1 ? 'Mỗi ngày' : n === 7 ? '1 tuần' : `${n} ngày`)
 
 /** Trang Thông báo: bật / tắt trên máy này, gửi thử, công tắc từng loại. */
 export function ThongBaoScreen() {
