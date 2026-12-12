@@ -103,7 +103,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
     }
     return (
       <>
-        <Title no={ti + 1} title={editing ? 'Sửa kết quả' : 'Nhập kết quả'} sub={editing ? `Sửa ván ${ti + 1} đã lưu · chia ${rules.cards} lá` : `Chia ${rules.cards} lá · còn ${rules.cards} lá là móm`} />
+        <Title no={ti + 1} title={editing ? 'Sửa kết quả' : 'Nhập kết quả'} sub={editing ? `Sửa ván ${ti + 1} đã lưu · chia ${rules.cards} lá` : `Chia ${rules.cards} lá · móm thì bấm nút Móm`} />
         <Card className="overflow-hidden">
           {order.map((id, i) => {
             const r = draft[id]

@@ -140,8 +140,8 @@ describe('scoreGame', () => {
 describe('nhập kết quả', () => {
   const name = (id: string) => id.toUpperCase()
   const base = { m: false, c: 0, r: 0 }
-  it('còn nguyên số lá chia thì tự đánh dấu móm', () => {
-    expect(setCards({ ...base, n: null }, 5, RULES).m).toBe(true)
+  it('chỉ móm khi bấm nút Móm, còn nguyên số lá chia cũng không tự móm', () => {
+    expect(setCards({ ...base, n: null }, 5, RULES)).toEqual({ ...base, n: 5 })
     expect(setCards({ ...base, n: null }, 4, RULES).m).toBe(false)
     expect(toggleMom({ ...base, n: 2 }, RULES)).toEqual({ ...base, n: 5, m: true })
     expect(toggleMom({ ...base, n: 5, m: true }, RULES)).toEqual({ ...base, n: null, m: false })
@@ -149,7 +149,7 @@ describe('nhập kết quả', () => {
   it('móm thì xoá lỗ 10 chung, lỗ 10 riêng về 0', () => {
     const holes = { ...base, n: 3, c: 2, r: 1 }
     expect(toggleMom(holes, RULES)).toEqual({ n: 5, m: true, c: 0, r: 0 })
-    expect(setCards(holes, 5, RULES)).toEqual({ n: 5, m: true, c: 0, r: 0 })
+    expect(setCards(holes, 5, RULES)).toEqual({ ...holes, n: 5 })
     expect(setCards(holes, 4, RULES)).toEqual({ ...holes, n: 4 })
   })
   it('bắt nhập đủ, không quá số lá chia, đúng một người thắng', () => {
