@@ -134,7 +134,7 @@ export function Van({ s, g }: { s: Session; g: Group }) {
                       // Móm: bắt đầu từ số lá chia, chỉ bấm tăng thêm (không giảm dưới số lá chia).
                       <Stepper compact label={`số lá còn của ${name(id)}`} value={r.n} min={rules.cards} max={MAX_MOM_CARDS} onChange={(n) => set(id, setCards(r, n, rules))} />
                     ) : (
-                      <Stepper compact typed label={`số lá còn của ${name(id)}`} value={r.n} max={rules.cards} onChange={(n) => set(id, setCards(r, n, rules))} />
+                      <Stepper compact typed label={`số lá còn của ${name(id)}`} value={r.n} max={MAX_MOM_CARDS} onChange={(n) => set(id, setCards(r, n, rules))} />
                     )}
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
