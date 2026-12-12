@@ -1,5 +1,5 @@
 import type { Club, Join, Session } from '../data/types'
-import { formatMoney, memberDebt, payStatus } from './bia'
+import { formatMoney, openBalances, payStatus, type OpenBalance } from './bia'
 
 /**
  * Thông báo đẩy: 8 loại biến động. File này chỉ tính "báo gì, cho ai" (không gửi), dùng chung cho
@@ -50,7 +50,7 @@ export const PUSH_GROUPS: { title: string; items: { kind: PushKind; label: strin
     items: [
       { kind: 'paid', label: 'Được đánh dấu đã trả / được trả' },
       { kind: 'accountant', label: 'Mình được chọn làm kế toán buổi' },
-      { kind: 'debt', label: 'Nhắc nợ', hint: `Còn nợ buổi đã kết thúc quá ${DEBT_AFTER_DAYS} ngày` },
+      { kind: 'debt', label: 'Nhắc công nợ', hint: `Còn nợ hoặc còn khoản chưa được thanh toán quá ${DEBT_AFTER_DAYS} ngày` },
     ],
   },
   {
@@ -206,31 +206,42 @@ export function joinPush(before: Join | null, after: Join | null, club: Pick<Clu
   return { kind: 'newMember', to: { admins: true }, title: 'Thành viên mới', body: `"${m.name}" vừa vào ${club.name} (${how} · ${after.device}).`, url: `/g/${club.id}/thanh-vien`, tag: `join-${club.id}-${after.uid}` }
 }
 
-/** 6. Nhắc nợ của một thành viên trong một nhóm, null nếu không nợ hoặc chưa đủ ngày. */
-export function debtLine(sessions: Session[], member: string, today: string): { owe: number; oweMoney: number; sessions: number; days: number; dates: string[] } | null {
-  const d = memberDebt(sessions, member, today)
-  if (!d.oweSessions || d.days < DEBT_AFTER_DAYS) return null
-  const dates = sessions
-    .filter((s) => s.ended && payStatus(s).open.includes(member) && ((payStatus(s).balance[member] ?? 0) < 0 || (payStatus(s).money[member] ?? 0) < 0))
-    .map((s) => s.date)
-    .sort()
-  return { owe: d.owe, oweMoney: d.oweMoney, sessions: d.oweSessions, days: d.days, dates }
+/** 6. Công nợ của một thành viên trong một nhóm (số dư cộng dồn, âm hoặc dương), null nếu bằng 0 hoặc chưa đủ ngày. */
+export function debtLine(sessions: Session[], member: string, today: string): OpenBalance | null {
+  const d = openBalances(sessions, today).find((x) => x.id === member)
+  return d && d.days >= DEBT_AFTER_DAYS ? d : null
 }
 
-/** Gom nhắc nợ của một người ở các nhóm thành một thông báo. */
-export function debtPush(items: { club: Pick<Club, 'id' | 'name'>; debt: NonNullable<ReturnType<typeof debtLine>> }[]): Omit<Push, 'to'> | null {
+/** Phần còn nợ và phần chưa được trả của một số dư, ví dụ ["111 lá", "50.000đ tiền bàn"]. */
+function sides(d: OpenBalance) {
+  const owe: string[] = []
+  const get: string[] = []
+  if (d.la < 0) owe.push(`${-d.la} lá`)
+  if (d.la > 0) get.push(`${d.la} lá`)
+  if (d.money < 0) owe.push(`${formatMoney(-d.money)} tiền bàn`)
+  if (d.money > 0) get.push(`${formatMoney(d.money)} tiền bàn`)
+  return { owe: owe.join(' + '), get: get.join(' + ') }
+}
+
+/** Gom nhắc công nợ của một người ở các nhóm thành một thông báo: người âm nhắc nợ, người dương nhắc khoản thu. */
+export function debtPush(items: { club: Pick<Club, 'id' | 'name'>; debt: OpenBalance }[]): Omit<Push, 'to'> | null {
   if (!items.length) return null
-  const part = (x: (typeof items)[number]) => {
-    const money = x.debt.oweMoney ? ` + ${formatMoney(x.debt.oweMoney)} tiền bàn` : ''
-    return `${items.length > 1 ? `${x.club.name}: ` : ''}${x.debt.owe} lá${money}, ${x.debt.sessions} buổi (${x.debt.dates.map(ddmm).join(', ')})`
+  if (items.length === 1) {
+    const { club, debt } = items[0]
+    const { owe, get } = sides(debt)
+    const when = `${debt.sessions} buổi (${debt.dates.map(ddmm).join(', ')})`
+    const [title, body] =
+      owe && get
+        ? [`Nhắc công nợ: ${club.name}`, `Bạn còn nợ ${owe} và chưa được trả ${get}, ${when}.`]
+        : owe
+          ? [`Nhắc nợ: ${club.name}`, `Bạn còn nợ ${owe} chưa thanh toán, ${when}.`]
+          : [`Khoản thu: ${club.name}`, `Bạn còn ${get} chưa được thanh toán, ${when}.`]
+    return { kind: 'debt', title, body, url: `/g/${club.id}/thanh-toan`, tag: 'debt' }
   }
-  const one = items.length === 1 ? items[0].club : null
-  return {
-    kind: 'debt',
-    title: one ? `Nhắc nợ: ${one.name}` : 'Nhắc nợ',
-    body: `Bạn còn nợ ${items.map(part).join('; ')}.`,
-    url: one ? `/g/${one.id}/thanh-toan` : '/',
-    tag: 'debt',
+  const part = ({ club, debt }: (typeof items)[number]) => {
+    const { owe, get } = sides(debt)
+    return `${club.name}: ${[owe && `bạn nợ ${owe}`, get && `bạn chưa được trả ${get}`].filter(Boolean).join(', ')}`
   }
+  return { kind: 'debt', title: 'Nhắc công nợ', body: `${items.map(part).join('; ')}.`, url: '/', tag: 'debt' }
 }
 

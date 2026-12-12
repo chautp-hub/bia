@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { Club, Player, Session } from '../data/types'
-import { clubStats, overdueDebts, payStatus, playBalance, type OverdueDebt } from '../lib/bia'
+import { clubStats, formatMoney, openBalances, payStatus, playBalance, type OpenBalance } from '../lib/bia'
 import { today, viDate } from '../lib/dates'
 import { Avatar, Balance, Card, Empty, Row, Section } from '../ui'
 import { AddSessionButton, Balls, monthStart, PayBadge, personOf, played, Stat, useCreator } from './parts'
@@ -118,18 +118,19 @@ function LastSession({ club, s, name }: { club: Club; s: Session; name: Who }) {
   )
 }
 
-/** Thẻ Công nợ quá hạn: ai còn âm sau khi cộng dồn số dư các buổi đã xong chưa thanh toán, nợ bao nhiêu lá, chậm bao nhiêu ngày. */
-function Overdue({ club, list, name }: { club: Club; list: OverdueDebt[]; name: Who }) {
+/** Thẻ Công nợ chưa thanh toán: số dư cộng dồn các buổi đã xong chưa thanh toán. Âm (đỏ) là còn nợ, dương (xanh) là chưa được trả, bằng 0 không hiện. */
+function Balances({ club, list, name }: { club: Club; list: OpenBalance[]; name: Who }) {
+  const money = (v: number) => (v < 0 ? ` · nợ ${formatMoney(-v)} tiền bàn` : v > 0 ? ` · được trả ${formatMoney(v)} tiền bàn` : '')
   return (
-    <Section title="Công nợ quá hạn" right={list.length ? <Link className="hit" to={`/g/${club.id}/thanh-toan`}>Thanh toán ›</Link> : undefined}>
+    <Section title="Công nợ chưa thanh toán" right={list.length ? <Link className="hit" to={`/g/${club.id}/thanh-toan`}>Thanh toán ›</Link> : undefined}>
       {!list.length ? (
-        <Card className="px-4 py-3 text-[0.8824rem] font-medium text-go">✓ Không ai còn nợ lá chưa thanh toán</Card>
+        <Card className="px-4 py-3 text-[0.8824rem] font-medium text-go">✓ Mọi người đã thanh toán xong</Card>
       ) : (
         <Card className="overflow-hidden">
           <div className="flex items-end gap-2 border-b border-hairline px-3 py-2 text-[0.6471rem] leading-tight font-semibold text-muted">
             <span className="flex-1 whitespace-nowrap">Tên</span>
-            <span className="w-[3.6rem] shrink-0 text-right whitespace-nowrap">Số lá chậm</span>
-            <span className="w-[4.2rem] shrink-0 text-right whitespace-nowrap">Số ngày chậm</span>
+            <span className="w-[3.6rem] shrink-0 text-right whitespace-nowrap">Số dư</span>
+            <span className="w-[4.2rem] shrink-0 text-right whitespace-nowrap">Số ngày</span>
           </div>
           {list.map((d) => (
             <div key={d.id} className="flex items-center gap-2 border-b border-hairline px-3 py-2 last:border-b-0">
@@ -137,10 +138,12 @@ function Overdue({ club, list, name }: { club: Club; list: OverdueDebt[]; name: 
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-[0.9412rem] font-medium">{name(d.id).name}</span>
                 <span className="text-[0.7059rem] text-muted">
-                  từ {viDate(d.since).slice(0, 5)} · {d.sessions} buổi
+                  từ {viDate(d.since).slice(0, 5)} · {d.sessions} buổi{money(d.money)}
                 </span>
               </span>
-              <span className="w-[3.6rem] shrink-0 text-right text-[0.9412rem] font-bold text-suit tabular-nums">{d.la}</span>
+              <span className={`w-[3.6rem] shrink-0 text-right text-[0.9412rem] font-bold tabular-nums ${d.la < 0 ? 'text-suit' : d.la > 0 ? 'text-go' : 'text-muted'}`}>
+                {d.la > 0 ? `+${d.la}` : d.la < 0 ? `−${-d.la}` : '0'}
+              </span>
               <span className={`w-[4.2rem] shrink-0 text-right text-[0.8824rem] tabular-nums ${d.days >= 7 ? 'font-bold text-amber-ink' : ''}`}>
                 {d.days ? `${d.days} ngày` : 'hôm nay'}
               </span>
@@ -165,7 +168,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
     .map((id) => ({ id, p: month.people[id] }))
     .sort((a, b) => Number(!!b.p) - Number(!!a.p) || (b.p?.balance ?? 0) - (a.p?.balance ?? 0))
   const last = done[0]
-  const debts = overdueDebts(sessions, today())
+  const debts = openBalances(sessions, today())
 
   if (!sessions.length)
     return (
@@ -193,7 +196,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
         <Stat label="Tháng này" value={`${month.sessions} buổi`} sub={`${month.games} ván`} />
       </div>
 
-      {done.length > 0 && <Overdue club={club} list={debts} name={name} />}
+      {done.length > 0 && <Balances club={club} list={debts} name={name} />}
 
       {board.length > 0 && (
         <Section title={`Xếp hạng tháng ${Number(today().slice(5, 7))}`} right={<Link className="hit" to={`/g/${club.id}/thong-ke`}>Xem thống kê ›</Link>}>
