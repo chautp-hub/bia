@@ -83,9 +83,15 @@ export function PersonSelect({ value, people, none, label, onChange }: { value: 
 const NO_FEE: TableFee = { amount: 0, payer: null, split: 'equal' }
 const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`)
 
-/** Buổi đã thanh toán xong thì khoá tiền bàn và kế toán, để số đã trả không bị đổi. */
-function LockedNote() {
-  return <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Buổi đã thanh toán xong nên không sửa được. Muốn sửa thì bỏ đánh dấu một người ở mục Thanh toán trước.</p>
+/** Buổi đã kết thúc thì khoá tiền bàn và kế toán; muốn sửa phải mở lại buổi. */
+function LockedNote({ settled }: { settled: boolean }) {
+  return (
+    <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
+      {settled
+        ? 'Buổi đã kết thúc nên không sửa được. Muốn sửa thì bỏ đánh dấu một người ở mục Thanh toán, rồi bấm "Mở lại buổi để chơi tiếp" ở cuối trang.'
+        : 'Buổi đã kết thúc nên không sửa được. Muốn sửa thì bấm "Mở lại buổi để chơi tiếp" ở cuối trang.'}
+    </p>
+  )
 }
 
 /** Tiền bàn của buổi: số tiền, ai đã trả cho quán, góp tiền mặt hay quy ra lá, chia đều hay theo số ván. */
@@ -112,7 +118,7 @@ function TienBan({ s, g, p, own, locked }: { s: Session; g: Group; p: Who; own: 
   return (
     <Section title="Tiền bàn" right={fee.amount ? formatMoney(fee.amount) + (inLa ? ` = ${totalLa} lá` : '') : 'chưa nhập'}>
       {/* Người chỉ xem, hoặc buổi đã thanh toán xong: vẫn thấy số liệu, mọi ô bị khoá. */}
-      {own && locked && <LockedNote />}
+      {own && locked && <LockedNote settled={payStatus(s).done && (s.paid?.length ?? 0) > 0} />}
       <fieldset disabled={!own || locked} className={`min-w-0 ${own && locked ? 'opacity-60' : ''}`}>
       <Card className="flex flex-col gap-3.5 p-4">
         <div className="grid grid-cols-2 gap-3">
@@ -221,7 +227,7 @@ function KeToan({ s, g, p, own, locked }: { s: Session; g: Group; p: Who; own: b
   const part = (la: number, money: number) => [la ? `${Math.abs(la)} lá` : '', money ? formatMoney(money) : ''].filter(Boolean).join(' · ')
   return (
     <Section title="Kế toán buổi chơi" right="gồm cả lá bàn">
-      {own && locked && <LockedNote />}
+      {own && locked && <LockedNote settled={payStatus(s).done && (s.paid?.length ?? 0) > 0} />}
       <fieldset disabled={!own || locked} className={`min-w-0 ${own && locked ? 'opacity-60' : ''}`}>
       <Card className="flex flex-col gap-2 p-4">
         <Field label="Kế toán là" group>
@@ -339,7 +345,7 @@ function EndSession({ s }: { s: Session }) {
         <div ref={(el) => el?.scrollIntoView({ block: 'center' })}>
           <Card className="flex flex-col gap-3 p-4">
             <span className="text-[0.8824rem] font-semibold">Kết thúc buổi?</span>
-            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Sau đó không sửa, xoá ván được nữa; muốn sửa thì mở lại buổi (khi chưa thanh toán xong).</span>
+            <span className="text-[0.8235rem] text-muted">Buổi chuyển sang mục "Đã chơi xong", ván đang dở không được tính. Sau đó không sửa, xoá ván, tiền bàn, kế toán được nữa; muốn sửa thì mở lại buổi (khi chưa thanh toán xong).</span>
             <div className="flex gap-2">
               <button className="btn-secondary flex-1" onClick={() => setEnding(false)}>
                 Chơi tiếp
@@ -384,9 +390,8 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
   const resting = new Set(s.ended ? [] : g.players.map((x) => x.id).filter((id) => !currentGame(g).order.includes(id)))
   const acc = s.accountant ? g.players.find((x) => x.id === s.accountant) : undefined
   const col = 'w-12 shrink-0 text-right'
-  // Đã thanh toán xong (có người được đánh dấu và không còn ai chưa trả) thì khoá tiền bàn và kế toán.
-  const pay = payStatus(s)
-  const locked = s.ended && pay.done && (s.paid?.length ?? 0) > 0
+  // Buổi đã kết thúc thì khoá tiền bàn và kế toán; mở lại buổi mới sửa được.
+  const locked = !!s.ended
   return (
     <>
       <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Kết quả'} sub={`Cộng dồn ${played} ván đã lưu`} />
