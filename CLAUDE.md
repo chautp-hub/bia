@@ -21,3 +21,14 @@ Trên máy Windows này: git ở `C:\Program Files\Git\cmd\git.exe`, gh ở `C:\
 - `npx vitest run src`: test luật tính lá.
 - `npm run test:rules`: test luật bảo mật `firestore.rules` trên trình giả lập (cần Java; máy này chưa có nên để GitHub Actions chạy trên PR).
 - `npm run build`: kiểm tra kiểu và build.
+
+## Nguyên tắc viết code
+
+Áp dụng mỗi khi viết, sửa hoặc review code. Việc nhỏ, rõ ràng thì làm luôn, không cần máy móc.
+
+1. **Nghĩ trước khi code.** Nói rõ giả định. Yêu cầu hiểu được nhiều cách thì nêu ra, không tự chọn trong im lặng. Có cách đơn giản hơn thì nói. Chưa rõ thì dừng lại hỏi.
+2. **Đơn giản trước.** Viết ít code nhất đủ giải quyết việc được giao. Không thêm tính năng, tùy chọn hay lớp trừu tượng không ai yêu cầu. Không xử lý lỗi cho tình huống không thể xảy ra.
+3. **Sửa đúng chỗ.** Mỗi dòng thay đổi phải phục vụ trực tiếp yêu cầu. Không tiện tay sửa code, comment hay định dạng xung quanh; theo phong cách sẵn có. Dọn import, biến, hàm bị thừa do chính thay đổi của mình; code chết có từ trước thì báo, không tự xóa.
+4. **Làm theo mục tiêu kiểm chứng được.** Đặt tiêu chí hoàn thành trước rồi làm đến khi đạt. Sửa lỗi thì viết test tái hiện lỗi trước nếu viết được. Việc nhiều bước thì nêu kế hoạch ngắn, mỗi bước kèm cách kiểm tra.
+
+Tóm lược từ [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) (giấy phép MIT).
