@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
+import { useOwnsClub } from '../data/account'
 import { updateSession, useCanPlay } from '../data/store'
-import type { Group, Player, Session, TableFee } from '../data/types'
+import type { Club, Group, Player, Session, TableFee } from '../data/types'
 import { accountantMoves, currentGame, feeInLa, feeLa, feePeople, feeShares, feeSplit, formatMoney, paperCount, paperOf, payStatus, playBalance, togglePaid, totals } from '../lib/bia'
 import { Avatar, Balance, Card, Empty, Field, Row, Section, Segmented, Title } from '../ui'
 import { MoneyInput } from './RulesForm'
@@ -367,9 +368,10 @@ function EndSession({ s }: { s: Session }) {
 }
 
 /** Tab Kết quả của buổi; khi buổi đã kết thúc thì là bảng tổng kết. Người vào giữa buổi hay nghỉ giữa chừng vẫn đủ kết quả các ván đã chơi. */
-export function BangLa({ s, g }: { s: Session; g: Group }) {
-  // Tiền bàn, kế toán, thanh toán, kết thúc / mở lại buổi: người tạo buổi và người đang chơi trong buổi.
-  const own = useCanPlay(s)
+export function BangLa({ s, g, club }: { s: Session; g: Group; club: Club }) {
+  // Tiền bàn, kế toán, thanh toán, kết thúc / mở lại buổi: người tạo buổi, người đang chơi trong buổi và chủ nhóm.
+  const boss = useOwnsClub(club)
+  const own = useCanPlay(s) || boss
   const play = own
   const { wins, moms, games, played } = totals(g, s.rules)
   const balance = playBalance(s)
@@ -390,8 +392,8 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
   const resting = new Set(s.ended ? [] : g.players.map((x) => x.id).filter((id) => !currentGame(g).order.includes(id)))
   const acc = s.accountant ? g.players.find((x) => x.id === s.accountant) : undefined
   const col = 'w-12 shrink-0 text-right'
-  // Buổi đã kết thúc thì khoá tiền bàn và kế toán; mở lại buổi mới sửa được.
-  const locked = !!s.ended
+  // Buổi đã kết thúc thì khoá tiền bàn và kế toán; mở lại buổi mới sửa được. Chủ nhóm sửa lúc nào cũng được.
+  const locked = !!s.ended && !boss
   return (
     <>
       <Title no={played} title={s.ended ? 'Tổng kết buổi' : 'Kết quả'} sub={`Cộng dồn ${played} ván đã lưu`} />
@@ -421,7 +423,7 @@ export function BangLa({ s, g }: { s: Session; g: Group }) {
                   {resting.has(id) && !!games[id] && <span className="ml-1.5 text-[0.7059rem] font-normal text-muted">đang nghỉ</span>}
                 </span>
                 <span className="text-[0.7059rem] text-muted">
-                  {games[id] ? `chơi ${games[id]}/${played} ván · thắng ${wins[id]}` : 'chỉ chơi giấy'}
+                  {games[id] ? `chơi ${games[id]}/${played} ván · thắng ${wins[id]}` : 'chỉ ghi giấy'}
                   {moms[id] ? ` · móm ${moms[id]} lần` : ''}
                   {paper[id] ? (
                     <span className="whitespace-nowrap">

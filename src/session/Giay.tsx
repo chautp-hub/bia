@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ownsEntry, useAccount } from '../data/account'
-import { newId, updateSession, useCanPlay } from '../data/store'
+import { ownsEntry, useAccount, useOwnsClub } from '../data/account'
+import { newId, updateSession, useCanPlay, useEditor } from '../data/store'
 import type { Club, Group, PaperTable, Player, Session } from '../data/types'
-import { dropPaperTable, formatLa, paperCount, paperOf, paperTables, putPaperTable } from '../lib/bia'
+import { formatLa, paperCount, paperOf, paperTables } from '../lib/bia'
+import { dropPaperLogged, putPaperLogged } from '../lib/logs'
 import { Avatar, Card, Row, SaveBar, Section } from '../ui'
 
 /** Tối đa bao nhiêu bảng giấy trong một buổi (khớp luật bảo mật). */
@@ -21,12 +22,13 @@ const tone = (v: number) => (v > 0 ? 'text-go' : v < 0 ? 'text-amber-ink' : 'tex
 const clock = (at: number) => (at ? new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '')
 
 /**
- * Tab Chơi giấy: các bảng chơi giấy của buổi. Mỗi bảng là vài người chơi riêng, ghi số lá cuối bảng;
+ * Tab Ghi giấy: các bảng chơi giấy của buổi. Mỗi bảng là vài người chơi riêng, ghi số lá cuối bảng;
  * số của mọi bảng cộng dồn vào tab Kết quả (cùng thanh toán, thống kê).
  */
 export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
-  // Buổi đã chơi xong thì chỉ xem; muốn nhập, sửa phải mở lại buổi.
-  const own = useCanPlay(s) && !s.ended
+  // Buổi đã chơi xong thì chỉ xem; muốn nhập, sửa phải mở lại buổi. Chủ nhóm sửa lúc nào cũng được.
+  const boss = useOwnsClub(club)
+  const own = (useCanPlay(s) && !s.ended) || boss
   const acc = useAccount()
   const [draft, setDraft] = useState<Draft | null>(null)
   const tables = paperTables(s)
@@ -44,18 +46,18 @@ export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
 
   return (
     <>
-      <Section title="Các bảng chơi giấy" right={tables.length ? `${tables.length} bảng` : undefined}>
+      <Section title="Các bảng ghi giấy" right={tables.length ? `${tables.length} bảng` : undefined}>
         <p className="m-0 px-0.5 text-[0.8235rem] text-muted">
-          Mỗi bảng là một nhóm người chơi giấy riêng, tạo bao nhiêu bảng cũng được. Số lá của mọi bảng được cộng vào tab Kết quả.
+          Mỗi bảng là một nhóm người chơi riêng, tạo bao nhiêu bảng cũng được. Số lá của mọi bảng được cộng vào tab Kết quả.
         </p>
         {tables.map((t, i) => (
           <Card key={t.id} className="overflow-hidden">
             <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 py-1.5">
               <span className="flex-1 text-[0.9412rem] font-semibold">Bảng {i + 1}</span>
               <span className="text-[0.7647rem] text-muted">{[`${t.players.length} người`, clock(t.at)].filter(Boolean).join(' · ')}</span>
-              {/* Người tạo buổi sửa, xoá được mọi bảng; người chơi khác chỉ bảng do chính mình tạo. */}
-              {own && !ownsEntry(acc, s, t.by) && <span className="text-[0.7059rem] text-muted">người khác ghi</span>}
-              {own && ownsEntry(acc, s, t.by) && (
+              {/* Người tạo buổi và chủ nhóm sửa, xoá được mọi bảng; người chơi khác chỉ bảng do chính mình tạo. */}
+              {own && !boss && !ownsEntry(acc, s, t.by) && <span className="text-[0.7059rem] text-muted">người khác ghi</span>}
+              {own && (boss || ownsEntry(acc, s, t.by)) && (
                 <button
                   type="button"
                   aria-label={`Sửa bảng ${i + 1}`}
@@ -82,14 +84,14 @@ export function Giay({ s, g, club }: { s: Session; g: Group; club: Club }) {
             onClick={add}
             className="min-h-12 rounded-lg border-[1.5px] border-dashed border-felt/45 bg-felt-soft/40 px-4 text-[0.9412rem] font-semibold text-felt"
           >
-            ＋ Tạo bảng chơi giấy mới
+            ＋ Tạo bảng ghi giấy mới
           </button>
         )}
-        {!tables.length && !own && <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Buổi này chưa có bảng chơi giấy nào.</p>}
+        {!tables.length && !own && <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Buổi này chưa có bảng ghi giấy nào.</p>}
       </Section>
 
       {people.length > 0 && (
-        <Section title="Cộng dồn chơi giấy" right="đã vào tab Kết quả">
+        <Section title="Cộng dồn ghi giấy" right="đã vào tab Kết quả">
           <Card className="overflow-hidden">
             {people.map((id) => (
               <Row key={id}>
@@ -115,6 +117,7 @@ function Editor({ s, g, club, draft, setDraft, who }: { s: Session; g: Group; cl
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const ed = useEditor(club) ?? { uid: '', who: 'Không rõ tên' }
 
   const outside = club.members.filter((m) => !g.players.some((p) => p.id === m.id))
   const values = Object.fromEntries(picked.map((id) => [id, valueOf(cells[id])]))
@@ -240,12 +243,12 @@ function Editor({ s, g, club, draft, setDraft, who }: { s: Session; g: Group; cl
           // Xác nhận ngay trong app: hộp confirm() của trình duyệt bị chặn trong Zalo, Messenger.
           <Card className="flex flex-col gap-3 p-4">
             <span className="text-[0.8824rem] font-semibold">Xoá bảng {no}?</span>
-            <span className="text-[0.8235rem] text-muted">Số lá của bảng này bị bỏ khỏi tab Kết quả. Không lấy lại được.</span>
+            <span className="text-[0.8235rem] text-muted">Số lá của bảng này bị bỏ khỏi tab Kết quả. Không lấy lại được. Việc xoá được ghi vào tab Logs.</span>
             <div className="flex gap-2">
               <button className="btn-secondary flex-1" disabled={busy} onClick={() => setDeleting(false)}>
                 Giữ lại
               </button>
-              <button className="btn-primary flex-1 bg-danger!" disabled={busy} onClick={() => void run((x) => dropPaperTable(x, t.id))}>
+              <button className="btn-primary flex-1 bg-danger!" disabled={busy} onClick={() => void run((x) => dropPaperLogged(x, t.id, club.members, ed, Date.now()))}>
                 Xoá bảng
               </button>
             </div>
@@ -257,7 +260,7 @@ function Editor({ s, g, club, draft, setDraft, who }: { s: Session; g: Group; cl
         <button className="btn-secondary w-1/3!" disabled={busy} onClick={() => (isNew ? go(1) : setDraft(null))}>
           {isNew ? '‹ Bước 1' : 'Huỷ'}
         </button>
-        <button className="btn-primary" disabled={sum !== 0 || busy} onClick={() => void run((x) => putPaperTable(x, { ...t, players: picked, values }, club.members))}>
+        <button className="btn-primary" disabled={sum !== 0 || busy} onClick={() => void run((x) => putPaperLogged(x, { ...t, players: picked, values }, club.members, ed, Date.now()))}>
           Lưu bảng {no}
         </button>
       </SaveBar>

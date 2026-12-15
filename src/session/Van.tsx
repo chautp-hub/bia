@@ -1,28 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { currentAccount } from '../data/account'
-import { updateGroup, useCanPlay } from '../data/store'
-import type { DraftResult, Group, Session } from '../data/types'
-import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, editGame, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, winBonus, withChapLa } from '../lib/bia'
+import { currentAccount, useOwnsClub } from '../data/account'
+import { updateGroup, updateSession, useCanPlay, useEditor } from '../data/store'
+import type { Club, DraftResult, Group, Session } from '../data/types'
+import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, winBonus, withChapLa } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
+import { editGameLogged } from '../lib/logs'
 import { GameList } from './GameList'
 import { LiveTotal } from './LiveTotal'
 
 /** Lỗi ghi dữ liệu, nói dễ hiểu. */
 function saveError(e: Error & { code?: string }) {
-  if (e.code === 'permission-denied') return 'tài khoản trên máy này không có quyền ghi buổi này. Chỉ người tạo buổi (đã đăng nhập Google) mới ghi được ván.'
+  if (e.code === 'permission-denied') return 'tài khoản trên máy này không có quyền ghi buổi này, hoặc ván này không còn là ván gần nhất. Cần sửa ván cũ thì nhờ chủ nhóm.'
   if (e.code === 'unavailable' || /offline/i.test(e.message)) return 'máy đang mất mạng. Có mạng lại thì bấm Lưu lần nữa.'
   return e.message
 }
 
-export function Van({ s, g }: { s: Session; g: Group }) {
+export function Van({ s, g, club }: { s: Session; g: Group; club: Club }) {
   const [rawDraft, setDraft] = useState<Record<string, DraftResult> | null>(null)
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
   /** Đang sửa ván đã lưu nào (null: đang nhập ván đang chơi) và kết quả lúc mở form để biết máy khác có sửa chen không. */
   const [editing, setEditing] = useState<{ i: number; before: string } | null>(null)
-  // Người tạo buổi, hoặc người đang chơi trong buổi (đăng nhập Google, đã chọn Tôi là ai).
-  const own = useCanPlay(s)
+  // Người tạo buổi, hoặc người đang chơi trong buổi (đăng nhập Google, đã chọn Tôi là ai). Chủ nhóm luôn được.
+  const boss = useOwnsClub(club)
+  const own = useCanPlay(s) || boss
+  const ed = useEditor(club)
   const gi = g.games.length - 1
   const game = g.games[gi]
   // Ván đang nhập trong form: ván đang chơi, hoặc ván đã lưu đang sửa (tính theo luật lúc chơi ván đó).
@@ -65,14 +68,14 @@ export function Van({ s, g }: { s: Session; g: Group }) {
   const list = (
     <>
       <LiveTotal s={s} g={g} />
-      <GameList s={s} g={g} onEdit={startEdit} />
+      <GameList s={s} g={g} club={club} onEdit={startEdit} />
     </>
   )
   const errBox = err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">{err}</p>
   const ended = (
     <>
       <Empty title="Buổi đã chơi xong">
-        {gi} ván đã lưu. Muốn chơi tiếp, sửa hay xoá ván thì mở lại buổi ở tab Kết quả.
+        {gi} ván đã lưu. Muốn chơi tiếp hay sửa ván gần nhất thì mở lại buổi ở tab Kết quả.
       </Empty>
       {errBox}
       {list}
@@ -88,7 +91,8 @@ export function Van({ s, g }: { s: Session; g: Group }) {
     </>
   )
 
-  if (rawDraft && !stale && own && !s.ended && (editing || game.order.length >= MIN_PLAYERS)) {
+  // Buổi đã kết thúc thì chỉ chủ nhóm mở được form sửa ván.
+  if (rawDraft && !stale && own && (!s.ended || (!!editing && boss)) && (editing || game.order.length >= MIN_PLAYERS)) {
     const order = tgame.order
     const rules = trules
     // Máy khác vừa thêm người vào ván khi đang nhập: người mới có ô trống, người đã nghỉ thì bỏ qua.
@@ -230,9 +234,10 @@ export function Van({ s, g }: { s: Session; g: Group }) {
               savingHere.current = true
               setErr('')
               try {
-                if (editing) await updateGroup(s, g.id, (x) => editGame(x, editing.i, res, rules, editing.before))
+                // Sửa ván đã lưu: ghi kèm log. Người không phải chủ nhóm chỉ sửa được ván gần nhất.
+                if (editing) await updateSession(s, (x) => editGameLogged(x, g.id, editing.i, res, rules, editing.before, ed ?? { uid: '', who: 'Không rõ tên' }, Date.now()))
                 // Lưu đúng ván đã mở; máy khác đã lưu ván đó thì finishGame báo AlreadySaved, không lưu thành ván sau.
-                else await updateGroup(s, g.id, (x) => finishGame(x, res, rules, openGi ?? gi, currentAccount()?.uid))
+                else await updateGroup(s, g.id, (x) => finishGame(x, res, rules, openGi ?? gi, currentAccount()?.uid, Date.now()))
                 close()
                 scrollTo(0, 0)
               } catch (e) {

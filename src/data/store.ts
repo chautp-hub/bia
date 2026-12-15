@@ -2,10 +2,10 @@ import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
-import { currentAccount, ownsSession, useAccount } from './account'
+import { currentAccount, ownsClub, ownsSession, useAccount } from './account'
 import { claimedOf, deviceLabel, whoOf } from '../lib/bia'
 import { markChosen } from './push'
-import type { Club, Group, Join, Player, Session } from './types'
+import type { Club, EditLog, Group, Join, Player, Session } from './types'
 
 /** Tài khoản Google đang dùng, để ghi vào buổi là người tạo. Chưa đăng nhập hoặc không có email thì không ghi. */
 function me(): Session['creator'] {
@@ -570,6 +570,18 @@ export function useCanPlay(s: Session): boolean {
 /** Xem `useCanPlay`; `member` là lựa chọn "Tôi là ai" của máy này trong nhóm (`useMyMember`). */
 export function canPlay(acc: ReturnType<typeof currentAccount>, s: Session, member: string | null): boolean {
   return ownsSession(acc, s) || (!!acc?.google && !!member && (s.who ?? []).includes(member))
+}
+
+/** Ai đang sửa trên máy này, để ghi vào log: tên thành viên đã chọn "Tôi là ai" (không có thì tên tài khoản), có phải chủ nhóm không. */
+export function useEditor(club: Club): Pick<EditLog, 'uid' | 'who' | 'gname' | 'boss'> | null {
+  const acc = useAccount()
+  const boss = ownsClub(acc, club)
+  const member = useMyMember(club.id)
+  if (!acc) return null
+  const name = club.members.find((m) => m.id === member)?.name
+  const gname = acc.google && acc.name ? acc.name : ''
+  // Không ghi trường rỗng (Firestore không nhận undefined).
+  return { uid: acc.uid, who: name || gname || 'Không rõ tên', ...(gname ? { gname } : {}), ...(boss ? { boss: true } : {}) }
 }
 
 /** Lựa chọn "Tôi là ai" của tài khoản Google trên máy này trong nhóm `code` (null nếu chưa chọn, bị xoá, hay không đăng nhập Google). */
