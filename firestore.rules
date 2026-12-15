@@ -225,7 +225,7 @@ service cloud.firestore {
         function logsKept() {
           let a = resource.data.get('logs', []);
           let b = request.resource.data.get('logs', []);
-          return b.size() >= a.size() && b[0:a.size()] == a;
+          return a.size() == 0 || (b.size() >= a.size() && b[0:a.size()] == a);
         }
         // Người tạo buổi (tên, gmail): chỉ ghi đúng email của tài khoản đang đăng nhập; đã có thì không đổi.
         function newCreatorOk() {
@@ -252,28 +252,20 @@ service cloud.firestore {
         // Tạo buổi: phải đăng nhập Google và đã vào nhóm. Người tạo là chủ buổi.
         allow create: if google() && inClub() && validSession() && request.resource.data.createdBy == request.auth.uid
           && (!('creator' in request.resource.data) || newCreatorOk());
-        // Sửa, chơi, thanh toán, kết thúc: người tạo buổi (đăng nhập Google). Người khác chỉ xem.
-        // Ván cũ chỉ đổi được khi đổi luật buổi (ván cũ chưa ghi luật thì app ghi luật cũ vào để giữ kết quả).
+        // Sửa buổi (gộp một chỗ để không vượt giới hạn số phép tính của Firestore). Không ai đổi người tạo buổi, không ai sửa, xoá nhật ký.
+        // - Chủ nhóm: sửa mọi thứ trong buổi (kể cả ván cũ, xoá ván, buổi đã kết thúc).
+        // - Người tạo buổi: sửa, chơi, thanh toán, kết thúc. Ván cũ chỉ đổi được khi đổi luật buổi
+        //   (ván cũ chưa ghi luật thì app ghi luật cũ vào để giữ kết quả).
+        // - Người đang chơi trong buổi (không phải người tạo): nhập kết quả, thêm bớt người, tiền bàn, kế toán, thanh toán,
+        //   kết thúc buổi; không sửa luật, không xoá buổi.
         allow update: if google() && inClub() && validSession()
-          && resource.data.createdBy == request.auth.uid
           && request.resource.data.createdBy == resource.data.createdBy
           && creatorKept()
-          && !playChanged()
-          && (oldGamesKept() || request.resource.data.rules != resource.data.rules)
-          && logsKept();
-        // Chủ nhóm: sửa mọi thứ trong buổi (kể cả ván cũ, xoá ván, buổi đã kết thúc), trừ người tạo buổi và nhật ký.
-        allow update: if boss() && inClub() && validSession()
-          && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.get('creator', null) == resource.data.get('creator', null)
-          && logsKept();
-        // Người đang chơi trong buổi (không phải người tạo): nhập kết quả, thêm bớt người, tiền bàn, kế toán, thanh toán,
-        // kết thúc buổi; không sửa luật, không xoá buổi.
-        allow update: if google() && inClub() && validSession()
-          && resource.data.createdBy != request.auth.uid
-          && onlyPlay() && plays()
-          && !playChanged()
-          && oldGamesKept()
-          && logsKept();
+          && logsKept()
+          && (boss()
+            || (resource.data.createdBy == request.auth.uid && !playChanged()
+              && (oldGamesKept() || request.resource.data.rules != resource.data.rules))
+            || (resource.data.createdBy != request.auth.uid && onlyPlay() && plays() && !playChanged() && oldGamesKept()));
         // Đã có người được đánh dấu thanh toán thì không xoá buổi được nữa.
         allow delete: if google() && resource.data.createdBy == request.auth.uid
           && resource.data.get('paid', []).size() == 0;
