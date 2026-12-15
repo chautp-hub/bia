@@ -63,7 +63,10 @@ service cloud.firestore {
           && !(request.auth.uid in resource.data.get('blocked', []))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uids'])
           && request.resource.data.uids.toSet().difference(resource.data.uids.toSet()) == [request.auth.uid].toSet()
-          && resource.data.uids.toSet().difference(request.resource.data.uids.toSet()).size() == 0;
+          && resource.data.uids.toSet().difference(request.resource.data.uids.toSet()).size() == 0
+          // Thêm đúng một dòng (không chèn lặp uid để làm đầy danh sách, khoá chủ nhóm), không quá mức validClub cho phép.
+          && request.resource.data.uids.size() == resource.data.uids.size() + 1
+          && request.resource.data.uids.size() <= 300;
       }
       function validClub() {
         let d = request.resource.data;
@@ -215,17 +218,29 @@ service cloud.firestore {
         }
         // Chủ nhóm: người tạo nhóm, đăng nhập Google.
         function boss() { return google() && club().createdBy == request.auth.uid; }
-        // Các ván đã lưu trừ ván gần nhất giữ nguyên, không bớt ván nào (ván cuối là ván đang chơi, ván ngay trước là ván gần nhất).
-        function oldGamesKept() {
+        // Ván đã lưu (ván cuối là ván đang chơi, ván ngay trước là ván gần nhất). Một lần ghi phải là một trong ba:
+        // - không đụng ván đã lưu nào;
+        // - đổi luật buổi (app ghi luật cũ vào các ván cũ để giữ kết quả), không bớt ván;
+        // - sửa, xoá ván và có thêm nhật ký (đã đủ 500 dòng thì thôi): chủ nhóm ván nào cũng được, người khác chỉ ván gần nhất, không xoá.
+        function gamesOk() {
           let a = resource.data.groups[0].games;
           let b = request.resource.data.groups[0].games;
-          return b.size() >= a.size() && (a.size() < 3 || b[0:a.size() - 2] == a[0:a.size() - 2]);
+          let n = a.size();
+          let kept = b.size() >= n;
+          let logs = resource.data.get('logs', []).size();
+          return (kept && (n < 2 || b[0:n - 1] == a[0:n - 1]))
+            || (kept && request.resource.data.rules != resource.data.rules)
+            || ((logs >= 500 || request.resource.data.get('logs', []).size() > logs)
+              && (boss() || (kept && (n < 3 || b[0:n - 2] == a[0:n - 2]))));
         }
-        // Nhật ký chỉ được thêm vào cuối.
-        function logsKept() {
+        // Nhật ký chỉ được thêm một dòng vào cuối, ghi đúng tài khoản đang sửa và đúng có phải chủ nhóm không.
+        function logsOk() {
           let a = resource.data.get('logs', []);
           let b = request.resource.data.get('logs', []);
-          return a.size() == 0 || (b.size() >= a.size() && b[0:a.size()] == a);
+          let n = a.size();
+          return b == a
+            || (b.size() == n + 1 && (n == 0 || b[0:n] == a)
+              && b[n].uid == request.auth.uid && b[n].get('boss', false) == boss());
         }
         // Người tạo buổi (tên, gmail): chỉ ghi đúng email của tài khoản đang đăng nhập; đã có thì không đổi.
         function newCreatorOk() {
@@ -239,12 +254,14 @@ service cloud.firestore {
             || (!('creator' in resource.data) && newCreatorOk());
         }
 
-        // Buổi đã chơi xong (lần ghi này vẫn giữ là xong): không sửa, xoá ván, không sửa bảng chơi giấy. Muốn sửa thì mở lại buổi trước.
+        // Buổi đã chơi xong (lần ghi này vẫn giữ là xong): không sửa, xoá ván, không sửa bảng chơi giấy, tiền bàn, kế toán. Muốn sửa thì mở lại buổi trước.
         function playChanged() {
           return resource.data.ended && request.resource.data.ended
             && (request.resource.data.groups != resource.data.groups
               || request.resource.data.get('paper', {}) != resource.data.get('paper', {})
-              || request.resource.data.get('papers', []) != resource.data.get('papers', []));
+              || request.resource.data.get('papers', []) != resource.data.get('papers', [])
+              || request.resource.data.get('fee', null) != resource.data.get('fee', null)
+              || request.resource.data.get('accountant', null) != resource.data.get('accountant', null));
         }
 
         // Ai đã vào nhóm (kể cả chỉ có mã mời, chưa đăng nhập) đều xem được mọi buổi.
@@ -261,11 +278,10 @@ service cloud.firestore {
         allow update: if google() && inClub() && validSession()
           && request.resource.data.createdBy == resource.data.createdBy
           && creatorKept()
-          && logsKept()
+          && logsOk()
+          && gamesOk()
           && (boss()
-            || (resource.data.createdBy == request.auth.uid && !playChanged()
-              && (oldGamesKept() || request.resource.data.rules != resource.data.rules))
-            || (resource.data.createdBy != request.auth.uid && onlyPlay() && plays() && !playChanged() && oldGamesKept()));
+            || (!playChanged() && (resource.data.createdBy == request.auth.uid || (onlyPlay() && plays()))));
         // Đã có người được đánh dấu thanh toán thì không xoá buổi được nữa.
         allow delete: if google() && resource.data.createdBy == request.auth.uid
           && resource.data.get('paid', []).size() == 0;
