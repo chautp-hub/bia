@@ -61,29 +61,34 @@ async function uidsFor(club: Club, push: Push, exceptUids: string[] = []): Promi
 /** Gửi tới mọi máy đã bật thông báo của các tài khoản này (bỏ người đã tắt loại thông báo này). */
 async function sendTo(uids: string[], push: Omit<Push, 'to'>, check: PushKind | null = push.kind): Promise<number> {
   let sent = 0
+  // Một tài khoản gửi lỗi (vd. quá 500 máy nhận) không được chặn các tài khoản còn lại.
   for (const uid of uids) {
-    // Chưa có tài liệu cài đặt (app chưa kịp ghi) thì dùng công tắc mặc định.
-    const user = await db.doc(`users/${uid}`).get()
-    const prefs = { ...DEFAULT_PREFS, ...((user.data() as PushUser | undefined)?.prefs ?? {}) }
-    if (check && !prefs[check]) continue
-    const devs = (await db.collection(`users/${uid}/devices`).get()).docs
-    const tokens = devs.map((d) => (d.data() as Device).token).filter(Boolean)
-    if (!tokens.length) continue
-    const res = await getMessaging().sendEachForMulticast({
-      tokens,
-      data: { title: push.title, body: push.body, url: push.url, tag: push.tag },
-      webpush: { headers: { Urgency: 'high', TTL: String(3 * 24 * 3600) } },
-    })
-    sent += res.successCount
-    // Máy đã gỡ app / tắt thông báo: xoá để lần sau không gửi nữa.
-    await Promise.all(
-      res.responses.map((r, i) => {
-        const code = r.error?.code ?? ''
-        if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') return devs[i].ref.delete()
-        if (r.error) logger.warn('Gửi lỗi', { uid, code })
-        return null
-      }),
-    )
+    try {
+      // Chưa có tài liệu cài đặt (app chưa kịp ghi) thì dùng công tắc mặc định.
+      const user = await db.doc(`users/${uid}`).get()
+      const prefs = { ...DEFAULT_PREFS, ...((user.data() as PushUser | undefined)?.prefs ?? {}) }
+      if (check && !prefs[check]) continue
+      const devs = (await db.collection(`users/${uid}/devices`).get()).docs
+      const tokens = devs.map((d) => (d.data() as Device).token).filter(Boolean)
+      if (!tokens.length) continue
+      const res = await getMessaging().sendEachForMulticast({
+        tokens,
+        data: { title: push.title, body: push.body, url: push.url, tag: push.tag },
+        webpush: { headers: { Urgency: 'high', TTL: String(3 * 24 * 3600) } },
+      })
+      sent += res.successCount
+      // Máy đã gỡ app / tắt thông báo: xoá để lần sau không gửi nữa.
+      await Promise.all(
+        res.responses.map((r, i) => {
+          const code = r.error?.code ?? ''
+          if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') return devs[i].ref.delete()
+          if (r.error) logger.warn('Gửi lỗi', { uid, code })
+          return null
+        }),
+      )
+    } catch (e) {
+      logger.error('Gửi lỗi', { uid, e })
+    }
   }
   return sent
 }
@@ -147,9 +152,14 @@ export const nhacNo = onSchedule({ schedule: `0 ${DEBT_HOUR_MIN}-${DEBT_HOUR_MAX
     const joins = (await db.collection(`clubs/${c.id}/joins`).get()).docs.map((d) => d.data() as Join).filter((j) => want.has(j.uid) && j.member && !j.removedAt && club.uids.includes(j.uid))
     if (!joins.length) continue
     const sessions = (await db.collection(`clubs/${c.id}/sessions`).get()).docs.map((d) => ({ ...(d.data() as Session), id: d.id }) as Session)
-    for (const j of joins) {
-      const debt = debtLine(sessions, j.member!, today)
-      if (debt) items.set(j.uid, [...(items.get(j.uid) ?? []), { club, debt }])
+    // Nhóm có buổi hỏng dữ liệu (luật Firestore không kiểm tra được bên trong bàn chơi): bỏ qua, các nhóm khác vẫn nhắc.
+    try {
+      for (const j of joins) {
+        const debt = debtLine(sessions, j.member!, today)
+        if (debt) items.set(j.uid, [...(items.get(j.uid) ?? []), { club, debt }])
+      }
+    } catch (e) {
+      logger.error('Bỏ qua nhóm lỗi', { club: c.id, e })
     }
   }
   for (const [uid, list] of items) {

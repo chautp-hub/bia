@@ -57,6 +57,9 @@ describe('nhóm chơi', () => {
     await assertSucceeds(getDoc(doc(db('khach'), 'clubs', CODE)))
     await assertSucceeds(updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') }))
     await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('nguoi-khac') }))
+    // Không chèn lặp uid để làm đầy danh sách.
+    await assertFails(updateDoc(doc(db('k2'), 'clubs', CODE), { uids: ['admin', 'khach', 'k2', ...Array(300).fill('admin')] }))
+    await assertFails(updateDoc(doc(db('k2'), 'clubs', CODE), { uids: ['admin', 'khach', 'k2', 'k2'] }))
     await assertFails(getDocs(collection(db('khach'), 'clubs')))
   })
   it('chỉ quản trị sửa danh sách thành viên', async () => {
@@ -243,7 +246,9 @@ describe('buổi chơi', () => {
     // Bảng giấy cũng vậy, kể cả khi tổng không đổi (xoá một bảng toàn số 0).
     await assertFails(setDoc(ref, session('khach', { groups: [g], ended: true, papers: [{ id: 'a', players: ['t', 'h'], values: {}, at: 1 }] })))
     // Vẫn thanh toán, sửa tiền bàn được khi buổi đã xong.
-    await assertSucceeds(setDoc(ref, session('khach', { groups: [g], ended: true, paid: ['h'], fee: { amount: 100000, payer: 't', split: 'equal' } })))
+    await assertSucceeds(setDoc(ref, session('khach', { groups: [g], ended: true, paid: ['h'] })))
+    await assertFails(updateDoc(ref, { fee: { amount: 100000, payer: 't', split: 'equal' } }))
+    await assertFails(updateDoc(ref, { accountant: 't' }))
     // Chủ nhóm sửa được ván, bảng giấy khi buổi đã xong, không cần mở lại.
     await assertSucceeds(setDoc(doc(gdb('admin'), 'clubs', CODE, 'sessions', 's5'), session('khach', { groups: [played], ended: true, paper: { t: 5, h: -5 } })))
     await assertSucceeds(setDoc(ref, session('khach', { groups: [played], ended: false })))
@@ -262,12 +267,19 @@ describe('buổi chơi', () => {
     const log = { at: 1, uid: 'khach', who: 'Hải', act: 'edit', kind: 'live', no: 3, before: 'a', after: 'b' }
     await assertSucceeds(setDoc(ref, session('khach', { groups: [g] })))
     const set = (i: number, n: number) => ({ ...g, games: g.games.map((x, k) => (k === i ? { ...x, res: { t: R(0), h: R(n) } } : x)) })
+    // Sửa ván gần nhất mà không ghi nhật ký, ghi tên tài khoản khác hay tự nhận là chủ nhóm: không được.
+    await assertFails(updateDoc(ref, { groups: [set(2, 5)] }))
+    await assertFails(updateDoc(ref, { groups: [set(2, 5)], logs: [{ ...log, uid: 'admin' }] }))
+    await assertFails(updateDoc(ref, { groups: [set(2, 5)], logs: [{ ...log, boss: true }] }))
     // Sửa ván gần nhất (ván 3) kèm nhật ký: được.
     await assertSucceeds(updateDoc(ref, { groups: [set(2, 5)], logs: [log] }))
     // Sửa ván cũ (ván 1): không được.
-    await assertFails(updateDoc(ref, { groups: [set(0, 5)] }))
+    await assertFails(updateDoc(ref, { groups: [set(0, 5)], logs: [log, { ...log, at: 2 }] }))
     // Xoá ván: không được.
-    await assertFails(updateDoc(ref, { groups: [{ ...g, games: g.games.slice(1) }] }))
+    const cut = { ...g, games: g.games.slice(1) }
+    await assertFails(updateDoc(ref, { groups: [cut], logs: [log, { ...log, at: 2 }] }))
+    // Đổi luật trong cùng lần ghi cũng không xoá ván được.
+    await assertFails(updateDoc(ref, { groups: [cut], rules: { ...rules, cards: 10 } }))
     // Lưu ván mới: được.
     await assertSucceeds(updateDoc(ref, { groups: [finishGame(set(2, 5), { t: R(0), h: R(4) }, rules)] }))
     // Nhật ký: thêm được, không xoá, không sửa được.
@@ -276,8 +288,11 @@ describe('buổi chơi', () => {
     await assertFails(updateDoc(ref, { logs: [{ ...log, who: 'Khác' }, { ...log, at: 2 }] }))
     // Chủ nhóm: sửa ván cũ, xoá ván được; nhật ký vẫn không xoá được.
     const boss = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's6')
-    await assertSucceeds(updateDoc(boss, { groups: [set(0, 6)] }))
-    await assertSucceeds(updateDoc(boss, { groups: [{ ...g, games: g.games.slice(1) }] }))
+    const logs = [log, { ...log, at: 2 }]
+    const own = { ...log, uid: 'admin', who: 'Tùng', boss: true }
+    await assertFails(updateDoc(boss, { groups: [set(0, 6)] }))
+    await assertSucceeds(updateDoc(boss, { groups: [set(0, 6)], logs: [...logs, own] }))
+    await assertSucceeds(updateDoc(boss, { groups: [cut], logs: [...logs, own, own] }))
     await assertFails(updateDoc(boss, { logs: [] }))
   })
 })
