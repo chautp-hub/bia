@@ -87,6 +87,14 @@ export const ownsSession = (acc: Account | null, s: { createdBy: string }) => !!
  */
 export const ownsEntry = (acc: Account | null, s: { createdBy: string }, by: string | undefined) => ownsSession(acc, s) || (!!by && !!acc && acc.uid === by)
 
+/** Tài khoản này là chủ nhóm (người tạo nhóm, đăng nhập Google): sửa, xoá được mọi ván, bảng giấy của mọi buổi, bất cứ lúc nào. */
+export const ownsClub = (acc: Account | null, club: { createdBy: string }) => !!acc?.google && acc.uid === club.createdBy
+
+/** Máy này có phải chủ nhóm không (`ownsClub`). */
+export function useOwnsClub(club: { createdBy: string }) {
+  return ownsClub(useAccount(), club)
+}
+
 /** Máy này có được sửa / chơi buổi `s` không. */
 export function useOwnsSession(s: { createdBy: string }) {
   return ownsSession(useAccount(), s)

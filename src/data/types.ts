@@ -36,6 +36,8 @@ export interface Game {
   res: Record<string, Result> | null
   /** Luật lúc lưu ván. Sửa luật giữa buổi chỉ áp cho ván sau; ván đã lưu tính theo luật này. Ván cũ không có thì theo luật buổi. */
   rules?: Rules
+  /** Lúc nhập kết quả ván (ms). Ván lưu trước khi có trường này thì không có. */
+  at?: number
 }
 
 /** Người chơi và các ván của một buổi (mỗi buổi đúng một bàn). */
@@ -159,6 +161,30 @@ export interface PaperTable {
   by?: string
 }
 
+/** Một lần sửa hoặc xoá kết quả đã lưu (ván Live hoặc bảng giấy). Chỉ thêm, không ai xoá được. */
+export interface EditLog {
+  /** Lúc sửa (ms). */
+  at: number
+  /** Tài khoản đã sửa. */
+  uid: string
+  /** Tên người sửa: thành viên đã chọn "Tôi là ai", không có thì tên tài khoản. */
+  who: string
+  /** Tên tài khoản Google (nếu có). */
+  gname?: string
+  /** Người sửa là chủ nhóm. */
+  boss?: boolean
+  act: 'edit' | 'delete'
+  kind: 'live' | 'paper'
+  /** Số thứ tự ván (Live) hoặc bảng giấy, từ 1. */
+  no: number
+  /** Lúc nhập ván / tạo bảng (ms), nếu có. */
+  made?: number
+  /** Kết quả trước khi sửa, mỗi người một dòng. */
+  before: string
+  /** Kết quả sau khi sửa; xoá thì không có. */
+  after?: string
+}
+
 export interface Session {
   id: string
   /** Mã thành viên có trong buổi (mọi bàn), app tự ghi mỗi lần lưu. Luật Firestore dùng để cho người đang chơi ghi ván. */
@@ -185,6 +211,8 @@ export interface Session {
   paper?: Record<string, number>
   /** Các bảng chơi giấy của buổi, theo thứ tự tạo. Buổi cũ không có. */
   papers?: PaperTable[]
+  /** Nhật ký sửa, xoá kết quả (cũ trước, mới sau). Buổi cũ không có. */
+  logs?: EditLog[]
   /** Kế toán buổi chơi: người thu lá của người âm và trả cho người dương. */
   accountant?: string | null
   createdBy: string
