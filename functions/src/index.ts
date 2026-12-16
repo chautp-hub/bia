@@ -4,7 +4,8 @@
  * - Theo dõi thay đổi trên Firestore: buổi chơi, nhóm, người vào nhóm → tính "báo gì, cho ai" bằng
  *   ../../src/lib/notify.ts (dùng chung với app, có test) → gửi qua Firebase Cloud Messaging (miễn phí).
  * - Mỗi giờ chẵn từ 6h tới 22h (giờ Việt Nam): nhắc nợ ai đã chọn giờ đó (mặc định 9h, 12h, 15h).
- * - Hàm "guiThu": người dùng bấm "Gửi thử" để kiểm tra máy mình nhận được chưa.
+ * - Hàm "guiThu": người dùng bấm "Gửi thử" để kiểm tra máy mình nhận được chưa (30 giây một lần).
+ * - Mỗi tài khoản giữ tối đa 10 máy nhận mới nhất, máy cũ hơn tự xoá.
  *
  * Người nhận: tài khoản Google đã bật thông báo (users/{uid}/devices) và đã chọn "tôi là thành viên nào"
  * trong nhóm (clubs/{mã}/joins/{uid}.member). Mỗi loại thông báo có công tắc riêng (users/{uid}.prefs).
@@ -16,11 +17,11 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 import { logger } from 'firebase-functions'
 import { setGlobalOptions } from 'firebase-functions/v2'
-import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore'
+import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import type { Club, Join, Session } from '../../src/data/types'
-import { DEFAULT_PREFS, DEBT_HOUR_MAX, DEBT_HOUR_MIN, debtHours, debtLine, debtPush, joinPush, rulesPush, sessionPushes, type Push, type PushKind, type PushPrefs } from '../../src/lib/notify'
+import { DEFAULT_PREFS, DEBT_HOUR_MAX, DEBT_HOUR_MIN, debtHours, debtLine, debtPush, joinPush, rulesPush, sessionPushes, tooManyPeople, type Push, type PushKind, type PushPrefs } from '../../src/lib/notify'
 
 // Cùng vùng với Firestore (Singapore).
 setGlobalOptions({ region: 'asia-southeast1', maxInstances: 3, memory: '256MiB' })
@@ -43,18 +44,24 @@ const clubOf = async (code: string) => {
   return s.exists ? ({ ...(s.data() as Omit<Club, 'id'>), id: code } as Club) : null
 }
 
+/** Một tài khoản nhận trên tối đa mấy máy. */
+const MAX_DEVICES = 10
+/** Hai lần "Gửi thử" cách nhau ít nhất mấy giây. */
+const TEST_EVERY = 30
+
+/** Những tài khoản còn trong nhóm và đã chọn "tôi là ai". */
+const joinsOf = async (club: Club) =>
+  (await db.collection(`clubs/${club.id}/joins`).get()).docs
+    .map((d) => d.data() as Join)
+    .filter((j) => j.member && !j.removedAt && club.uids.includes(j.uid) && !(club.blocked ?? []).includes(j.uid))
+
 /** Đổi người nhận (id thành viên / cả nhóm / chủ nhóm) ra các tài khoản (uid). */
-async function uidsFor(club: Club, push: Push, exceptUids: string[] = []): Promise<string[]> {
+function uidsFor(club: Club, push: Push, joins: Join[], exceptUids: string[]): string[] {
   const to = push.to
   let uids: string[]
   if ('admins' in to) uids = club.admins
-  else {
-    const joins = (await db.collection(`clubs/${club.id}/joins`).get()).docs
-      .map((d) => d.data() as Join)
-      .filter((j) => j.member && !j.removedAt && club.uids.includes(j.uid) && !(club.blocked ?? []).includes(j.uid))
-    if ('members' in to) uids = joins.filter((j) => to.members.includes(j.member!)).map((j) => j.uid)
-    else uids = joins.filter((j) => !to.exceptUids.includes(j.uid)).map((j) => j.uid)
-  }
+  else if ('members' in to) uids = joins.filter((j) => to.members.includes(j.member!)).map((j) => j.uid)
+  else uids = joins.filter((j) => !to.exceptUids.includes(j.uid)).map((j) => j.uid)
   return [...new Set(uids)].filter((u) => !exceptUids.includes(u))
 }
 
@@ -68,7 +75,7 @@ async function sendTo(uids: string[], push: Omit<Push, 'to'>, check: PushKind | 
       const user = await db.doc(`users/${uid}`).get()
       const prefs = { ...DEFAULT_PREFS, ...((user.data() as PushUser | undefined)?.prefs ?? {}) }
       if (check && !prefs[check]) continue
-      const devs = (await db.collection(`users/${uid}/devices`).get()).docs
+      const devs = (await db.collection(`users/${uid}/devices`).orderBy('at', 'desc').limit(MAX_DEVICES).get()).docs
       const tokens = devs.map((d) => (d.data() as Device).token).filter(Boolean)
       if (!tokens.length) continue
       const res = await getMessaging().sendEachForMulticast({
@@ -94,8 +101,10 @@ async function sendTo(uids: string[], push: Omit<Push, 'to'>, check: PushKind | 
 }
 
 async function deliver(club: Club, pushes: Push[], exceptUids: string[] = []) {
+  // Đọc danh sách người vào nhóm một lần cho mọi thông báo, không đọc lại theo từng người nhận.
+  const joins = pushes.some((p) => !('admins' in p.to)) ? await joinsOf(club) : []
   for (const p of pushes) {
-    const uids = await uidsFor(club, p, exceptUids)
+    const uids = uidsFor(club, p, joins, exceptUids)
     if (uids.length) await sendTo(uids, p)
   }
 }
@@ -105,6 +114,7 @@ export const baoBuoiChoi = onDocumentWritten('clubs/{code}/sessions/{id}', async
   const before = e.data?.before.exists ? ({ ...(e.data.before.data() as Session), id: e.params.id } as Session) : null
   const after = e.data?.after.exists ? ({ ...(e.data.after.data() as Session), id: e.params.id } as Session) : null
   if (!after) return
+  if (tooManyPeople(after)) return logger.warn('Bỏ qua buổi quá nhiều người', { club: e.params.code, id: e.params.id })
   const club = await clubOf(e.params.code)
   if (!club) return
   const pushes = sessionPushes(before, after, club)
@@ -170,10 +180,24 @@ export const nhacNo = onSchedule({ schedule: `0 ${DEBT_HOUR_MIN}-${DEBT_HOUR_MAX
   logger.info('Nhắc nợ', { hour, users: users.length, sent: items.size })
 })
 
+/** Máy nhận mới: quá 10 máy thì xoá các máy lâu không mở app nhất (nhắc nợ mỗi giờ đọc mọi máy nhận nên phải có giới hạn). */
+export const donMayNhan = onDocumentCreated('users/{uid}/devices/{dev}', async (e) => {
+  const old = await db.collection(`users/${e.params.uid}/devices`).orderBy('at', 'desc').offset(MAX_DEVICES).get()
+  await Promise.all(old.docs.map((d) => d.ref.delete()))
+})
+
 /** "Gửi thử" trên trang Thông báo: gửi một thông báo tới mọi máy đã bật của chính người bấm. */
 export const guiThu = onCall(async (req) => {
   const uid = req.auth?.uid
   if (!uid) throw new HttpsError('unauthenticated', 'Cần đăng nhập.')
+  // Lần gửi thử gần nhất: testPush/{uid}, không có trong firestore.rules nên app không đọc, không sửa được.
+  const ref = db.doc(`testPush/${uid}`)
+  const wait = await db.runTransaction(async (tx) => {
+    const left = ((await tx.get(ref)).data()?.at ?? 0) + TEST_EVERY * 1000 - Date.now()
+    if (left <= 0) tx.set(ref, { at: Date.now() })
+    return Math.ceil(left / 1000)
+  })
+  if (wait > 0) throw new HttpsError('resource-exhausted', `Vừa gửi thử xong, đợi ${wait} giây rồi bấm lại nhé.`)
   const n = await sendTo([uid], { kind: 'newSession', title: 'Sổ tay Bi-a', body: 'Thông báo thử: máy này đã nhận được thông báo.', url: '/thong-bao', tag: 'test' }, null)
   return { sent: n }
 })

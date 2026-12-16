@@ -8,6 +8,7 @@ import { Admin } from './screens/Admin'
 import { ClubHome } from './screens/ClubHome'
 import { CreateClub } from './screens/CreateClub'
 import { Home } from './screens/Home'
+import { Moi } from './screens/Moi'
 import { NewSession } from './screens/NewSession'
 import { SessionScreen } from './screens/SessionScreen'
 import { AutoPush, ThongBaoScreen } from './screens/ThongBao'
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<Home />} />
         <Route path="/tao-nhom" element={<CreateClub />} />
         <Route path="/thong-bao" element={<ThongBaoScreen />} />
+        <Route path="/moi/:key" element={<Moi />} />
         <Route path="/g/:code" element={<ClubHome />} />
         <Route path="/g/:code/them" element={<NewSession />} />
         <Route path="/g/:code/quan-tri" element={<Admin />} />

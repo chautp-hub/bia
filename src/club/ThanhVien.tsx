@@ -5,6 +5,7 @@ import type { Club, Session } from '../data/types'
 import { backupFileName, makeBackup, parseBackup, planRestore, type Backup, type RestorePlan } from '../lib/backup'
 import { clubTotals, memberInUse, newMember } from '../lib/bia'
 import { today } from '../lib/dates'
+import { inviteText } from '../lib/invite'
 import { Avatar, Card, inputCls, Row, Section } from '../ui'
 import { JoinsSection, MeCard, useNguoiVaoNhom } from './NguoiVaoNhom'
 
@@ -121,8 +122,50 @@ function BackupSection({ club, sessions }: { club: Club; sessions: Session[] }) 
   )
 }
 
+/** Chủ nhóm: xem mã mời, tạo mã mời riêng cho nhóm cũ, đổi mã khi mã đã lộ. */
+function InviteSection({ club, invite }: { club: Club; invite: string | null }) {
+  const [confirm, setConfirm] = useState(false)
+  const [err, setErr] = useState('')
+  const change = () => {
+    setConfirm(false)
+    setErr('')
+    backend.newInvite(club.id).catch(() => setErr('Không đổi được mã mời, thử lại nhé.'))
+  }
+  return (
+    <Section title="Mời vào nhóm" right="chỉ chủ nhóm">
+      <Card className="flex flex-col gap-3 p-4 text-[0.8235rem] text-muted">
+        <span>
+          Gửi mã <b className="text-ink">{invite ? inviteText(invite) : '…'}</b> hoặc bấm nút mã mời ở trên để chép link. Ai có mã là vào được nhóm.
+        </span>
+        {!club.locked && <span className="text-amber-ink">Mã 6 số dễ bị người lạ đoán trúng. Nên tạo mã mời mới, dài hơn.</span>}
+        {confirm ? (
+          <div className="flex flex-col gap-2.5 rounded-lg bg-amber-soft p-3">
+            <span className="text-ink">
+              Mã và link mời cũ sẽ không vào nhóm được nữa. Người đang trong nhóm vẫn dùng bình thường.
+              Ai chưa đăng nhập Google mà đổi máy, cài lại app thì phải nhập mã mới.
+            </span>
+            <div className="flex gap-2">
+              <button type="button" className="btn-secondary flex-1" onClick={() => setConfirm(false)}>
+                Huỷ
+              </button>
+              <button type="button" className="btn-primary flex-1" onClick={change}>
+                {club.locked ? 'Đổi mã' : 'Tạo mã mới'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn-secondary" onClick={() => setConfirm(true)}>
+            {club.locked ? 'Đổi mã mời' : 'Tạo mã mời mới'}
+          </button>
+        )}
+        {err && <span className="text-danger">{err}</span>}
+      </Card>
+    </Section>
+  )
+}
+
 /** Thành viên nhóm: ai cũng xem; chủ nhóm sửa tên nhóm, thêm, sửa, bỏ người. */
-export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: boolean; sessions: Session[] }) {
+export function ThanhVien({ club, isAdmin, invite, sessions }: { club: Club; isAdmin: boolean; invite: string | null; sessions: Session[] }) {
   const me = useNguoiVaoNhom()
   const [add, setAdd] = useState('')
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
@@ -138,15 +181,7 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
   return (
     <>
         <MeCard club={club} join={me.join} onChoose={me.choose} />
-        {isAdmin && (
-          <Section title="Mời vào nhóm" right="chỉ chủ nhóm">
-            <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
-              <span>
-                Gửi mã <b className="text-ink">{club.id}</b> hoặc bấm nút mã mời ở trên để chép link. Ai có mã là xem và ghi được các buổi chơi của nhóm.
-              </span>
-            </Card>
-          </Section>
-        )}
+        {isAdmin && <InviteSection club={club} invite={invite} />}
 
       <p className="m-0 px-0.5 text-[0.8235rem] text-muted">{isAdmin ? 'Bạn là chủ nhóm: sửa tên nhóm, thêm, sửa, bỏ thành viên.' : `${club.ownerName ? `Chủ nhóm: ${club.ownerName}. ` : ''}Chỉ chủ nhóm mời được người mới, sửa được tên nhóm và danh sách thành viên.`}</p>
 

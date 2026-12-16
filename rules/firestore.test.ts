@@ -228,6 +228,20 @@ describe('buổi chơi', () => {
     await assertSucceeds(deleteDoc(doc(gdb('khach'), 'clubs', CODE, 'sessions', 's2')))
     await assertSucceeds(deleteDoc(doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')))
   })
+  it('người đã bị xoá khỏi nhóm không xoá được buổi mình tạo', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    const ref = doc(gdb('khach'), 'clubs', CODE, 'sessions', 's2')
+    await setDoc(ref, session('khach'))
+    await updateDoc(doc(db('admin'), 'clubs', CODE), { uids: ['admin'], blocked: ['khach'] })
+    await assertFails(deleteDoc(ref))
+  })
+  it('một buổi tối đa 40 người', async () => {
+    const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')
+    const g = session('admin').groups[0]
+    const many = (n: number) => [{ ...g, players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'A', color: '#000' })) }]
+    await assertSucceeds(setDoc(ref, session('admin', { groups: many(40) })))
+    await assertFails(setDoc(ref, session('admin', { groups: many(41) })))
+  })
   it('đã có người được đánh dấu thanh toán thì không xoá buổi được', async () => {
     const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')
     await assertSucceeds(setDoc(ref, session('admin', { ended: true, paid: ['t'] })))
@@ -365,6 +379,12 @@ describe('người vào nhóm bằng mã mời', () => {
     b.update(doc(f2, 'clubs', CODE), { claimed: ['k1x', 'm1'] })
     b.update(doc(f2, 'clubs', CODE, 'joins', 'k2'), { member: 'm1' })
     await assertSucceeds(b.commit())
+    // Tên đã có máy khác chọn: máy thứ ba không tự nhận được, chủ nhóm gán thì được.
+    await enter('k3')
+    await assertFails(updateDoc(doc(anon('k3'), 'clubs', CODE, 'joins', 'k3'), { member: 'm1' }))
+    await assertSucceeds(updateDoc(doc(anon('k3'), 'clubs', CODE, 'joins', 'k3'), { seenAt: 7 }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k3'), { member: 'm1' }))
+    await assertSucceeds(updateDoc(doc(anon('k3'), 'clubs', CODE, 'joins', 'k3'), { seenAt: 8 }))
   })
 
   it('chủ nhóm xoá thì tài khoản bị chặn, không tự vào lại được; bỏ chặn thì vào lại được', async () => {
@@ -379,6 +399,79 @@ describe('người vào nhóm bằng mã mời', () => {
     await assertFails(updateDoc(doc(db('admin'), 'clubs', CODE), { uids: ['admin', 'k5'] }))
     await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { blocked: [] }))
     await assertSucceeds(updateDoc(doc(anon('k1'), 'clubs', CODE), { uids: arrayUnion('k1') }))
+  })
+})
+
+describe('mã mời riêng', () => {
+  const KEY = 'ABCDEFGHJK'
+  const KEY2 = 'MNPQRSTUVW'
+  /** Chủ nhóm tạo mã mời mới, như store.newInvite. */
+  const lock = (uid: string, key: string, old?: string, code = CODE) => {
+    const f = gdb(uid)
+    const b = writeBatch(f)
+    if (old) b.delete(doc(f, 'invites', old))
+    b.set(doc(f, 'invites', key), { club: code })
+    b.set(doc(f, 'clubs', code, 'private', 'invite'), { key })
+    b.update(doc(f, 'clubs', code), { locked: true })
+    return b.commit()
+  }
+  /** Máy vào nhóm bằng mã mời, như store.joinByInvite. */
+  const enter = (uid: string, key: string) => {
+    const f = db(uid)
+    const b = writeBatch(f)
+    b.set(doc(f, 'clubs', CODE, 'keys', uid), { key })
+    b.update(doc(f, 'clubs', CODE), { uids: arrayUnion(uid) })
+    return b.commit()
+  }
+
+  it('nhóm có mã riêng: biết mã nhóm 6 số không đọc, không vào được; đúng mã mời thì vào được', async () => {
+    await updateDoc(doc(db('cu'), 'clubs', CODE), { uids: arrayUnion('cu') })
+    await assertSucceeds(lock('admin', KEY))
+    await assertFails(getDoc(doc(db('khach'), 'clubs', CODE)))
+    await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') }))
+    await assertFails(enter('khach', KEY2))
+    await assertSucceeds(getDoc(doc(db('khach'), 'invites', KEY)))
+    await assertFails(getDocs(collection(db('khach'), 'invites')))
+    await assertSucceeds(enter('khach', KEY))
+    await assertSucceeds(getDoc(doc(db('khach'), 'clubs', CODE)))
+    await assertSucceeds(getDocs(collection(db('khach'), 'clubs', CODE, 'sessions')))
+    // Người đã vào từ trước không bị ảnh hưởng.
+    await assertSucceeds(getDoc(doc(db('cu'), 'clubs', CODE)))
+  })
+  it('đổi mã mời: mã cũ hết dùng được; người bị chặn có mã cũng không vào được', async () => {
+    await assertSucceeds(lock('admin', KEY))
+    await assertSucceeds(lock('admin', KEY2, KEY))
+    await assertFails(enter('khach', KEY))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { blocked: ['xau'] }))
+    await assertFails(enter('xau', KEY2))
+    await assertSucceeds(enter('khach', KEY2))
+  })
+  it('chỉ chủ nhóm xem, tạo, xoá mã mời; mã của nhóm khác không dùng được', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertFails(lock('khach', KEY))
+    await assertFails(setDoc(doc(db('khach'), 'invites', KEY), { club: CODE }))
+    await assertSucceeds(lock('admin', KEY))
+    await assertSucceeds(getDoc(doc(db('admin'), 'clubs', CODE, 'private', 'invite')))
+    await assertFails(getDoc(doc(db('khach'), 'clubs', CODE, 'private', 'invite')))
+    await assertFails(getDoc(doc(db('khach'), 'clubs', CODE, 'keys', 'khach')))
+    await assertFails(deleteDoc(doc(db('khach'), 'invites', KEY)))
+    await assertFails(setDoc(doc(db('admin'), 'invites', 'abc'), { club: CODE }))
+    // Kẻ lạ lập nhóm riêng có mã riêng: mã đó không vào được nhóm này, cũng không trỏ lại sang nhóm này được.
+    await setDoc(doc(gdb('la'), 'clubs', '654321'), club('la'))
+    await assertSucceeds(lock('la', KEY2, undefined, '654321'))
+    await assertFails(enter('la', KEY2))
+    await assertFails(setDoc(doc(gdb('la'), 'invites', KEY2), { club: CODE }))
+  })
+  it('tạo nhóm mới kèm mã mời riêng trong một lần ghi, như app', async () => {
+    const f = gdb('u1')
+    await assertSucceeds(
+      runTransaction(f, async (tx) => {
+        await tx.get(doc(f, 'clubs', '654321'))
+        tx.set(doc(f, 'clubs', '654321'), { ...club('u1'), locked: true })
+        tx.set(doc(f, 'invites', KEY), { club: '654321' })
+        tx.set(doc(f, 'clubs', '654321', 'private', 'invite'), { key: KEY })
+      }),
+    )
   })
 })
 

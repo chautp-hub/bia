@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { useClub, useUid } from '../data/store'
+import { GoogleButton } from '../AccountCard'
+import { useAccount } from '../data/account'
+import { useClub, useInvite, useUid } from '../data/store'
 import type { Club } from '../data/types'
+import { invitePath, inviteText } from '../lib/invite'
 import { useScreen } from '../navHistory'
 import { Empty } from '../ui'
 
@@ -30,6 +33,8 @@ export interface ClubCtx {
   /** Máy này có quyền quản trị nhóm. */
   isAdmin: boolean
   uid: string | null
+  /** Mã mời, chỉ có khi máy này là chủ nhóm. */
+  invite: string | null
 }
 
 /** Nạp nhóm theo `:code` trên đường dẫn (tự vào nhóm bằng mã), báo lỗi nếu mã sai. */
@@ -37,7 +42,23 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
   const { code = '' } = useParams()
   const { club, loading, error } = useClub(code)
   const uid = useUid()
+  const acc = useAccount()
+  const isAdmin = !!uid && !!club?.admins.includes(uid)
+  const invite = useInvite(club, isAdmin)
   if (loading) return null
+  // Nhóm có mã mời riêng mà máy này chưa vào (hoặc đã bị xoá khỏi nhóm): không đọc được gì.
+  if (!club && (error === 'locked' || error === 'denied'))
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
+        <Empty title="Cần mã mời để vào nhóm này">
+          Nhờ chủ nhóm gửi mã mời hoặc link mời.{acc?.google ? '' : ' Nếu trước đây vào nhóm bằng tài khoản Google thì đăng nhập lại tài khoản đó là vào được.'}
+        </Empty>
+        {!acc?.google && <GoogleButton />}
+        <Link to="/" className="btn-primary flex items-center justify-center no-underline">
+          Nhập mã mời
+        </Link>
+      </main>
+    )
   if (!club)
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
@@ -49,7 +70,7 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
         </Link>
       </main>
     )
-  return <>{children({ club, isAdmin: !!uid && club.admins.includes(uid), uid })}</>
+  return <>{children({ club, isAdmin, uid, invite })}</>
 }
 
 /** Nút chép link mời vào nhóm. Chỉ chủ nhóm được thấy mã mời. */
@@ -57,7 +78,7 @@ export function InviteButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
   const share = async () => {
     try {
-      await navigator.clipboard.writeText(`${location.origin}/g/${code}`)
+      await navigator.clipboard.writeText(`${location.origin}${invitePath(code)}`)
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
@@ -66,7 +87,7 @@ export function InviteButton({ code }: { code: string }) {
   }
   return (
     <button onClick={share} className="hit rounded-md bg-felt-2 px-2.5 py-1 text-[0.7647rem] font-semibold text-white">
-      {copied ? 'Đã chép link mời' : `Mã mời ${code}`}
+      {copied ? 'Đã chép link mời' : `Mã mời ${inviteText(code)}`}
     </button>
   )
 }

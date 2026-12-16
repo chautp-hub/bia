@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Club, Join, Session } from '../data/types'
-import { debtHours, debtLine, hoursText, debtPush, joinPush, resultLine, rulesPush, sessionPushes } from './notify'
+import { debtHours, debtLine, hoursText, debtPush, joinPush, resultLine, rulesPush, sessionPushes, tooManyPeople } from './notify'
 
 const P = (id: string, name: string) => ({ id, name, color: '#000' })
 const members = [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')]
@@ -27,6 +27,16 @@ describe('thông báo buổi chơi', () => {
     expect(p.to).toEqual({ all: true, exceptUids: ['own'] })
     expect(p.body).toBe('Châu vừa tạo "Buổi 11/12/2026" ở Quán Đức.')
     expect(p.url).toBe('/g/550011/b/s1')
+  })
+  it('buổi nhồi quá 40 người (trong bàn hoặc trong bảng giấy) thì bỏ qua', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => P('p' + i, 'A'))
+    const g = sess().groups[0]
+    expect(tooManyPeople(sess())).toBe(false)
+    expect(tooManyPeople(sess({ groups: [{ ...g, players: many(40) }] }))).toBe(false)
+    expect(tooManyPeople(sess({ groups: [{ ...g, players: many(41) }] }))).toBe(true)
+    const ids = many(50).map((p) => p.id)
+    const papers = [{ id: 'a', at: 1, players: ids, values: Object.fromEntries(ids.map((id, i) => [id, i % 2 ? 1 : -1])) }]
+    expect(tooManyPeople(sess({ papers }))).toBe(true)
   })
   it('thêm người vào buổi đang chơi: chỉ báo người mới', () => {
     const after = sess({ groups: [{ ...sess().groups[0], players: [P('t', 'Tùng'), P('h', 'Hải'), P('m', 'Minh')] }] })

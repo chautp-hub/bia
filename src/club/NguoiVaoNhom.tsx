@@ -43,12 +43,12 @@ const plus: Pick<Player, 'name' | 'color'> = { name: '+', color: '#9aa39e' }
 /** Hỏi máy vừa vào nhóm: "Bạn là ai trong nhóm?" Chọn một thành viên, hoặc tự thêm tên mình. */
 export function WhoAmI({ club, onDone }: { club: Club; onDone: () => void }) {
   const acc = currentAccount()
-  const [pick, setPick] = useState<string | null>(() => guessMember(club.members, acc?.google ? acc.name : undefined))
+  const claimed = new Set(club.claimed ?? [])
+  const [pick, setPick] = useState<string | null>(() => guessMember(club.members.filter((m) => !claimed.has(m.id)), acc?.google ? acc.name : undefined))
   const [name, setName] = useState(acc?.google ? acc.name.slice(0, 30) : '')
   const [step, setStep] = useState<'list' | 'new'>('list')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const claimed = new Set(club.claimed ?? [])
   const chosen = club.members.find((m) => m.id === pick)
 
   const save = async (m: string | Player) => {
@@ -81,7 +81,7 @@ export function WhoAmI({ club, onDone }: { club: Club; onDone: () => void }) {
           </label>
           <input id="who-name" className={inputCls} value={name} maxLength={30} autoFocus placeholder="Ví dụ: Hùng Béo" onChange={(e) => setName(e.target.value)} />
           <p className="m-0 text-[0.7647rem] text-muted">Tên được thêm vào danh sách thành viên. Chủ nhóm sửa, xoá được.</p>
-          {dup && <p className="m-0 text-[0.8235rem] text-amber-ink">Nhóm đã có “{dup.name}”. Nếu đúng là bạn thì quay lại chọn tên đó.</p>}
+          {dup && <p className="m-0 text-[0.8235rem] text-amber-ink">Nhóm đã có “{dup.name}”. {claimed.has(dup.id) ? 'Tên này đã có máy khác chọn: nếu đúng là bạn thì bấm Để sau rồi nhờ chủ nhóm gán cho máy này.' : 'Nếu đúng là bạn thì quay lại chọn tên đó.'}</p>}
           {club.members.length >= 60 && <p className="m-0 text-[0.8235rem] text-danger">Nhóm đã đủ 60 thành viên, nhờ chủ nhóm bỏ bớt người.</p>}
           {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
         </Card>
@@ -107,18 +107,18 @@ export function WhoAmI({ club, onDone }: { club: Club; onDone: () => void }) {
         <h2 id="who-title" className="display m-0 text-[1.4118rem] font-semibold">
           Bạn là ai trong nhóm?
         </h2>
-        <p className="m-0 text-[0.8235rem] text-muted">Chọn tên của bạn để app biết bạn là ai. Chọn nhầm thì nhờ chủ nhóm đổi lại.</p>
+        <p className="m-0 text-[0.8235rem] text-muted">Chọn tên của bạn để app biết bạn là ai. Chọn nhầm thì nhờ chủ nhóm đổi lại.{!acc?.google && claimed.size > 0 ? ' Đã chọn tên ở máy khác bằng tài khoản Google thì đăng nhập Google đó ở Trang chủ là xong.' : ''}</p>
       </div>
       <Card>
         <div role="radiogroup" aria-labelledby="who-title">
           {club.members.map((m) => (
-            <button key={m.id} type="button" role="radio" aria-checked={pick === m.id} className="block w-full text-left" onClick={() => setPick(m.id)}>
+            <button key={m.id} type="button" role="radio" aria-checked={pick === m.id} disabled={claimed.has(m.id)} className="block w-full text-left disabled:opacity-60" onClick={() => setPick(m.id)}>
               <Row>
                 <Radio on={pick === m.id} />
                 <Avatar p={m} size={30} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{m.name}</span>
-                  {claimed.has(m.id) && <span className="text-[0.7647rem] text-muted">đã có máy khác chọn tên này</span>}
+                  {claimed.has(m.id) && <span className="text-[0.7647rem] text-muted">đã có máy khác chọn · nhờ chủ nhóm gán cho máy này</span>}
                 </span>
               </Row>
             </button>

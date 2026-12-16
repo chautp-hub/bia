@@ -7,15 +7,14 @@ import { ThongKe } from '../club/ThongKe'
 import { TongQuan } from '../club/TongQuan'
 import { NguoiVaoNhomCtx } from '../club/NguoiVaoNhom'
 import { useMyJoin, useSessions } from '../data/store'
-import type { Club } from '../data/types'
 import { InstallPill } from '../InstallGuide'
 import { askedLater, WhoAmI } from '../club/NguoiVaoNhom'
 import { useState } from 'react'
 import { Empty } from '../ui'
-import { ClubLoader, FeltHeader, rememberClubTab } from './ClubParts'
+import { ClubLoader, FeltHeader, rememberClubTab, type ClubCtx } from './ClubParts'
 
 /** Trang nhóm: 5 tab ở đáy (Tổng quan, Buổi chơi, Luật, Thành viên, Thống kê). */
-function Body({ club, isAdmin, uid }: { club: Club; isAdmin: boolean; uid: string | null }) {
+function Body({ club, isAdmin, uid, invite }: ClubCtx) {
   const { tab = '' } = useParams()
   const { sessions, loading, error } = useSessions(club.id, true)
   const me = useMyJoin(club.id, true)
@@ -34,7 +33,7 @@ function Body({ club, isAdmin, uid }: { club: Club; isAdmin: boolean; uid: strin
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title={header.title} code={isAdmin ? club.id : undefined} sub={header.sub} />
+      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title={header.title} code={invite ?? undefined} sub={header.sub} />
       <main className="flex flex-col gap-4 px-5 pt-4 pb-32">
         {error && <Empty title="Không tải được các buổi">{error === 'denied' ? 'Máy này chưa vào được nhóm, mở lại link mời nhé.' : error}</Empty>}
         {ask && me.join && !me.join.member ? (
@@ -46,7 +45,7 @@ function Body({ club, isAdmin, uid }: { club: Club; isAdmin: boolean; uid: strin
             <Luat key={club.updatedAt} club={club} isAdmin={isAdmin} />
           ) : current.to === 'thanh-vien' ? (
             <NguoiVaoNhomCtx.Provider value={{ uid, join: me.join, choose: () => setAsking(true) }}>
-              <ThanhVien club={club} isAdmin={isAdmin} sessions={sessions} />
+              <ThanhVien club={club} isAdmin={isAdmin} invite={invite} sessions={sessions} />
             </NguoiVaoNhomCtx.Provider>
           ) : current.to === 'thong-ke' ? (
             <ThongKe club={club} sessions={sessions} />
