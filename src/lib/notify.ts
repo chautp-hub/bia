@@ -101,6 +101,10 @@ export function resultLine(s: Session, id: string): string {
   return s0.charAt(0).toUpperCase() + s0.slice(1) + '.'
 }
 
+/** Quá chừng này người trong một buổi (khớp firestore.rules) thì là dữ liệu hỏng hoặc cố ý phá: máy chủ không báo. */
+const MAX_SESSION_PEOPLE = 40
+export const tooManyPeople = (s: Session) => new Set([...players(s).map((p) => p.id), ...Object.keys(payStatus(s).balance)]).size > MAX_SESSION_PEOPLE
+
 /** Các thông báo khi một buổi chơi được tạo / sửa. `byUid` là tài khoản vừa ghi (nếu biết). */
 export function sessionPushes(before: Session | null, after: Session | null, club: Pick<Club, 'name' | 'members'>): Push[] {
   if (!after) return []

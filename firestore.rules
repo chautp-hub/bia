@@ -168,7 +168,9 @@ service cloud.firestore {
             && request.resource.data.google == google()
             && request.resource.data.joinedAt == resource.data.joinedAt
             && request.resource.data.get('removedAt', null) == resource.data.get('removedAt', null)
-            && (request.resource.data.member == resource.data.member || resource.data.member == null))
+            // Tên đã có tài khoản khác chọn thì không tự nhận được (tránh mạo danh), nhờ chủ nhóm gán.
+            && (request.resource.data.member == resource.data.member
+              || (resource.data.member == null && !(request.resource.data.member in club().get('claimed', [])))))
           || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['member', 'removedAt'])));
         allow delete: if admin();
       }
@@ -192,6 +194,8 @@ service cloud.firestore {
             && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && d.ended is bool
             && d.groups is list && d.groups.size() == 1
+            // Bằng giới hạn của `who` (mọi người từng có trong buổi). Không chặn thì một buổi nhồi hàng nghìn người làm nghẽn máy chủ thông báo.
+            && d.groups[0].players is list && d.groups[0].players.size() <= 40
             && (!('paid' in d) || (d.paid is list && d.paid.size() <= 20))
             && (!('paper' in d) || (d.paper is map && d.paper.size() <= 20))
             && (!('papers' in d) || (d.papers is list && d.papers.size() <= 30))
@@ -282,8 +286,8 @@ service cloud.firestore {
           && gamesOk()
           && (boss()
             || (!playChanged() && (resource.data.createdBy == request.auth.uid || (onlyPlay() && plays()))));
-        // Đã có người được đánh dấu thanh toán thì không xoá buổi được nữa.
-        allow delete: if google() && resource.data.createdBy == request.auth.uid
+        // Đã có người được đánh dấu thanh toán thì không xoá buổi được nữa. Người đã bị xoá khỏi nhóm cũng không xoá được.
+        allow delete: if google() && inClub() && resource.data.createdBy == request.auth.uid
           && resource.data.get('paid', []).size() == 0;
       }
     }

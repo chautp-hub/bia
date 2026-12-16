@@ -228,6 +228,20 @@ describe('buổi chơi', () => {
     await assertSucceeds(deleteDoc(doc(gdb('khach'), 'clubs', CODE, 'sessions', 's2')))
     await assertSucceeds(deleteDoc(doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')))
   })
+  it('người đã bị xoá khỏi nhóm không xoá được buổi mình tạo', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    const ref = doc(gdb('khach'), 'clubs', CODE, 'sessions', 's2')
+    await setDoc(ref, session('khach'))
+    await updateDoc(doc(db('admin'), 'clubs', CODE), { uids: ['admin'], blocked: ['khach'] })
+    await assertFails(deleteDoc(ref))
+  })
+  it('một buổi tối đa 40 người', async () => {
+    const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')
+    const g = session('admin').groups[0]
+    const many = (n: number) => [{ ...g, players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'A', color: '#000' })) }]
+    await assertSucceeds(setDoc(ref, session('admin', { groups: many(40) })))
+    await assertFails(setDoc(ref, session('admin', { groups: many(41) })))
+  })
   it('đã có người được đánh dấu thanh toán thì không xoá buổi được', async () => {
     const ref = doc(gdb('admin'), 'clubs', CODE, 'sessions', 's1')
     await assertSucceeds(setDoc(ref, session('admin', { ended: true, paid: ['t'] })))
@@ -365,6 +379,12 @@ describe('người vào nhóm bằng mã mời', () => {
     b.update(doc(f2, 'clubs', CODE), { claimed: ['k1x', 'm1'] })
     b.update(doc(f2, 'clubs', CODE, 'joins', 'k2'), { member: 'm1' })
     await assertSucceeds(b.commit())
+    // Tên đã có máy khác chọn: máy thứ ba không tự nhận được, chủ nhóm gán thì được.
+    await enter('k3')
+    await assertFails(updateDoc(doc(anon('k3'), 'clubs', CODE, 'joins', 'k3'), { member: 'm1' }))
+    await assertSucceeds(updateDoc(doc(anon('k3'), 'clubs', CODE, 'joins', 'k3'), { seenAt: 7 }))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE, 'joins', 'k3'), { member: 'm1' }))
+    await assertSucceeds(updateDoc(doc(anon('k3'), 'clubs', CODE, 'joins', 'k3'), { seenAt: 8 }))
   })
 
   it('chủ nhóm xoá thì tài khoản bị chặn, không tự vào lại được; bỏ chặn thì vào lại được', async () => {

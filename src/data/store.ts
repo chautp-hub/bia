@@ -66,6 +66,7 @@ const sameInfo = (j: Join, x: ReturnType<typeof myJoinInfo>) => j.google === x.g
 
 const sixDigits = () => String(Math.floor(100000 + Math.random() * 900000))
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+const TAKEN = 'Tên này đã có máy khác chọn, nhờ chủ nhóm gán cho máy này nhé.'
 const errText = (e: { code?: string; message: string }) => (e.code === 'permission-denied' ? 'denied' : e.message)
 const strip = <T extends { id: string }>(x: T): Omit<T, 'id'> => {
   const { id: _id, ...rest } = x
@@ -182,8 +183,9 @@ const firebaseBackend: Backend = {
       if ((js.data() as Join).member) throw new Error('Máy này đã chọn rồi. Chọn nhầm thì nhờ chủ nhóm đổi lại.')
       const c = cs.data() as Omit<Club, 'id'>
       const id = typeof m === 'string' ? m : m.id
+      if ((c.claimed ?? []).includes(id)) throw new Error(TAKEN)
       const members = typeof m === 'string' || c.members.some((x) => x.id === id) ? c.members : [...c.members, m]
-      const claimed = (c.claimed ?? []).includes(id) ? (c.claimed ?? []) : [...(c.claimed ?? []), id]
+      const claimed = [...(c.claimed ?? []), id]
       tx.set(clubRef(code), { ...c, members, claimed, updatedAt: Date.now() })
       tx.update(joinRef(code, uid), { member: id, seenAt: Date.now() })
     })
@@ -344,6 +346,7 @@ const localBackend: Backend = {
     if (!c || !j) throw new Error('Nhóm không còn.')
     if (j.member) throw new Error('Máy này đã chọn rồi. Chọn nhầm thì nhờ chủ nhóm đổi lại.')
     const id = typeof m === 'string' ? m : m.id
+    if ((c.claimed ?? []).includes(id)) throw new Error(TAKEN)
     const members = typeof m === 'string' || c.members.some((x) => x.id === id) ? c.members : [...c.members, m]
     d.clubs[code] = { ...c, members, claimed: [...new Set([...(c.claimed ?? []), id])], updatedAt: Date.now() }
     d.joins![`${code}/local`] = { ...j, member: id, seenAt: Date.now() }
