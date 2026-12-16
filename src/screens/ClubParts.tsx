@@ -52,7 +52,7 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
   return <>{children({ club, isAdmin: !!uid && club.admins.includes(uid), uid })}</>
 }
 
-/** Nút chép link mời vào nhóm. */
+/** Nút chép link mời vào nhóm. Chỉ chủ nhóm được thấy mã mời. */
 export function InviteButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
   const share = async () => {
@@ -72,6 +72,7 @@ export function InviteButton({ code }: { code: string }) {
 }
 
 /** Đầu trang mặt nỉ của các màn trong nhóm. */
+/** `code`: mã mời, chỉ truyền khi máy này là chủ nhóm. */
 /** `lead`: hình nhỏ đứng trước tên (ví dụ bi của thành viên). */
 /**
  * Nút quay lại ở góc trái luôn về màn ngay trước đó (lùi lịch sử, kèm tên màn đó).
