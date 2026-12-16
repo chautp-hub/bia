@@ -47,7 +47,8 @@ function lastText(s: Session) {
 export function ClubCard({ sum, uid, featured }: { sum: ClubSummary; uid: string | null; featured: boolean }) {
   const { recent, club, sessions, loading } = sum
   const name = club?.name ?? recent.name
-  const owner = club && uid && club.admins.includes(uid) ? 'Bạn là chủ nhóm' : club?.ownerName ? `Chủ nhóm: ${club.ownerName}` : ''
+  const isAdmin = !!club && !!uid && club.admins.includes(uid)
+  const owner = isAdmin ? 'Bạn là chủ nhóm' : club?.ownerName ? `Chủ nhóm: ${club.ownerName}` : ''
   const members = club?.members ?? []
   const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt)
   const latest = sorted[0]
@@ -63,7 +64,7 @@ export function ClubCard({ sum, uid, featured }: { sum: ClubSummary; uid: string
       <span className="flex items-start gap-2">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="display text-[1.3rem] leading-tight font-bold">{name}</span>
-          <span className={`text-[0.7647rem] ${sub}`}>{[owner, `mã ${recent.id}`].filter(Boolean).join(' · ')}</span>
+          <span className={`text-[0.7647rem] ${sub}`}>{[owner, isAdmin ? `mã ${recent.id}` : ''].filter(Boolean).join(' · ')}</span>
         </span>
         {playing && <span className="shrink-0 rounded-full bg-[#f2c21b] px-2.5 py-1 text-[0.7059rem] font-bold whitespace-nowrap text-[#4a3500]">● Đang chơi</span>}
       </span>

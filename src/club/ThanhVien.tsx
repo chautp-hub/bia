@@ -138,15 +138,17 @@ export function ThanhVien({ club, isAdmin, sessions }: { club: Club; isAdmin: bo
   return (
     <>
         <MeCard club={club} join={me.join} onChoose={me.choose} />
-        <Section title="Mời vào nhóm">
-          <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
-            <span>
-              Gửi mã <b className="text-ink">{club.id}</b> hoặc bấm nút mã mời ở trên để chép link. Ai có mã là xem và ghi được các buổi chơi của nhóm.
-            </span>
-          </Card>
-        </Section>
+        {isAdmin && (
+          <Section title="Mời vào nhóm" right="chỉ chủ nhóm">
+            <Card className="flex flex-col gap-1 p-4 text-[0.8235rem] text-muted">
+              <span>
+                Gửi mã <b className="text-ink">{club.id}</b> hoặc bấm nút mã mời ở trên để chép link. Ai có mã là xem và ghi được các buổi chơi của nhóm.
+              </span>
+            </Card>
+          </Section>
+        )}
 
-      <p className="m-0 px-0.5 text-[0.8235rem] text-muted">{isAdmin ? 'Bạn là chủ nhóm: sửa tên nhóm, thêm, sửa, bỏ thành viên.' : `${club.ownerName ? `Chủ nhóm: ${club.ownerName}. ` : ''}Chỉ chủ nhóm sửa được tên nhóm và danh sách thành viên.`}</p>
+      <p className="m-0 px-0.5 text-[0.8235rem] text-muted">{isAdmin ? 'Bạn là chủ nhóm: sửa tên nhóm, thêm, sửa, bỏ thành viên.' : `${club.ownerName ? `Chủ nhóm: ${club.ownerName}. ` : ''}Chỉ chủ nhóm mời được người mới, sửa được tên nhóm và danh sách thành viên.`}</p>
 
         {isAdmin && (
           <Section title="Tên nhóm">

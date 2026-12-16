@@ -20,7 +20,7 @@ const TABS = [
   { to: 'logs', label: 'Logs', icon: <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4h4" /><path d="M12 8v4.5l3 1.8" /></> },
 ]
 
-function Body({ club }: { club: Club }) {
+function Body({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
   const { sid = '', tab = '' } = useParams()
   const { session, loading, error } = useSession(club.id, sid, true)
 
@@ -43,7 +43,7 @@ function Body({ club }: { club: Club }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <FeltHeader
         back={{ to: clubBack(club.id), label: club.name }}
-        code={club.id}
+        code={isAdmin ? club.id : undefined}
         title={session.title}
         sub={[session.title.includes(viDate(session.date)) ? '' : viDate(session.date), session.place, describeRules(session.rules), session.ended ? 'đã chơi xong' : ''].filter(Boolean).join(' · ')}
       />
@@ -85,5 +85,5 @@ function Body({ club }: { club: Club }) {
 }
 
 export function SessionScreen() {
-  return <ClubLoader>{({ club }) => <Body club={club} />}</ClubLoader>
+  return <ClubLoader>{({ club, isAdmin }) => <Body club={club} isAdmin={isAdmin} />}</ClubLoader>
 }

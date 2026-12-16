@@ -34,7 +34,7 @@ function Body({ club, isAdmin, uid }: { club: Club; isAdmin: boolean; uid: strin
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title={header.title} code={club.id} sub={header.sub} />
+      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title={header.title} code={isAdmin ? club.id : undefined} sub={header.sub} />
       <main className="flex flex-col gap-4 px-5 pt-4 pb-32">
         {error && <Empty title="Không tải được các buổi">{error === 'denied' ? 'Máy này chưa vào được nhóm, mở lại link mời nhé.' : error}</Empty>}
         {ask && me.join && !me.join.member ? (
