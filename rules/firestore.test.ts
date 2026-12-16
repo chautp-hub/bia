@@ -402,6 +402,79 @@ describe('người vào nhóm bằng mã mời', () => {
   })
 })
 
+describe('mã mời riêng', () => {
+  const KEY = 'ABCDEFGHJK'
+  const KEY2 = 'MNPQRSTUVW'
+  /** Chủ nhóm tạo mã mời mới, như store.newInvite. */
+  const lock = (uid: string, key: string, old?: string, code = CODE) => {
+    const f = gdb(uid)
+    const b = writeBatch(f)
+    if (old) b.delete(doc(f, 'invites', old))
+    b.set(doc(f, 'invites', key), { club: code })
+    b.set(doc(f, 'clubs', code, 'private', 'invite'), { key })
+    b.update(doc(f, 'clubs', code), { locked: true })
+    return b.commit()
+  }
+  /** Máy vào nhóm bằng mã mời, như store.joinByInvite. */
+  const enter = (uid: string, key: string) => {
+    const f = db(uid)
+    const b = writeBatch(f)
+    b.set(doc(f, 'clubs', CODE, 'keys', uid), { key })
+    b.update(doc(f, 'clubs', CODE), { uids: arrayUnion(uid) })
+    return b.commit()
+  }
+
+  it('nhóm có mã riêng: biết mã nhóm 6 số không đọc, không vào được; đúng mã mời thì vào được', async () => {
+    await updateDoc(doc(db('cu'), 'clubs', CODE), { uids: arrayUnion('cu') })
+    await assertSucceeds(lock('admin', KEY))
+    await assertFails(getDoc(doc(db('khach'), 'clubs', CODE)))
+    await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') }))
+    await assertFails(enter('khach', KEY2))
+    await assertSucceeds(getDoc(doc(db('khach'), 'invites', KEY)))
+    await assertFails(getDocs(collection(db('khach'), 'invites')))
+    await assertSucceeds(enter('khach', KEY))
+    await assertSucceeds(getDoc(doc(db('khach'), 'clubs', CODE)))
+    await assertSucceeds(getDocs(collection(db('khach'), 'clubs', CODE, 'sessions')))
+    // Người đã vào từ trước không bị ảnh hưởng.
+    await assertSucceeds(getDoc(doc(db('cu'), 'clubs', CODE)))
+  })
+  it('đổi mã mời: mã cũ hết dùng được; người bị chặn có mã cũng không vào được', async () => {
+    await assertSucceeds(lock('admin', KEY))
+    await assertSucceeds(lock('admin', KEY2, KEY))
+    await assertFails(enter('khach', KEY))
+    await assertSucceeds(updateDoc(doc(db('admin'), 'clubs', CODE), { blocked: ['xau'] }))
+    await assertFails(enter('xau', KEY2))
+    await assertSucceeds(enter('khach', KEY2))
+  })
+  it('chỉ chủ nhóm xem, tạo, xoá mã mời; mã của nhóm khác không dùng được', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertFails(lock('khach', KEY))
+    await assertFails(setDoc(doc(db('khach'), 'invites', KEY), { club: CODE }))
+    await assertSucceeds(lock('admin', KEY))
+    await assertSucceeds(getDoc(doc(db('admin'), 'clubs', CODE, 'private', 'invite')))
+    await assertFails(getDoc(doc(db('khach'), 'clubs', CODE, 'private', 'invite')))
+    await assertFails(getDoc(doc(db('khach'), 'clubs', CODE, 'keys', 'khach')))
+    await assertFails(deleteDoc(doc(db('khach'), 'invites', KEY)))
+    await assertFails(setDoc(doc(db('admin'), 'invites', 'abc'), { club: CODE }))
+    // Kẻ lạ lập nhóm riêng có mã riêng: mã đó không vào được nhóm này, cũng không trỏ lại sang nhóm này được.
+    await setDoc(doc(gdb('la'), 'clubs', '654321'), club('la'))
+    await assertSucceeds(lock('la', KEY2, undefined, '654321'))
+    await assertFails(enter('la', KEY2))
+    await assertFails(setDoc(doc(gdb('la'), 'invites', KEY2), { club: CODE }))
+  })
+  it('tạo nhóm mới kèm mã mời riêng trong một lần ghi, như app', async () => {
+    const f = gdb('u1')
+    await assertSucceeds(
+      runTransaction(f, async (tx) => {
+        await tx.get(doc(f, 'clubs', '654321'))
+        tx.set(doc(f, 'clubs', '654321'), { ...club('u1'), locked: true })
+        tx.set(doc(f, 'invites', KEY), { club: '654321' })
+        tx.set(doc(f, 'clubs', '654321', 'private', 'invite'), { key: KEY })
+      }),
+    )
+  })
+})
+
 describe('thông báo đẩy', () => {
   const anonDb = (uid: string) => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous', identities: {} } }).firestore()
   const prefs = { newSession: true, added: true, ended: true, paid: true, accountant: true, debt: true, newMember: true, rules: false }

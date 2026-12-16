@@ -64,7 +64,7 @@ export function ClubCard({ sum, uid, featured }: { sum: ClubSummary; uid: string
       <span className="flex items-start gap-2">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="display text-[1.3rem] leading-tight font-bold">{name}</span>
-          <span className={`text-[0.7647rem] ${sub}`}>{[owner, isAdmin ? `mã ${recent.id}` : ''].filter(Boolean).join(' · ')}</span>
+          <span className={`text-[0.7647rem] ${sub}`}>{[owner, isAdmin && !club?.locked ? `mã ${recent.id}` : ''].filter(Boolean).join(' · ')}</span>
         </span>
         {playing && <span className="shrink-0 rounded-full bg-[#f2c21b] px-2.5 py-1 text-[0.7059rem] font-bold whitespace-nowrap text-[#4a3500]">● Đang chơi</span>}
       </span>

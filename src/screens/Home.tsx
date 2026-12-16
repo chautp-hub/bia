@@ -6,6 +6,7 @@ import { recentClubs, useUid } from '../data/store'
 import { useScreen } from '../navHistory'
 import { ClubCard, useClubSummaries } from './ClubCard'
 import { InstallRow } from '../InstallGuide'
+import { invitePath } from '../lib/invite'
 import { firebaseEnabled } from '../lib/firebase'
 import { Avatar, Empty, inputCls, PlayingCard, Section } from '../ui'
 
@@ -33,6 +34,7 @@ function HeaderArt() {
 export function Home() {
   const nav = useNavigate()
   const [code, setCode] = useState('')
+  const path = invitePath(code)
   const recent = recentClubs()
   const acc = useAccount()
   const uid = useUid()
@@ -61,11 +63,11 @@ export function Home() {
             className="flex gap-2"
             onSubmit={(e) => {
               e.preventDefault()
-              if (/^\d{6}$/.test(code)) nav(`/g/${code}`)
+              if (path) void nav(path)
             }}
           >
-            <input className={inputCls} inputMode="numeric" maxLength={6} placeholder="Mã mời 6 số" aria-label="Mã mời" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-            <button className="btn-primary h-auto! w-28! shrink-0" disabled={code.length !== 6}>
+            <input className={inputCls} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={16} placeholder="Mã mời" aria-label="Mã mời" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <button className="btn-primary h-auto! w-28! shrink-0" disabled={!path}>
               Vào
             </button>
           </form>

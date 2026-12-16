@@ -94,7 +94,7 @@ export interface ClubDefaults {
 
 /** Nhóm chơi: gốc của mọi dữ liệu. Ai có mã mời của nhóm là xem và ghi được các buổi của nhóm. */
 export interface Club {
-  /** Cũng là mã mời 6 số. */
+  /** Mã nhóm 6 số, nằm trên đường dẫn. Nhóm chưa `locked` thì cũng là mã mời. */
   id: string
   name: string
   /** Danh sách thành viên do quản trị lập sẵn; buổi chơi chọn người từ đây. */
@@ -104,6 +104,8 @@ export interface Club {
   admins: string[]
   /** Tài khoản (máy) đã vào nhóm bằng mã mời. */
   uids: string[]
+  /** Nhóm có mã mời riêng: biết mã nhóm không vào được, phải có mã mời (lib/invite.ts). Nhóm cũ không có tới khi chủ nhóm tạo mã mời mới. */
+  locked?: boolean
   /** Tên tài khoản Google của chủ nhóm (người tạo). Nhóm cũ không có. */
   ownerName?: string
   /** Luật mặc định của nhóm: buổi mới tự lấy theo, trong buổi vẫn sửa riêng được. */

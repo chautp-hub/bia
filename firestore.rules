@@ -1,8 +1,11 @@
 rules_version = '2';
 
-// Nhóm chơi = clubs/{mã mời 6 số}; buổi chơi = clubs/{mã}/sessions/{id}, mỗi buổi đúng một bàn.
+// Nhóm chơi = clubs/{mã nhóm 6 số}; buổi chơi = clubs/{mã}/sessions/{id}, mỗi buổi đúng một bàn.
 // Tạo nhóm cần đăng nhập Google; người tạo là chủ nhóm (admins).
-// Ai có mã mời (đăng nhập ẩn danh là đủ) thì đọc được nhóm và tự thêm mình vào uids; từ đó xem được các buổi.
+// Ai có mã mời (đăng nhập ẩn danh là đủ) thì tự thêm mình vào uids; từ đó xem được các buổi.
+// Nhóm có mã mời riêng (locked): phải đúng mã mời 10 ký tự mới vào được, biết mã nhóm 6 số không đủ, người ngoài không đọc được nhóm.
+// Nhóm cũ (chưa locked): mã nhóm 6 số cũng là mã mời, tới khi chủ nhóm bấm "Tạo mã mời mới".
+// Mã mời: invites/{mã mời} trỏ tới nhóm; clubs/{mã}/private/invite giữ mã đang dùng, chỉ chủ nhóm đọc.
 // Tạo buổi cần đăng nhập Google; mỗi buổi chỉ người tạo được sửa, chơi, thanh toán, kết thúc, xoá.
 // Ván đã lưu: chỉ sửa được ván gần nhất, không ai xoá được; riêng chủ nhóm (người tạo nhóm) sửa, xoá mọi thứ trong buổi bất cứ lúc nào.
 // Nhật ký sửa, xoá (logs) chỉ được thêm, không ai sửa, xoá được.
@@ -56,6 +59,16 @@ service cloud.firestore {
       }
     }
 
+    match /invites/{key} {
+      function adminAfter(c) { return request.auth.uid in getAfter(/databases/$(database)/documents/clubs/$(c)).data.admins; }
+      // Biết đúng mã thì tra ra nhóm; không liệt kê được (32^10 mã nên không dò được).
+      allow get: if signedIn();
+      allow create: if signedIn() && key.matches('^[A-HJ-NP-Z2-9]{10}$')
+        && request.resource.data.keys().hasOnly(['club']) && request.resource.data.club is string
+        && adminAfter(request.resource.data.club);
+      allow delete: if signedIn() && adminAfter(resource.data.club);
+    }
+
     match /clubs/{code} {
       function isAdmin() { return signedIn() && request.auth.uid in resource.data.admins; }
       function onlyAddsSelf() {
@@ -66,7 +79,13 @@ service cloud.firestore {
           && resource.data.uids.toSet().difference(request.resource.data.uids.toSet()).size() == 0
           // Thêm đúng một dòng (không chèn lặp uid để làm đầy danh sách, khoá chủ nhóm), không quá mức validClub cho phép.
           && request.resource.data.uids.size() == resource.data.uids.size() + 1
-          && request.resource.data.uids.size() <= 300;
+          && request.resource.data.uids.size() <= 300
+          && (!resource.data.get('locked', false) || hasInvite());
+      }
+      // Máy xin vào ghi mã mời vào clubs/{mã}/keys/{uid} trong cùng lần ghi; mã phải đang trỏ tới đúng nhóm này.
+      function hasInvite() {
+        let key = getAfter(/databases/$(database)/documents/clubs/$(code)/keys/$(request.auth.uid)).data.key;
+        return get(/databases/$(database)/documents/invites/$(key)).data.club == code;
       }
       function validClub() {
         let d = request.resource.data;
@@ -78,6 +97,7 @@ service cloud.firestore {
           && (!('ownerName' in d) || (d.ownerName is string && d.ownerName.size() <= 100))
           && (!('blocked' in d) || (d.blocked is list && d.blocked.size() <= 300))
           && (!('claimed' in d) || (d.claimed is list && d.claimed.size() <= 60))
+          && (!('locked' in d) || d.locked is bool)
           && (!('defaults' in d) || validDefaults(d.defaults));
       }
       // Luật mặc định của nhóm: buổi mới lấy theo.
@@ -92,7 +112,8 @@ service cloud.firestore {
           && (!('mode' in x) || x.mode in ['cash', 'la']);
       }
 
-      allow get: if signedIn();
+      // Nhóm có mã mời riêng: chỉ người đã vào nhóm đọc được. Mã chưa có nhóm nào thì ai cũng hỏi được (để tạo nhóm).
+      allow get: if signedIn() && (resource == null || !resource.data.get('locked', false) || request.auth.uid in resource.data.uids);
       allow list: if false;
       // Chỉ tài khoản đã đăng nhập Google mới tạo được nhóm (và là chủ nhóm).
       allow create: if google()
@@ -137,6 +158,19 @@ service cloud.firestore {
         || onlyAddsSelf()
         || selfClaims();
       allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+      match /private/invite {
+        function adminAfter() { return signedIn() && request.auth.uid in getAfter(/databases/$(database)/documents/clubs/$(code)).data.admins; }
+        allow get: if signedIn() && request.auth.uid in get(/databases/$(database)/documents/clubs/$(code)).data.admins;
+        allow create, update: if adminAfter()
+          && request.resource.data.keys().hasOnly(['key']) && request.resource.data.key is string && request.resource.data.key.size() == 10;
+      }
+
+      // Mã mời mà từng máy đã dùng để vào; không ai đọc.
+      match /keys/{uid} {
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['key']) && request.resource.data.key is string && request.resource.data.key.size() == 10;
+      }
 
       match /joins/{uid} {
         function club() { return get(/databases/$(database)/documents/clubs/$(code)).data; }

@@ -1,9 +1,10 @@
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
-import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
 import { currentAccount, ownsClub, ownsSession, useAccount } from './account'
 import { claimedOf, deviceLabel, whoOf } from '../lib/bia'
+import { newInviteKey } from '../lib/invite'
 import { markChosen } from './push'
 import type { Club, EditLog, Group, Join, Player, Session } from './types'
 
@@ -20,7 +21,7 @@ function withCreator(s: Session, uid: string | undefined): Session {
 }
 
 /**
- * Nhóm chơi là gốc: `clubs/{mã mời 6 số}` giữ tên nhóm và danh sách thành viên; mỗi buổi chơi là một tài liệu
+ * Nhóm chơi là gốc: `clubs/{mã nhóm 6 số}` giữ tên nhóm và danh sách thành viên; mỗi buổi chơi là một tài liệu
  * `clubs/{mã}/sessions/{id}` chứa các bàn và các ván. Ai có mã mời thì tự thêm mình vào `uids` của nhóm và từ đó
  * xem, thêm, ghi được mọi buổi của nhóm. Mọi thay đổi đi qua transaction nên hai máy cùng bấm không đè mất của nhau.
  */
@@ -30,7 +31,14 @@ export type NewSession = Omit<Session, 'id' | 'club' | 'createdBy' | 'updatedAt'
 export interface Backend {
   uid(): Promise<string>
   createClub(c: NewClub): Promise<string>
-  joinClub(code: string): Promise<'ok' | 'missing' | 'blocked'>
+  /** `locked`: nhóm có mã mời riêng mà máy này chưa vào. */
+  joinClub(code: string): Promise<'ok' | 'missing' | 'blocked' | 'locked'>
+  /** Vào nhóm bằng mã mời riêng; trả về mã nhóm, null nếu mã không dùng được. */
+  joinByInvite(key: string): Promise<string | null>
+  /** Chủ nhóm: mã mời riêng đang dùng. */
+  watchInvite(code: string, cb: (key: string | null) => void): () => void
+  /** Chủ nhóm tạo (hoặc đổi) mã mời riêng; mã cũ, kể cả mã nhóm 6 số, hết dùng để vào nhóm được. */
+  newInvite(code: string): Promise<void>
   watchClub(code: string, cb: (c: Club | null, err?: string) => void): () => void
   mutateClub(code: string, fn: (c: Club) => Club): Promise<void>
   watchSessions(code: string, cb: (s: Session[], err?: string) => void): () => void
@@ -102,6 +110,9 @@ function afterAuth(start: () => () => void) {
 
 const clubRef = (code: string) => doc(db!, 'clubs', code)
 const sessionRef = (code: string, id: string) => doc(db!, 'clubs', code, 'sessions', id)
+const inviteRef = (key: string) => doc(db!, 'invites', key)
+const keyRef = (code: string) => doc(db!, 'clubs', code, 'private', 'invite')
+const denied = (e: unknown) => (e as { code?: string }).code === 'permission-denied'
 const joinRef = (code: string, uid: string) => doc(db!, 'clubs', code, 'joins', uid)
 
 /** Chủ nhóm: tính lại danh sách thành viên đã có người chọn sau khi đổi, xoá, bỏ chặn. */
@@ -126,20 +137,66 @@ const firebaseBackend: Backend = {
       const code = sixDigits()
       const ok = await runTransaction(db!, async (tx) => {
         if ((await tx.get(clubRef(code))).exists()) return false
-        tx.set(clubRef(code), { ...c, ownerName, createdBy: uid, admins: [uid], uids: [uid], updatedAt: Date.now() })
+        const key = newInviteKey()
+        tx.set(clubRef(code), { ...c, ownerName, createdBy: uid, admins: [uid], uids: [uid], locked: true, updatedAt: Date.now() })
+        tx.set(inviteRef(key), { club: code })
+        tx.set(keyRef(code), { key })
         return true
       })
       if (ok) return code
     }
-    throw new Error('Không tạo được mã mời, thử lại nhé.')
+    throw new Error('Không tạo được mã nhóm, thử lại nhé.')
   },
   async joinClub(code) {
     const uid = await firebaseUid()
-    const snap = await getDoc(clubRef(code))
+    const snap = await getDoc(clubRef(code)).catch((e) => {
+      if (denied(e)) return null
+      throw e
+    })
+    if (!snap) return 'locked'
     if (!snap.exists()) return 'missing'
     if (((snap.data().blocked as string[] | undefined) ?? []).includes(uid)) return 'blocked'
     if (!(snap.data().uids as string[]).includes(uid)) await updateDoc(clubRef(code), { uids: arrayUnion(uid) })
     return 'ok'
+  },
+  async joinByInvite(key) {
+    const uid = await firebaseUid()
+    if (!/^[A-Z0-9]{10}$/.test(key)) return null
+    const inv = await getDoc(inviteRef(key))
+    if (!inv.exists()) return null
+    const code = inv.data().club as string
+    const r = await this.joinClub(code)
+    if (r !== 'locked') return r === 'ok' ? code : null
+    const b = writeBatch(db!)
+    b.set(doc(db!, 'clubs', code, 'keys', uid), { key })
+    b.update(clubRef(code), { uids: arrayUnion(uid) })
+    try {
+      await b.commit()
+      return code
+    } catch (e) {
+      if (denied(e)) return null
+      throw e
+    }
+  },
+  watchInvite(code, cb) {
+    return afterAuth(() =>
+      onSnapshot(
+        keyRef(code),
+        (s) => cb((s.data()?.key as string | undefined) ?? null),
+        () => cb(null),
+      ),
+    )
+  },
+  async newInvite(code) {
+    await runTransaction(db!, async (tx) => {
+      const old = (await tx.get(keyRef(code))).data()?.key as string | undefined
+      const oldDoc = old ? await tx.get(inviteRef(old)) : null
+      const key = newInviteKey()
+      if (oldDoc?.exists()) tx.delete(oldDoc.ref)
+      tx.set(inviteRef(key), { club: code })
+      tx.set(keyRef(code), { key })
+      tx.update(clubRef(code), { locked: true, updatedAt: Date.now() })
+    })
   },
   async touchJoin(code) {
     const uid = await firebaseUid()
@@ -285,6 +342,8 @@ interface LocalData {
   sessions: Record<string, Session>
   /** Người đã vào nhóm, khoá `mã/uid`. */
   joins?: Record<string, Join>
+  /** Mã mời riêng của từng nhóm, khoá là mã nhóm. */
+  invites?: Record<string, string>
 }
 const listeners = new Set<() => void>()
 const read = (): LocalData => {
@@ -317,13 +376,30 @@ const localBackend: Backend = {
     const d = read()
     let code = sixDigits()
     while (d.clubs[code]) code = sixDigits()
-    d.clubs[code] = { ...c, ownerName: 'Bạn (thử trên máy)', id: code, createdBy: 'local', admins: ['local'], uids: ['local'], updatedAt: Date.now() }
+    d.clubs[code] = { ...c, ownerName: 'Bạn (thử trên máy)', id: code, createdBy: 'local', admins: ['local'], uids: ['local'], locked: true, updatedAt: Date.now() }
+    d.invites = { ...d.invites, [code]: newInviteKey() }
     write(d)
     return code
   },
   async joinClub(code) {
     const c = read().clubs[code]
-    return !c ? 'missing' : (c.blocked ?? []).includes('local') ? 'blocked' : 'ok'
+    return !c ? 'missing' : c.locked && !c.uids.includes('local') ? 'locked' : (c.blocked ?? []).includes('local') ? 'blocked' : 'ok'
+  },
+  async joinByInvite(key) {
+    const d = read()
+    const code = Object.keys(d.invites ?? {}).find((k) => d.invites![k] === key)
+    const c = code ? d.clubs[code] : undefined
+    if (!code || !c || (c.blocked ?? []).includes('local')) return null
+    d.clubs[code] = { ...c, uids: [...new Set([...c.uids, 'local'])] }
+    write(d)
+    return code
+  },
+  watchInvite: (code, cb) => listen(() => cb(read().invites?.[code] ?? null)),
+  async newInvite(code) {
+    const d = read()
+    d.invites = { ...d.invites, [code]: newInviteKey() }
+    d.clubs[code] = { ...d.clubs[code], locked: true, updatedAt: Date.now() }
+    write(d)
   },
   async touchJoin(code) {
     const d = read()
@@ -461,6 +537,9 @@ export const backend: Backend = {
   uid: () => raw.uid(),
   createClub: (c) => track(() => raw.createClub(c)),
   joinClub: (code) => track(() => raw.joinClub(code)),
+  joinByInvite: (key) => track(() => raw.joinByInvite(key)),
+  watchInvite: (code, cb) => raw.watchInvite(code, cb),
+  newInvite: (code) => track(() => raw.newInvite(code)),
   watchClub: (code, cb) => raw.watchClub(code, cb),
   mutateClub: (code, fn) => track(() => raw.mutateClub(code, fn)),
   watchSessions: (code, cb) => raw.watchSessions(code, cb),
@@ -511,6 +590,19 @@ export function useClub(code: string) {
     }
   }, [code])
   return state
+}
+
+/** Mã mời để chủ nhóm gửi đi: mã mời riêng, hoặc mã nhóm nếu là nhóm cũ chưa tạo mã riêng. Người khác: null. */
+export function useInvite(club: Club | null, isAdmin: boolean): string | null {
+  const [key, setKey] = useState<string | null>(null)
+  const id = club?.id
+  const watch = isAdmin && !!club?.locked
+  useEffect(() => {
+    if (!watch || !id) return
+    return backend.watchInvite(id, setKey)
+  }, [id, watch])
+  if (!club || !isAdmin) return null
+  return club.locked ? key : club.id
 }
 
 /** Thông tin máy này trong nhóm (đã chọn là ai chưa). `loaded` false khi chưa đọc xong. */
