@@ -63,7 +63,7 @@ export function CreateClub() {
         </Section>
         {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">{err}</p>}
         <button className="btn-primary" disabled={busy}>
-          {busy ? 'Đang tạo…' : 'Tạo nhóm và lấy mã mời'}
+          {busy ? 'Đang tạo…' : 'Tạo nhóm và lấy link mời'}
         </button>
       </form>
     </div>
