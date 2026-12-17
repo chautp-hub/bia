@@ -270,7 +270,7 @@ export function JoinsSection({ club, myUid }: { club: Club; myUid: string | null
   return (
     <>
       <Section title="Người đã vào nhóm" right={`${active.length} tài khoản`}>
-        <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Ai mở link hoặc nhập mã mời là vào nhóm. Bấm “Đổi” nếu họ chọn nhầm tên, “Xoá” để mời ra khỏi nhóm.</p>
+        <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Ai mở link mời là vào nhóm. Bấm “Đổi” nếu họ chọn nhầm tên, “Xoá” để mời ra khỏi nhóm.</p>
         {error && <p className="m-0 text-[0.8235rem] text-danger">Không tải được danh sách: {error === 'denied' ? 'không có quyền' : error}</p>}
         <Card>{active.map((e) => row(e, false))}</Card>
         {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}

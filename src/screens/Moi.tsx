@@ -15,7 +15,7 @@ export function Moi() {
       .then((id) => {
         if (!alive) return
         if (id) void nav(`/g/${id}`, { replace: true })
-        else setErr('Mã đã được đổi, gõ sai, hoặc máy này bị chủ nhóm chặn. Nhờ chủ nhóm gửi lại mã mời mới nhất.')
+        else setErr('Link đã cũ (chủ nhóm đã đổi mã), chép thiếu, hoặc máy này bị chủ nhóm chặn. Nhờ chủ nhóm gửi lại link mời mới nhất.')
       })
       .catch((e: Error) => alive && setErr(e.message))
     return () => {
@@ -25,7 +25,7 @@ export function Moi() {
   if (!err) return null
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
-      <Empty title="Mã mời không dùng được">{err}</Empty>
+      <Empty title="Link mời không dùng được">{err}</Empty>
       <Link to="/" className="btn-secondary no-underline">
         Về trang đầu
       </Link>

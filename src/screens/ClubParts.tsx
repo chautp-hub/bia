@@ -50,12 +50,12 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
   if (!club && (error === 'locked' || error === 'denied'))
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
-        <Empty title="Cần mã mời để vào nhóm này">
-          Nhờ chủ nhóm gửi mã mời hoặc link mời.{acc?.google ? '' : ' Nếu trước đây vào nhóm bằng tài khoản Google thì đăng nhập lại tài khoản đó là vào được.'}
+        <Empty title="Cần link mời để vào nhóm này">
+          Nhờ chủ nhóm gửi link mời.{acc?.google ? '' : ' Nếu trước đây vào nhóm bằng tài khoản Google thì đăng nhập lại tài khoản đó là vào được.'}
         </Empty>
         {!acc?.google && <GoogleButton />}
-        <Link to="/" className="btn-primary flex items-center justify-center no-underline">
-          Nhập mã mời
+        <Link to="/" className="btn-secondary no-underline">
+          Về trang đầu
         </Link>
       </main>
     )
@@ -63,7 +63,7 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
         <Empty title={error === 'missing' ? `Không có nhóm mã ${code}` : error === 'blocked' ? 'Bạn đã bị xoá khỏi nhóm này' : 'Không mở được nhóm này'}>
-          {error === 'missing' ? 'Kiểm tra lại mã mời nhé.' : error === 'blocked' ? 'Chủ nhóm đã xoá máy này khỏi nhóm. Nếu nhầm, nhờ chủ nhóm bỏ chặn.' : error}
+          {error === 'missing' ? 'Kiểm tra lại link mời nhé.' : error === 'blocked' ? 'Chủ nhóm đã xoá máy này khỏi nhóm. Nếu nhầm, nhờ chủ nhóm bỏ chặn.' : error}
         </Empty>
         <Link to="/" className="btn-secondary no-underline">
           Về trang đầu

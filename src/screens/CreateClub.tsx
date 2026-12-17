@@ -41,7 +41,7 @@ export function CreateClub() {
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
         <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title="Tạo nhóm mới" />
         <div className="flex flex-col gap-3 px-5 pt-4 pb-10">
-          <p className="m-0 text-[0.8824rem] text-muted">Cần đăng nhập Google để tạo nhóm. Bạn sẽ là chủ nhóm. Người khác vào nhóm chỉ cần mã mời, không phải đăng nhập.</p>
+          <p className="m-0 text-[0.8824rem] text-muted">Cần đăng nhập Google để tạo nhóm. Bạn sẽ là chủ nhóm. Người khác vào nhóm chỉ cần link mời, không phải đăng nhập.</p>
           <GoogleButton />
         </div>
       </div>
