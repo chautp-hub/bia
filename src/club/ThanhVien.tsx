@@ -135,14 +135,14 @@ function InviteSection({ club, invite }: { club: Club; invite: string | null }) 
     <Section title="Mời vào nhóm" right="chỉ chủ nhóm">
       <Card className="flex flex-col gap-3 p-4 text-[0.8235rem] text-muted">
         <span>
-          Gửi mã <b className="text-ink">{invite ? inviteText(invite) : '…'}</b> hoặc bấm nút mã mời ở trên để chép link. Ai có mã là vào được nhóm.
+          Bấm nút <b className="text-ink">Mã mời {invite ? inviteText(invite) : '…'}</b> ở trên để chép link rồi gửi cho người cần vào. Ai có link là vào được nhóm.
         </span>
         {!club.locked && <span className="text-amber-ink">Mã 6 số dễ bị người lạ đoán trúng. Nên tạo mã mời mới, dài hơn.</span>}
         {confirm ? (
           <div className="flex flex-col gap-2.5 rounded-lg bg-amber-soft p-3">
             <span className="text-ink">
               Mã và link mời cũ sẽ không vào nhóm được nữa. Người đang trong nhóm vẫn dùng bình thường.
-              Ai chưa đăng nhập Google mà đổi máy, cài lại app thì phải nhập mã mới.
+              Ai chưa đăng nhập Google mà đổi máy, cài lại app thì phải mở link mời mới.
             </span>
             <div className="flex gap-2">
               <button type="button" className="btn-secondary flex-1" onClick={() => setConfirm(false)}>

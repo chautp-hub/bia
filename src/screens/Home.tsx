@@ -1,14 +1,12 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { AccountPill } from '../AccountCard'
 import { useAccount } from '../data/account'
 import { recentClubs, useUid } from '../data/store'
 import { useScreen } from '../navHistory'
 import { ClubCard, useClubSummaries } from './ClubCard'
 import { InstallRow } from '../InstallGuide'
-import { invitePath } from '../lib/invite'
 import { firebaseEnabled } from '../lib/firebase'
-import { Avatar, Empty, inputCls, PlayingCard, Section } from '../ui'
+import { Avatar, Empty, PlayingCard, Section } from '../ui'
 
 /** Hai lá bài xoè và hai viên bi trên mặt nỉ. */
 function HeaderArt() {
@@ -30,11 +28,8 @@ function HeaderArt() {
   )
 }
 
-/** Màn đầu: các nhóm đã vào trên máy này, vào nhóm bằng mã mời, nút tạo nhóm mới. */
+/** Màn đầu: các nhóm đã vào trên máy này, nút tạo nhóm mới. Vào nhóm người khác bằng link mời chủ nhóm gửi. */
 export function Home() {
-  const nav = useNavigate()
-  const [code, setCode] = useState('')
-  const path = invitePath(code)
   const recent = recentClubs()
   const acc = useAccount()
   const uid = useUid()
@@ -58,38 +53,23 @@ export function Home() {
       </header>
       <div className="rail" />
       <main className="flex flex-col gap-5 px-5 pt-5 pb-10">
-        <Section title="Vào nhóm bằng mã mời">
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (path) void nav(path)
-            }}
-          >
-            <input className={inputCls} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={16} placeholder="Mã mời" aria-label="Mã mời" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-            <button className="btn-primary h-auto! w-28! shrink-0" disabled={!path}>
-              Vào
-            </button>
-          </form>
-        </Section>
-
         <Section title="Nhóm của bạn" right={recent.length ? `${recent.length} nhóm` : undefined}>
           {sums.length > 0 ? (
             sums.map((s, i) => <ClubCard key={s.recent.id} sum={s} uid={uid} featured={i === 0} />)
           ) : (
-            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Nhập mã mời bạn bè gửi ở trên.</p>
+            <p className="m-0 px-0.5 text-[0.8235rem] text-muted">Máy này chưa vào nhóm nào. Muốn vào nhóm của bạn bè thì nhờ chủ nhóm gửi link mời rồi mở link đó.</p>
           )}
           {acc?.google ? (
             <Link to="/tao-nhom" className="flex h-12 items-center justify-center rounded-lg border-[1.5px] border-dashed border-edge-strong font-semibold text-felt-ink no-underline">
               + Tạo nhóm mới
             </Link>
           ) : (
-            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Muốn tạo nhóm riêng thì bấm Đăng nhập ở góc trái phía trên. Vào nhóm của người khác chỉ cần mã mời.</p>
+            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Muốn tạo nhóm riêng thì bấm Đăng nhập ở góc trái phía trên. Vào nhóm của người khác chỉ cần link mời.</p>
           )}
         </Section>
 
         <InstallRow />
-        {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa chia sẻ mã mời cho máy khác được.</Empty>}
+        {!firebaseEnabled && <Empty title="Đang chạy trên máy này">Chưa cấu hình Firebase nên dữ liệu chỉ lưu trên máy này, chưa gửi link mời cho máy khác được.</Empty>}
       </main>
       <footer className="mt-auto border-t border-hairline px-5 pt-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] text-center text-[0.7647rem] text-muted">
         Bản quyền: <a href="mailto:chautp@gmail.com" className="text-muted">chautp@gmail.com</a>
