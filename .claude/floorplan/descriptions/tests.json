@@ -1,0 +1,36 @@
+{
+  "files": {
+    "rules/firestore.test.ts": {
+      "name": "Kiểm tra quyền dữ liệu",
+      "description": "Thử trên bản giả lập xem ai đọc được, ai sửa được gì; tự chạy mỗi khi có bản sửa mới gửi lên GitHub."
+    },
+    "src/lib/backup.test.ts": {
+      "name": "Kiểm tra sao lưu",
+      "description": "Kiểm tra file sao lưu đọc lại được, và khôi phục chỉ thêm cái còn thiếu, không ghi đè."
+    },
+    "src/lib/bia.test.ts": {
+      "name": "Kiểm tra cách tính lá",
+      "description": "Kiểm tra thứ tự đánh, cộng lá, tiền và công nợ qua nhiều tình huống."
+    },
+    "src/lib/dates.test.ts": {
+      "name": "Kiểm tra ngày tháng",
+      "description": "Kiểm tra thứ trong tuần và tên buổi đặt sẵn theo ngày."
+    },
+    "src/lib/install.test.ts": {
+      "name": "Kiểm tra nhận loại máy",
+      "description": "Kiểm tra app nhận đúng loại máy và trình duyệt để hướng dẫn cài."
+    },
+    "src/lib/logs.test.ts": {
+      "name": "Kiểm tra lịch sử sửa",
+      "description": "Kiểm tra nội dung lịch sử và ai được sửa ván nào."
+    },
+    "src/lib/notify.test.ts": {
+      "name": "Kiểm tra thông báo",
+      "description": "Kiểm tra mỗi thay đổi tạo đúng thông báo, gửi đúng người."
+    },
+    "src/lib/invite.test.ts": {
+      "name": "Kiểm tra mã mời",
+      "description": "Thử mã mới gõ kiểu nào cũng nhận, mã 6 số cũ vẫn dùng được và mã sai thì bị từ chối."
+    }
+  }
+}

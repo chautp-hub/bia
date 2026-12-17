@@ -1,0 +1,14 @@
+{
+  "files": {
+    "functions/src/index.ts": {
+      "name": "Gửi thông báo và nhắc nợ",
+      "description": "Báo khi buổi, luật hoặc thành viên đổi, nhắc nợ theo giờ đã chọn, và chỉ giữ 10 máy nhận mới nhất của mỗi tài khoản."
+    }
+  },
+  "routes": {
+    "CALL /guiThu": {
+      "name": "Gửi thử thông báo",
+      "description": "Gửi một thông báo thử tới mọi máy đã bật của chính người bấm. Phải có tài khoản trên máy."
+    }
+  }
+}

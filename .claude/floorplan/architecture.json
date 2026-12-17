@@ -1,0 +1,341 @@
+{
+  "$schema": "floorplan/architecture@1",
+  "project": {
+    "name": "Sổ tay Bi-a",
+    "summary": "App ghi điểm bi-a bài cho nhóm bạn, dùng ngay trên điện thoại. App tự xếp thứ tự đánh, tự cộng lá, chia tiền bàn, theo dõi công nợ và gửi thông báo cho người chơi.",
+    "entrypoints": [
+      "src/main.tsx",
+      "functions/src/index.ts"
+    ]
+  },
+  "audience": "everyone",
+  "nodes": [
+    {
+      "id": "app",
+      "label": "App trên điện thoại",
+      "kind": "ui",
+      "summary": "Mọi màn hình người chơi nhìn thấy và bấm vào: nhóm, buổi chơi, thanh toán, tài khoản và thông báo.",
+      "paths": [
+        "src/**",
+        "index.html",
+        "public/**"
+      ],
+      "exclude": [
+        "**/*.test.ts"
+      ]
+    },
+    {
+      "id": "app.start",
+      "parent": "app",
+      "label": "Trang chủ và tạo nhóm",
+      "kind": "feature",
+      "summary": "Nơi mở app đầu tiên: xem các nhóm đã vào, nhập mã mời để vào nhóm, hoặc tạo nhóm mới.",
+      "paths": [
+        "src/main.tsx",
+        "index.html",
+        "src/screens/{Home,ClubCard,CreateClub,Moi}.tsx"
+      ]
+    },
+    {
+      "id": "app.club",
+      "parent": "app",
+      "label": "Trang nhóm",
+      "kind": "feature",
+      "summary": "Các tab của một nhóm (tổng quan, buổi chơi, luật, thành viên, thống kê), trang riêng từng người và trang trả nợ gộp nhiều buổi.",
+      "paths": [
+        "src/club/**",
+        "src/screens/{ClubHome,ClubParts,MemberScreen,SettleMany,Admin}.tsx"
+      ]
+    },
+    {
+      "id": "app.session",
+      "parent": "app",
+      "label": "Buổi chơi",
+      "kind": "feature",
+      "summary": "Tạo buổi, ghi từng ván đang chơi hoặc chép từ giấy, xem kết quả và tiền, chỉnh người chơi và luật, xem lịch sử sửa.",
+      "paths": [
+        "src/session/**",
+        "src/screens/{SessionScreen,NewSession}.tsx"
+      ]
+    },
+    {
+      "id": "app.account",
+      "parent": "app",
+      "label": "Tài khoản và thông báo",
+      "kind": "feature",
+      "summary": "Đăng nhập Google, biết ai được làm gì, và bật tắt thông báo trên từng máy.",
+      "paths": [
+        "src/AccountCard.tsx",
+        "src/screens/ThongBao.tsx",
+        "src/data/{account,push}.ts",
+        "public/push-sw.js"
+      ]
+    },
+    {
+      "id": "app.shell",
+      "parent": "app",
+      "label": "Khung app và cài đặt",
+      "kind": "library",
+      "summary": "Những thứ mọi màn hình dùng chung: nút, thẻ, màu sắc, nút quay lại, màn chờ lưu, hướng dẫn cài app và tự cập nhật bản mới.",
+      "paths": [
+        "src/ui.tsx",
+        "src/index.css",
+        "src/SavingOverlay.tsx",
+        "src/InstallGuide.tsx",
+        "src/navHistory.ts",
+        "src/pwa.ts",
+        "src/lib/install.ts"
+      ]
+    },
+    {
+      "id": "rules",
+      "label": "Cách tính và quy tắc",
+      "kind": "library",
+      "summary": "Bộ não của app: tính lá, thứ tự đánh, tiền, công nợ, lịch sử sửa, và quyết định thông báo nào gửi cho ai.",
+      "paths": [
+        "src/lib/{bia,logs,dates,notify,backup,invite}.ts"
+      ]
+    },
+    {
+      "id": "store",
+      "label": "Đọc và lưu dữ liệu",
+      "kind": "data",
+      "summary": "Cửa duy nhất để app đọc và lưu nhóm, buổi chơi, thành viên; khi chưa nối Firebase thì lưu ngay trên máy.",
+      "paths": [
+        "src/data/{store,types}.ts",
+        "src/lib/firebase.ts"
+      ]
+    },
+    {
+      "id": "server",
+      "label": "Máy chủ thông báo",
+      "kind": "worker",
+      "summary": "Chạy trên đám mây: thấy buổi chơi, luật nhóm hay thành viên thay đổi thì gửi thông báo, và nhắc nợ vào các giờ mỗi người đã chọn.",
+      "paths": [
+        "functions/src/**"
+      ]
+    },
+    {
+      "id": "tests",
+      "label": "Kiểm tra tự động",
+      "kind": "test",
+      "summary": "Tự kiểm tra cách tính, thông báo, sao lưu và quyền đọc, sửa dữ liệu mỗi khi có thay đổi.",
+      "paths": [
+        "src/**/*.test.ts",
+        "rules/**"
+      ]
+    },
+    {
+      "id": "setup",
+      "label": "Đóng gói app",
+      "kind": "config",
+      "summary": "Cài đặt để đóng gói app thành bản cài được lên điện thoại.",
+      "paths": [
+        "vite.config.ts"
+      ]
+    },
+    {
+      "id": "firestore",
+      "label": "Firestore",
+      "kind": "external",
+      "summary": "Kho của Google giữ toàn bộ nhóm, buổi chơi, thành viên và địa chỉ nhận thông báo, kèm luật ai được đọc, ai được sửa."
+    },
+    {
+      "id": "google",
+      "label": "Đăng nhập Google",
+      "kind": "external",
+      "summary": "Xác nhận người dùng là ai. Ai chưa đăng nhập vẫn được cấp một tài khoản ẩn danh."
+    },
+    {
+      "id": "fcm",
+      "label": "Firebase Cloud Messaging",
+      "kind": "external",
+      "summary": "Dịch vụ miễn phí của Google chuyển thông báo tới điện thoại, máy tính đã bật nhận."
+    }
+  ],
+  "edges": [
+    {
+      "from": "src/data/store.ts",
+      "to": "firestore",
+      "kind": "data",
+      "label": "đọc, lưu nhóm và buổi chơi"
+    },
+    {
+      "from": "src/data/push.ts",
+      "to": "firestore",
+      "kind": "data",
+      "label": "lưu máy nhận và cài đặt thông báo"
+    },
+    {
+      "from": "src/data/push.ts",
+      "to": "fcm",
+      "kind": "call",
+      "label": "xin địa chỉ nhận thông báo"
+    },
+    {
+      "from": "src/data/account.ts",
+      "to": "google",
+      "kind": "call",
+      "label": "đăng nhập"
+    },
+    {
+      "from": "firestore",
+      "to": "functions/src/index.ts",
+      "kind": "event",
+      "label": "báo khi dữ liệu đổi"
+    },
+    {
+      "from": "functions/src/index.ts",
+      "to": "firestore",
+      "kind": "data",
+      "label": "đọc nợ và người nhận"
+    },
+    {
+      "from": "functions/src/index.ts",
+      "to": "fcm",
+      "kind": "call",
+      "label": "gửi thông báo"
+    },
+    {
+      "from": "fcm",
+      "to": "public/push-sw.js",
+      "kind": "event",
+      "label": "chuyển tới máy"
+    },
+    {
+      "from": "rules/firestore.test.ts",
+      "to": "firestore",
+      "kind": "call",
+      "label": "thử luật quyền trên bản giả lập"
+    }
+  ],
+  "annotations": [
+    {
+      "path": "src/lib/bia.ts",
+      "note": "Mọi phép tính lá, tiền và công nợ nằm ở đây. Sửa một chỗ là ảnh hưởng mọi màn hình, nên luôn chạy kiểm tra tự động sau khi sửa.",
+      "tags": [
+        "hotspot"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "ghi-van",
+      "title": "Ghi ván và báo cho cả nhóm",
+      "description": "Từ lúc bấm lưu trên màn chơi tới lúc điện thoại người khác rung.",
+      "steps": [
+        {
+          "node": "src/session/Van.tsx",
+          "note": "Người chơi nhập kết quả ván ở màn Chơi Live."
+        },
+        {
+          "node": "src/data/store.ts",
+          "note": "App lưu buổi chơi với kết quả mới."
+        },
+        {
+          "node": "firestore",
+          "note": "Firestore kiểm tra người này có quyền sửa không, rồi giữ lại. Máy khác đang mở buổi này thấy ngay."
+        },
+        {
+          "node": "functions/src/index.ts",
+          "note": "Máy chủ thấy buổi vừa đổi và xem có gì đáng báo, ví dụ buổi mới tạo hay vừa kết thúc. Ghi ván bình thường thì không báo."
+        },
+        {
+          "node": "src/lib/notify.ts",
+          "note": "Quy tắc chung quyết định nội dung và người nhận."
+        },
+        {
+          "node": "functions/src/index.ts",
+          "note": "Máy chủ tìm các máy đã bật thông báo của những người đó."
+        },
+        {
+          "node": "fcm",
+          "note": "Google chuyển thông báo đi."
+        },
+        {
+          "node": "public/push-sw.js",
+          "note": "Điện thoại hiện thông báo, kể cả khi app đang đóng."
+        }
+      ]
+    },
+    {
+      "id": "vao-nhom",
+      "title": "Vào nhóm bằng mã mời",
+      "steps": [
+        {
+          "node": "src/screens/Moi.tsx",
+          "note": "Người mới mở link mời, hoặc gõ mã 10 ký tự ở trang chủ. Nhóm cũ chưa tạo mã mới thì vẫn vào bằng mã 6 số."
+        },
+        {
+          "node": "src/data/store.ts",
+          "note": "App tra mã ra đúng nhóm rồi xin thêm tài khoản này vào nhóm."
+        },
+        {
+          "node": "firestore",
+          "note": "Firestore từ chối nếu mã đã đổi, mã sai, hoặc chủ nhóm đã chặn tài khoản này."
+        },
+        {
+          "node": "src/screens/ClubHome.tsx",
+          "note": "Vào được thì chuyển sang trang nhóm."
+        }
+      ]
+    },
+    {
+      "id": "nhac-no",
+      "title": "Nhắc nợ theo giờ",
+      "steps": [
+        {
+          "node": "functions/src/index.ts",
+          "note": "Đầu mỗi giờ từ 6h tới 22h, máy chủ tự chạy."
+        },
+        {
+          "node": "firestore",
+          "note": "Xem ai chọn nhận nhắc vào giờ này và các buổi còn nợ của họ."
+        },
+        {
+          "node": "functions/src/index.ts",
+          "note": "Gộp nợ ở mọi nhóm của mỗi người thành một thông báo."
+        },
+        {
+          "node": "fcm",
+          "note": "Google chuyển thông báo tới các máy đã bật của người đó."
+        }
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "node": "app",
+      "title": "App người chơi dùng",
+      "note": "Mọi thứ bạn bấm trên điện thoại nằm ở đây, chia theo từng khu."
+    },
+    {
+      "node": "app.session",
+      "title": "Trái tim: buổi chơi",
+      "note": "Ghi ván, xem lá, tính tiền. Đây là phần dùng nhiều nhất."
+    },
+    {
+      "node": "rules",
+      "title": "Bộ não tính toán",
+      "note": "Các màn hình chỉ hiển thị. Lá, tiền và nợ được tính ở đây, nên mọi nơi ra cùng một con số."
+    },
+    {
+      "node": "firestore",
+      "title": "Nơi giữ dữ liệu",
+      "note": "Dữ liệu cả nhóm nằm trên Firestore, nên máy nào mở cũng thấy giống nhau."
+    },
+    {
+      "node": "server",
+      "title": "Người gửi thông báo",
+      "note": "Phần này tự chạy trên đám mây, báo buổi mới và nhắc nợ dù không ai mở app."
+    },
+    {
+      "node": "src/session/Van.tsx",
+      "title": "Màn Chơi Live",
+      "note": "Màn ghi từng ván khi đang đánh."
+    }
+  ],
+  "ignore": [
+    ".claude/**"
+  ]
+}

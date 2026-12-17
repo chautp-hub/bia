@@ -1,0 +1,8 @@
+{
+  "files": {
+    "vite.config.ts": {
+      "name": "Cài đặt đóng gói",
+      "description": "Đặt tên, biểu tượng và màu của app khi cài lên điện thoại, và kèm phần hiện thông báo."
+    }
+  }
+}

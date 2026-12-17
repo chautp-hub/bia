@@ -1,0 +1,52 @@
+{
+  "files": {
+    "src/club/BuoiChoi.tsx": {
+      "name": "Tab Buổi chơi",
+      "description": "Liệt kê buổi đang chơi và buổi đã xong của nhóm, kèm nút thêm buổi và lối vào trang thanh toán gộp."
+    },
+    "src/club/Luat.tsx": {
+      "name": "Tab Luật nhóm",
+      "description": "Đặt luật và giá lá mặc định mà mỗi buổi mới tự lấy theo. Ai cũng xem được, chỉ chủ nhóm sửa."
+    },
+    "src/club/NguoiVaoNhom.tsx": {
+      "name": "Bạn là ai trong nhóm",
+      "description": "Hỏi người vừa vào nhóm mình là thành viên nào, và cho chủ nhóm đổi lại, xoá hoặc bỏ chặn từng tài khoản."
+    },
+    "src/club/parts.tsx": {
+      "name": "Mảnh ghép trang nhóm",
+      "description": "Những phần các tab của nhóm dùng chung: nút thêm buổi, danh sách buổi, nhãn đã thanh toán và thanh tab ở đáy."
+    },
+    "src/club/ThanhVien.tsx": {
+      "name": "Tab Thành viên",
+      "description": "Hiện thành viên nhóm. Riêng chủ nhóm thấy mã mời, đổi tên nhóm, thêm bớt người và sao lưu, khôi phục dữ liệu."
+    },
+    "src/club/ThongKe.tsx": {
+      "name": "Tab Thống kê",
+      "description": "Cộng số buổi, số ván, tiền bàn theo khoảng thời gian, kèm bảng phong độ và bảng tài chính từng người."
+    },
+    "src/club/TongQuan.tsx": {
+      "name": "Tab Tổng quan",
+      "description": "Cho thấy ngay buổi đang chơi, buổi gần nhất, ai còn nợ ai và xếp hạng tháng này."
+    },
+    "src/screens/Admin.tsx": {
+      "name": "Link quản trị cũ",
+      "description": "Ai mở link quản trị cũ thì được đưa sang tab Thành viên."
+    },
+    "src/screens/ClubHome.tsx": {
+      "name": "Trang nhóm",
+      "description": "Ghép năm tab của nhóm vào một trang, và hỏi \"bạn là ai\" nếu máy này chưa chọn."
+    },
+    "src/screens/ClubParts.tsx": {
+      "name": "Cửa vào nhóm và đầu trang",
+      "description": "Mở nhóm theo mã, báo rõ nếu mã sai hoặc bị chặn, và vẽ đầu trang xanh có nút quay lại, nút mã mời cho chủ nhóm."
+    },
+    "src/screens/MemberScreen.tsx": {
+      "name": "Trang một thành viên",
+      "description": "Xem riêng một người: số liệu, công nợ, đối đầu, kỷ lục và các buổi đã chơi."
+    },
+    "src/screens/SettleMany.tsx": {
+      "name": "Thanh toán gộp nhiều buổi",
+      "description": "Chọn nhiều buổi đã xong, cộng lá và tiền bàn của từng người rồi đánh dấu đã trả một lần."
+    }
+  }
+}

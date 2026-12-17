@@ -1,0 +1,28 @@
+{
+  "files": {
+    "src/lib/backup.ts": {
+      "name": "Sao lưu và khôi phục",
+      "description": "Gói cả nhóm thành một file và đọc lại. Khôi phục chỉ thêm buổi, thành viên còn thiếu, không ghi đè."
+    },
+    "src/lib/bia.ts": {
+      "name": "Tính lá, tiền, công nợ",
+      "description": "Nơi duy nhất tính thứ tự đánh, lá thắng thua, móm, chấp, tiền bàn, công nợ và thống kê."
+    },
+    "src/lib/dates.ts": {
+      "name": "Ngày và tên buổi",
+      "description": "Viết ngày theo kiểu Việt Nam và đặt sẵn tên buổi theo ngày, thứ."
+    },
+    "src/lib/logs.ts": {
+      "name": "Nội dung lịch sử sửa",
+      "description": "Viết từng dòng lịch sử (ai sửa, trước và sau) và cho biết ai được sửa ván nào."
+    },
+    "src/lib/notify.ts": {
+      "name": "Quy tắc thông báo",
+      "description": "Quyết định khi nào báo, báo gì và báo cho ai, gồm cả nhắc nợ; nhận ra buổi có quá nhiều người để tránh nghẽn máy chủ."
+    },
+    "src/lib/invite.ts": {
+      "name": "Mã mời vào nhóm",
+      "description": "Tạo mã mời ngẫu nhiên 10 ký tự dễ đọc, và nhận ra mã người dùng gõ là kiểu mới hay mã 6 số cũ."
+    }
+  }
+}
