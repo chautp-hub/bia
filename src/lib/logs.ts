@@ -1,5 +1,5 @@
 import type { EditLog, Game, Group, PaperTable, Player, Result, Rules, Session } from '../data/types'
-import { clearsTable, deleteGame, dropPaperTable, editGame, GameChanged, gameRules, paperTables, putPaperTable, scoreGame, victimOf, winnerOf } from './bia'
+import { clearsTable, deleteGame, dropPaperTable, editGame, GameChanged, gameRules, paperTables, putPaperTable, scoreGame, sortedJson, victimOf, winnerOf } from './bia'
 
 /** Mỗi buổi giữ tối đa bao nhiêu dòng log (khớp luật bảo mật). Đầy rồi thì vẫn sửa được nhưng không ghi thêm. */
 export const MAX_LOGS = 500
@@ -106,7 +106,7 @@ export function editGameLogged(s: Session, groupId: string, i: number, res: Reco
 export function deleteGameLogged(s: Session, groupId: string, i: number, key: string, ed: Editor, at: number): Session {
   const g = s.groups.find((x) => x.id === groupId)
   const old = g?.games[i]
-  if (!g || !old?.res || JSON.stringify(old) !== key) return s
+  if (!g || !old?.res || sortedJson(old) !== sortedJson(JSON.parse(key))) return s
   const ng = deleteGame(g, i)
   if (ng === g) return s
   const next = { ...s, groups: s.groups.map((x) => (x.id === groupId ? ng : x)) }

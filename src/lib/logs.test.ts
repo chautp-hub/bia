@@ -79,7 +79,13 @@ describe('xoá ván có ghi log', () => {
   })
   it('ván đã bị máy khác đổi thì không xoá, không ghi log', () => {
     const s = session()
-    expect(deleteGameLogged(s, 'g', 0, 'khác', ED, AT)).toBe(s)
+    expect(deleteGameLogged(s, 'g', 0, JSON.stringify(s.groups[0].games[1]), ED, AT)).toBe(s)
+  })
+  it('máy chủ trả ván với thứ tự trường khác lúc bấm xoá: vẫn xoá được', () => {
+    const s = session()
+    const g0 = s.groups[0].games[0]
+    const key = JSON.stringify(Object.fromEntries(Object.entries(g0).reverse()))
+    expect(deleteGameLogged(s, 'g', 0, key, { ...ED, boss: true }, AT).groups[0].games).toHaveLength(3)
   })
 })
 
