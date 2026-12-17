@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+/* Không quét skill và bản đồ của Claude, kẻo CSS thừa lọt vào app. */
+@source not "../.claude";
+@source not "../CLAUDE.md";
 
 /*
  * Bộ "Bàn bi-a": cùng khung kích thước, bo góc, cỡ chữ với Cung đường, đổi màu và biểu tượng sang bi-a, bài lá.
