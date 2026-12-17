@@ -1,0 +1,24 @@
+{
+  "files": {
+    "public/push-sw.js": {
+      "name": "Hiện thông báo trên máy",
+      "description": "Hiện thông báo kể cả khi app đang đóng; bấm vào thì mở đúng trang liên quan."
+    },
+    "src/AccountCard.tsx": {
+      "name": "Nút đăng nhập",
+      "description": "Nút đăng nhập Google và góc tài khoản ở trang chủ, có email và nút đăng xuất."
+    },
+    "src/data/account.ts": {
+      "name": "Đăng nhập và quyền",
+      "description": "Giữ tài khoản trên máy này và cho biết người đó được tạo buổi, sửa buổi hay làm chủ nhóm không."
+    },
+    "src/data/push.ts": {
+      "name": "Bật tắt thông báo",
+      "description": "Xin phép điện thoại, ghi máy này vào danh sách nhận, lưu loại thông báo và giờ nhắc nợ muốn nhận."
+    },
+    "src/screens/ThongBao.tsx": {
+      "name": "Trang Thông báo",
+      "description": "Bật hoặc tắt thông báo trên máy này, gửi thử, chọn loại thông báo và giờ nhắc nợ."
+    }
+  }
+}

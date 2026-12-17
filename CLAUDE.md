@@ -32,3 +32,14 @@ Trên máy Windows này: git ở `C:\Program Files\Git\cmd\git.exe`, gh ở `C:\
 4. **Làm theo mục tiêu kiểm chứng được.** Đặt tiêu chí hoàn thành trước rồi làm đến khi đạt. Sửa lỗi thì viết test tái hiện lỗi trước nếu viết được. Việc nhiều bước thì nêu kế hoạch ngắn, mỗi bước kèm cách kiểm tra.
 
 Tóm lược từ [andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) (giấy phép MIT).
+
+## Bản đồ code (Floorplan)
+
+Phần gốc của bản đồ nằm ở `.claude/floorplan/` (cấu trúc và mô tả từng file), skill nằm ở `.claude/skills/floorplan/` (chép nguyên từ nguồn, không sửa tay), để session trên cloud cũng dùng được. Thư mục `floorplan/` là bản dựng ra, không đưa lên git.
+
+Khi cần biết "cái này nằm ở đâu", "sửa chỗ này ảnh hưởng gì", tra bản đồ trước rồi đọc code để xác nhận (bản đồ có thể cũ hơn code).
+
+- Chưa có thư mục `floorplan/` thì dựng một lần:
+  `mkdir -p floorplan && cp -r .claude/floorplan/. floorplan/ && node .claude/skills/floorplan/scripts/build.mjs .`
+- Tra: `node floorplan/query.mjs find "<từ khoá>"`, `show <đường dẫn file>`, `path <từ> <đến>`, `overview`.
+- Cập nhật khi chủ repo yêu cầu: chạy `/floorplan`, rồi chép `floorplan/architecture.json` và `floorplan/descriptions/` về lại `.claude/floorplan/` và mở PR như mọi thay đổi khác. Giữ `.claude/**` trong `ignore` của `architecture.json`.

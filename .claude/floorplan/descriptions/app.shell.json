@@ -1,0 +1,32 @@
+{
+  "files": {
+    "src/index.css": {
+      "name": "Màu sắc và kiểu chữ",
+      "description": "Đặt màu nỉ, cỡ chữ và kiểu nút cho toàn app."
+    },
+    "src/InstallGuide.tsx": {
+      "name": "Hướng dẫn cài app",
+      "description": "Mời cài app lên màn hình chính và chỉ từng bước theo loại máy, trình duyệt."
+    },
+    "src/lib/install.ts": {
+      "name": "Nhận biết loại máy",
+      "description": "Nhận ra máy và trình duyệt đang dùng, kể cả khi mở trong Zalo hay Messenger, để chỉ đúng cách cài."
+    },
+    "src/navHistory.ts": {
+      "name": "Nhớ màn trước đó",
+      "description": "Nhớ các màn vừa mở để nút quay lại về đúng chỗ, đúng tên."
+    },
+    "src/pwa.ts": {
+      "name": "Tự cập nhật bản mới",
+      "description": "Tìm bản mới khi mở hoặc quay lại app. Đang dùng dở thì chờ lúc rời app mới đổi, để không mất chữ đang gõ."
+    },
+    "src/SavingOverlay.tsx": {
+      "name": "Màn chờ lưu",
+      "description": "Chặn mọi lần bấm trong lúc đang lưu, để không lưu trùng."
+    },
+    "src/ui.tsx": {
+      "name": "Nút, thẻ và viên bi",
+      "description": "Những mảnh giao diện mọi màn hình dùng chung: viên bi tên người, thẻ, ô số, lá bài, thanh nút lưu."
+    }
+  }
+}

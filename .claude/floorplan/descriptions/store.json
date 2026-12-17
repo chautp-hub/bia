@@ -1,0 +1,16 @@
+{
+  "files": {
+    "src/data/store.ts": {
+      "name": "Đọc và lưu nhóm, buổi",
+      "description": "Đọc, lưu nhóm, thành viên, buổi chơi và mã mời, tự cập nhật khi máy khác sửa. Chưa nối Firebase thì lưu trên máy này."
+    },
+    "src/data/types.ts": {
+      "name": "Mẫu dữ liệu",
+      "description": "Quy định một nhóm, một buổi, một ván, một thành viên gồm những thông tin gì."
+    },
+    "src/lib/firebase.ts": {
+      "name": "Kết nối Firebase",
+      "description": "Nối app với Firebase. Thiếu cài đặt thì app chạy thử chỉ trên máy này."
+    }
+  }
+}

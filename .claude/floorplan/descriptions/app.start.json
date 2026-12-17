@@ -1,0 +1,28 @@
+{
+  "files": {
+    "index.html": {
+      "name": "Trang khởi động",
+      "description": "Trang trống mà trình duyệt mở đầu tiên, rồi nạp app vào."
+    },
+    "src/main.tsx": {
+      "name": "Bản đồ các màn hình",
+      "description": "Khởi động app và quyết định mỗi đường dẫn mở màn hình nào."
+    },
+    "src/screens/ClubCard.tsx": {
+      "name": "Thẻ nhóm ở trang chủ",
+      "description": "Tóm tắt một nhóm: thành viên, buổi gần nhất, còn buổi nào chưa thanh toán. Mã nhóm chỉ hiện với chủ nhóm."
+    },
+    "src/screens/CreateClub.tsx": {
+      "name": "Tạo nhóm mới",
+      "description": "Đặt tên và thành viên cho nhóm mới. Phải đăng nhập Google, và người tạo thành chủ nhóm."
+    },
+    "src/screens/Home.tsx": {
+      "name": "Trang chủ",
+      "description": "Hiện các nhóm đã vào trên máy này, ô nhập mã mời và lối tạo nhóm mới."
+    },
+    "src/screens/Moi.tsx": {
+      "name": "Trang mở link mời",
+      "description": "Cho máy này vào nhóm bằng mã mời rồi mở trang nhóm; mã không dùng được thì báo nhờ chủ nhóm gửi lại."
+    }
+  }
+}

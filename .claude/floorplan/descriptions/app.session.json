@@ -1,0 +1,52 @@
+{
+  "files": {
+    "src/screens/NewSession.tsx": {
+      "name": "Thêm buổi chơi",
+      "description": "Tạo buổi mới: chọn ngày, người chơi, luật và chấp. Phải đăng nhập Google mới tạo được."
+    },
+    "src/screens/SessionScreen.tsx": {
+      "name": "Trang buổi chơi",
+      "description": "Ghép các tab của một buổi: Chơi Live, Ghi giấy, Kết quả, Người & luật và Logs."
+    },
+    "src/session/BangLa.tsx": {
+      "name": "Tab Kết quả",
+      "description": "Cho biết mỗi người phải trả hay được nhận bao nhiêu lá và tiền bàn, kèm nút đánh dấu đã trả."
+    },
+    "src/session/Chap.tsx": {
+      "name": "Luật chấp",
+      "description": "Đặt ai chấp ai mấy lỗ 10. Mỗi cặp người chỉ chấp một chiều."
+    },
+    "src/session/Exempt.tsx": {
+      "name": "Ngoại lệ từng người",
+      "description": "Cho riêng một người không bị nhân khi móm hoặc khi có người dọn bàn."
+    },
+    "src/session/GameList.tsx": {
+      "name": "Các ván đã lưu",
+      "description": "Liệt kê ván đã ghi, mới nhất trên cùng. Người thường chỉ sửa được ván gần nhất, chủ nhóm sửa và xoá được mọi ván."
+    },
+    "src/session/Giay.tsx": {
+      "name": "Tab Ghi giấy",
+      "description": "Nhập số lá cuối của những bảng chơi bằng giấy, rồi cộng chung vào kết quả của buổi."
+    },
+    "src/session/LiveTotal.tsx": {
+      "name": "Tổng hợp chơi live",
+      "description": "Cộng lá các ván ghi trực tiếp của từng người, chưa tính bảng giấy và tiền bàn."
+    },
+    "src/session/Logs.tsx": {
+      "name": "Tab Logs",
+      "description": "Cho cả nhóm xem ai đã sửa hoặc xoá kết quả nào, lúc mấy giờ. Không ai xoá được lịch sử này."
+    },
+    "src/session/Nhom.tsx": {
+      "name": "Tab Người & luật",
+      "description": "Thêm người hoặc cho nghỉ giữa buổi, xem và sửa luật, kết thúc hay mở lại buổi."
+    },
+    "src/session/RulesForm.tsx": {
+      "name": "Bảng đặt luật",
+      "description": "Chỗ điền số lá chia, giá mỗi lá, móm đánh trước hay cuối, móm và dọn bàn nhân mấy. Luật khoá khi đã lưu ván đầu, trừ giá lá."
+    },
+    "src/session/Van.tsx": {
+      "name": "Tab Chơi Live",
+      "description": "Nhập kết quả ván đang đánh rồi lưu, và cho thấy thứ tự đánh ván kế tiếp."
+    }
+  }
+}
