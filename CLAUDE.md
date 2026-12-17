@@ -40,6 +40,6 @@ Phần gốc của bản đồ nằm ở `.claude/floorplan/` (cấu trúc và m
 Khi cần biết "cái này nằm ở đâu", "sửa chỗ này ảnh hưởng gì", tra bản đồ trước rồi đọc code để xác nhận (bản đồ có thể cũ hơn code).
 
 - Chưa có thư mục `floorplan/` thì dựng một lần:
-  `mkdir -p floorplan && cp -r .claude/floorplan/. floorplan/ && node .claude/skills/floorplan/scripts/build.mjs .`
+  `mkdir -p floorplan && cp -r .claude/floorplan/. floorplan/ && node .claude/skills/floorplan/scripts/scan.mjs . && node .claude/skills/floorplan/scripts/build.mjs .`
 - Tra: `node floorplan/query.mjs find "<từ khoá>"`, `show <đường dẫn file>`, `path <từ> <đến>`, `overview`.
 - Cập nhật khi chủ repo yêu cầu: chạy `/floorplan`, rồi chép `floorplan/architecture.json` và `floorplan/descriptions/` về lại `.claude/floorplan/` và mở PR như mọi thay đổi khác. Giữ `.claude/**` trong `ignore` của `architecture.json`.
