@@ -250,6 +250,11 @@ describe('sửa ván đã lưu', () => {
     expect(() => editGame(g, 0, { t: R(1), h: R(0), m: R(4) }, RULES, before)).toThrow(GameChanged)
     expect(() => editGame(g, 1, { t: R(1), h: R(0), m: R(4) }, RULES)).toThrow(GameChanged)
   })
+  it('máy chủ trả kết quả với thứ tự trường khác lúc mở form: vẫn là ván cũ, sửa được', () => {
+    const g = finishGame(three(), { t: R(0), h: R(2), m: R(4) }, RULES)
+    const before = JSON.stringify({ m: { r: 0, n: 4, m: false, c: 0 }, h: { c: 0, m: false, n: 2, r: 0 }, t: { n: 0, r: 0, c: 0, m: false } })
+    expect(editGame(g, 0, { t: R(3), h: R(0), m: R(1) }, RULES, before).games[0].res).toEqual({ t: R(3), h: R(0), m: R(1) })
+  })
 })
 
 describe('sửa luật giữa buổi', () => {

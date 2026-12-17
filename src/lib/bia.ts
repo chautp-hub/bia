@@ -298,6 +298,10 @@ export function deleteGame(group: Group, i: number): Group {
 /** Ván vừa bị máy khác sửa hoặc xoá trong lúc đang sửa. */
 export class GameChanged extends Error {}
 
+/** JSON với khoá xếp theo vần: Firestore không giữ thứ tự trường, so hai bản dữ liệu thì so bằng cái này. */
+export const sortedJson = (x: unknown): string =>
+  JSON.stringify(x, (_, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v))
+
 /** Thứ tự tự xếp sau ván `prev`, chỉ giữ người đang có trong `cur`; người mới vào sau đứng cuối như cũ. */
 function autoOrder(prev: Group['games'][number], res: Record<string, Result>, rules: Rules, cur: string[]) {
   const next = nextOrder(prev.order, res, rules).filter((id) => cur.includes(id))
@@ -313,7 +317,7 @@ function autoOrder(prev: Group['games'][number], res: Record<string, Result>, ru
 export function editGame(group: Group, i: number, res: Record<string, Result>, rules: Rules, before?: string): Group {
   const old = group.games[i]
   if (!old?.res || i >= group.games.length - 1) throw new GameChanged(`Ván ${i + 1} không còn để sửa.`)
-  if (before !== undefined && JSON.stringify(old.res) !== before) throw new GameChanged(`Ván ${i + 1} vừa được sửa hoặc xoá ở máy khác. Mở lại để xem kết quả mới.`)
+  if (before !== undefined && sortedJson(old.res) !== sortedJson(JSON.parse(before))) throw new GameChanged(`Ván ${i + 1} vừa được sửa hoặc xoá ở máy khác. Mở lại để xem kết quả mới.`)
   const r = old.rules ?? rules
   const games = group.games.slice()
   games[i] = { ...old, res, rules: r }
