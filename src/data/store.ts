@@ -8,10 +8,13 @@ import { newInviteKey } from '../lib/invite'
 import { markChosen } from './push'
 import type { Club, EditLog, Group, Join, Player, Session } from './types'
 
-/** Tài khoản Google đang dùng, để ghi vào buổi là người tạo. Chưa đăng nhập hoặc không có email thì không ghi. */
-function me(): Session['creator'] {
+/**
+ * Tài khoản Google đang dùng, để ghi vào buổi là người tạo. Chưa đăng nhập hoặc không có email thì không ghi.
+ * `who`: tên của máy này trong nhóm ("Tôi là ai"), có thì hiện tên đó thay cho tên Google.
+ */
+function me(who?: string): Session['creator'] {
   const a = currentAccount()
-  return a?.google && a.email ? { name: a.name, email: a.email } : undefined
+  return a?.google && a.email ? { name: who || a.name, email: a.email } : undefined
 }
 
 /** Buổi cũ chưa ghi người tạo: người tạo mở / sửa buổi thì điền luôn. */
@@ -43,7 +46,8 @@ export interface Backend {
   mutateClub(code: string, fn: (c: Club) => Club): Promise<void>
   watchSessions(code: string, cb: (s: Session[], err?: string) => void): () => void
   watchSession(code: string, id: string, cb: (s: Session | null, err?: string) => void): () => void
-  createSession(code: string, s: NewSession): Promise<string>
+  /** `who`: tên người tạo trong nhóm ("Tôi là ai"), nếu đã chọn. */
+  createSession(code: string, s: NewSession, who?: string): Promise<string>
   mutateSession(code: string, id: string, fn: (s: Session) => Session): Promise<void>
   deleteSession(code: string, id: string): Promise<void>
   /** Khôi phục một buổi từ file sao lưu, giữ mã buổi. Người khôi phục thành người tạo buổi (luật chỉ cho tạo buổi của mình). */
@@ -307,10 +311,10 @@ const firebaseBackend: Backend = {
       ),
     )
   },
-  async createSession(code, s) {
+  async createSession(code, s, who) {
     const uid = await firebaseUid()
     const id = newId()
-    const creator = me()
+    const creator = me(who)
     await setDoc(sessionRef(code, id), { ...s, who: whoOf(s), club: code, createdBy: uid, ...(creator ? { creator } : {}), updatedAt: Date.now() })
     return id
   },
@@ -470,10 +474,10 @@ const localBackend: Backend = {
   },
   watchSessions: (code, cb) => listen(() => cb(Object.values(read().sessions).filter((s) => s.club === code))),
   watchSession: (code, id, cb) => listen(() => cb(read().sessions[`${code}/${id}`] ?? null)),
-  async createSession(code, s) {
+  async createSession(code, s, who) {
     const d = read()
     const id = newId()
-    const creator = me()
+    const creator = me(who)
     d.sessions[`${code}/${id}`] = { ...s, who: whoOf(s), id, club: code, createdBy: 'local', ...(creator ? { creator } : {}), updatedAt: Date.now() }
     write(d)
     return id
@@ -544,7 +548,7 @@ export const backend: Backend = {
   mutateClub: (code, fn) => track(() => raw.mutateClub(code, fn)),
   watchSessions: (code, cb) => raw.watchSessions(code, cb),
   watchSession: (code, id, cb) => raw.watchSession(code, id, cb),
-  createSession: (code, s) => track(() => raw.createSession(code, s)),
+  createSession: (code, s, who) => track(() => raw.createSession(code, s, who)),
   mutateSession: (code, id, fn) => track(() => raw.mutateSession(code, id, fn)),
   deleteSession: (code, id) => track(() => raw.deleteSession(code, id)),
   restoreSession: (code, s) => track(() => raw.restoreSession(code, s)),

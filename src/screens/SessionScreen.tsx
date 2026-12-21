@@ -2,13 +2,13 @@ import { Link, NavLink, useParams } from 'react-router'
 import { useSession } from '../data/store'
 import type { Club } from '../data/types'
 import { describeRules } from '../lib/bia'
-import { viDate } from '../lib/dates'
+import { titleHasDate, viDate } from '../lib/dates'
 import { BangLa } from '../session/BangLa'
 import { Giay } from '../session/Giay'
 import { Logs } from '../session/Logs'
 import { Nhom } from '../session/Nhom'
 import { Van } from '../session/Van'
-import { Empty } from '../ui'
+import { Empty, Loading } from '../ui'
 import { clubBack, ClubLoader, FeltHeader } from './ClubParts'
 
 const TABS = [
@@ -24,7 +24,7 @@ function Body({ club, invite }: { club: Club; invite: string | null }) {
   const { sid = '', tab = '' } = useParams()
   const { session, loading, error } = useSession(club.id, sid, true)
 
-  if (loading) return null
+  if (loading) return <Loading />
   if (!session)
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-5">
@@ -45,7 +45,7 @@ function Body({ club, invite }: { club: Club; invite: string | null }) {
         back={{ to: clubBack(club.id), label: club.name }}
         code={invite ?? undefined}
         title={session.title}
-        sub={[session.title.includes(viDate(session.date)) ? '' : viDate(session.date), session.place, describeRules(session.rules), session.ended ? 'đã chơi xong' : ''].filter(Boolean).join(' · ')}
+        sub={[titleHasDate(session.title, session.date) ? '' : viDate(session.date), session.place, describeRules(session.rules), session.ended ? 'đã chơi xong' : ''].filter(Boolean).join(' · ')}
       />
 
       <main className="flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-24">

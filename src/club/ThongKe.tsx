@@ -29,7 +29,7 @@ function PeopleTable({ rows, cols, name, sum }: { rows: [string, PersonStat][]; 
       {rows.map(([id, p]) => (
         <div key={id} className="flex items-center gap-1.5 border-b border-hairline px-3 py-2 last:border-b-0">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[0.9412rem] font-medium">{name(id).name}</span>
+            <span className="text-[0.9412rem] leading-snug font-medium">{name(id).name}</span>
             <span className="text-[0.7059rem] text-muted">{p.games} ván</span>
           </span>
           {cols.map((c) => {

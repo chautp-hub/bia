@@ -131,27 +131,27 @@ export function Van({ s, g, club }: { s: Session; g: Group; club: Club }) {
                   </Chip>
                 </div>
                 {chapText(id) && <p className="-mt-1 mb-2.5 ml-[1.625rem] text-[0.7647rem] font-medium text-amber-ink">{chapText(id)}</p>}
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2 flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
                     Số lá còn
                     {r.m ? (
                       // Móm: bắt đầu từ số lá chia, chỉ bấm tăng thêm (không giảm dưới số lá chia).
-                      <Stepper compact label={`số lá còn của ${name(id)}`} value={r.n} min={rules.cards} max={MAX_MOM_CARDS} onChange={(n) => set(id, setCards(r, n, rules))} />
+                      <Stepper label={`số lá còn của ${name(id)}`} value={r.n} min={rules.cards} max={MAX_MOM_CARDS} onChange={(n) => set(id, setCards(r, n, rules))} />
                     ) : (
-                      <Stepper compact typed label={`số lá còn của ${name(id)}`} value={r.n} max={MAX_MOM_CARDS} onChange={(n) => set(id, setCards(r, n, rules))} />
+                      <Stepper typed label={`số lá còn của ${name(id)}`} value={r.n} max={MAX_MOM_CARDS} onChange={(n) => set(id, setCards(r, n, rules))} />
                     )}
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
                     Lỗ 10 chung
                     {/* Móm thì không có lỗ 10: khoá hai ô lỗ 10 (đã tự về 0). */}
                     <fieldset disabled={r.m} className="m-0 min-w-0 border-0 p-0 disabled:opacity-40">
-                      <Stepper compact label={`lỗ 10 chung của ${name(id)}`} value={r.c} onChange={(c) => set(id, { ...r, c: c ?? 0 })} />
+                      <Stepper label={`lỗ 10 chung của ${name(id)}`} value={r.c} onChange={(c) => set(id, { ...r, c: c ?? 0 })} />
                     </fieldset>
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 text-[0.7647rem] font-medium text-muted">
                     Lỗ 10 riêng
                     <fieldset disabled={r.m} className="m-0 min-w-0 border-0 p-0 disabled:opacity-40">
-                      <Stepper compact label={`lỗ 10 riêng của ${name(id)}`} value={r.r} onChange={(x) => set(id, { ...r, r: x ?? 0 })} />
+                      <Stepper label={`lỗ 10 riêng của ${name(id)}`} value={r.r} onChange={(x) => set(id, { ...r, r: x ?? 0 })} />
                     </fieldset>
                   </div>
                 </div>
@@ -290,10 +290,10 @@ export function Van({ s, g, club }: { s: Session; g: Group; club: Club }) {
             </span>
             {own && (
             <span className="flex gap-1">
-              <button aria-label={`Đưa ${name(id)} lên`} disabled={i === 0} onClick={() => run((x) => swap(x, i, i - 1))} className="size-9 rounded-md border border-edge-strong bg-card text-[0.75rem] disabled:opacity-35">
+              <button aria-label={`Đưa ${name(id)} lên`} disabled={i === 0} onClick={() => run((x) => swap(x, i, i - 1))} className="size-11 rounded-md border border-edge-strong bg-card text-[0.8235rem] disabled:opacity-35">
                 ▲
               </button>
-              <button aria-label={`Đưa ${name(id)} xuống`} disabled={i === game.order.length - 1} onClick={() => run((x) => swap(x, i, i + 1))} className="size-9 rounded-md border border-edge-strong bg-card text-[0.75rem] disabled:opacity-35">
+              <button aria-label={`Đưa ${name(id)} xuống`} disabled={i === game.order.length - 1} onClick={() => run((x) => swap(x, i, i + 1))} className="size-11 rounded-md border border-edge-strong bg-card text-[0.8235rem] disabled:opacity-35">
                 ▼
               </button>
             </span>

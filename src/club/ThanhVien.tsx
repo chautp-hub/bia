@@ -135,7 +135,7 @@ function InviteSection({ club, invite }: { club: Club; invite: string | null }) 
     <Section title="Mời vào nhóm" right="chỉ chủ nhóm">
       <Card className="flex flex-col gap-3 p-4 text-[0.8235rem] text-muted">
         <span>
-          Bấm nút <b className="text-ink">Mã mời {invite ? inviteText(invite) : '…'}</b> ở trên để chép link rồi gửi cho người cần vào. Ai có link là vào được nhóm.
+          Bấm nút <b className="text-ink">Chép link mời</b> ở trên rồi gửi link cho người cần vào. Ai có link là vào được nhóm. Mã mời hiện tại: <b className="text-ink">{invite ? inviteText(invite) : '…'}</b>.
         </span>
         {!club.locked && <span className="text-amber-ink">Mã 6 số dễ bị người lạ đoán trúng. Nên tạo mã mời mới, dài hơn.</span>}
         {confirm ? (

@@ -4,9 +4,9 @@ import { useAccount } from '../data/account'
 import { canPlay, updateSession, useMyMember, useSessions } from '../data/store'
 import type { Club, Session } from '../data/types'
 import { accountantMoves, combinePay, formatMoney, payStatus, setPaid } from '../lib/bia'
-import { viDate } from '../lib/dates'
+import { titleHasDate, viDate } from '../lib/dates'
 import { Owes, PaidButton, payVerb, PersonSelect } from '../session/BangLa'
-import { Avatar, Card, Empty, Row, Section } from '../ui'
+import { Avatar, Card, Empty, Loading, Row, Section } from '../ui'
 import { clubBack, ClubLoader, FeltHeader } from './ClubParts'
 
 /**
@@ -27,7 +27,7 @@ function Body({ club }: { club: Club }) {
   const [accountant, setAccountant] = useState<string | null>(null)
   const me = useAccount()
   const member = useMyMember(club.id)
-  if (loading) return null
+  if (loading) return <Loading />
   const chosen = picked ?? new Set(ended.filter((s) => !payStatus(s).done).map((s) => s.id))
   const selected = ended.filter((s) => chosen.has(s.id))
   const toggle = (id: string) => {
@@ -91,7 +91,7 @@ function Body({ club }: { club: Club }) {
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-[0.9412rem] font-semibold">{s.title}</span>
                         <span className="text-[0.7941rem] text-muted">
-                          {[s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.fee?.amount ? `tiền bàn ${formatMoney(s.fee.amount)}` : ''].filter(Boolean).join(' · ') || ' '}
+                          {[titleHasDate(s.title, s.date) ? '' : viDate(s.date), s.fee?.amount ? `tiền bàn ${formatMoney(s.fee.amount)}` : ''].filter(Boolean).join(' · ') || ' '}
                         </span>
                       </span>
                       <span className={`shrink-0 text-[0.7647rem] font-semibold ${p.done ? 'text-go' : 'text-amber-ink'}`}>{p.done ? '✓ đã xong' : `còn ${p.open.length} người`}</span>

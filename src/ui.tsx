@@ -93,6 +93,15 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
   )
 }
 
+/** Đang tải dữ liệu (mạng chậm): hiện chữ thay cho màn hình trống. */
+export function Loading() {
+  return (
+    <main role="status" className="mx-auto flex min-h-dvh max-w-md items-center justify-center px-5 text-[0.8824rem] text-muted">
+      Đang tải…
+    </main>
+  )
+}
+
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-1 border-l-4 border-chalk bg-card px-5 py-4">
