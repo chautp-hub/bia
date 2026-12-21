@@ -43,3 +43,12 @@ Khi cần biết "cái này nằm ở đâu", "sửa chỗ này ảnh hưởng g
   `mkdir -p floorplan && cp -r .claude/floorplan/. floorplan/ && node .claude/skills/floorplan/scripts/scan.mjs . && node .claude/skills/floorplan/scripts/build.mjs .`
 - Tra: `node floorplan/query.mjs find "<từ khoá>"`, `show <đường dẫn file>`, `path <từ> <đến>`, `overview`.
 - Cập nhật khi chủ repo yêu cầu: chạy `/floorplan`, rồi chép `floorplan/architecture.json` và `floorplan/descriptions/` về lại `.claude/floorplan/` và mở PR như mọi thay đổi khác. Giữ `.claude/**` trong `ignore` của `architecture.json`.
+
+
+## Bộ skill Replica (dựng app theo app mẫu)
+
+`.claude/skills/replica-*` là 11 skill của [replica-skill](https://github.com/Jakeschincariol/replica-skill) (MIT, commit 77c9436). Chỉ chép tính năng và luồng dùng của app mẫu, không chép code, logo, chữ hay nội dung của họ. Chạy theo thứ tự, mỗi bước đọc kết quả bước trước trong thư mục `replica/`:
+
+`/replica-recon` → `/replica-architect` → `/replica-design` → `/replica-build` → `/replica-backend` → `/replica-test` → `/replica-diff` → `/replica-entrepreneur` → `/replica-brand` → `/replica-launch` → `/replica-deploy`
+
+Repo này đã có quy trình riêng (PR, deploy khi merge), nên `/replica-deploy` và mọi bước đổi database, đăng nhập hay thanh toán đều phải hỏi chủ app trước.
