@@ -4,7 +4,7 @@ import { monthStart, personOf } from '../club/parts'
 import { useSessions } from '../data/store'
 import { today, viDate } from '../lib/dates'
 import { clubStats, formatMoney, memberDebt, memberDetail, type MemberSession } from '../lib/bia'
-import { Avatar, Card, Empty, Row, Section, Segmented } from '../ui'
+import { Avatar, Card, Empty, Loading, Row, Section, Segmented } from '../ui'
 import { ClubLoader, FeltHeader, type ClubCtx } from './ClubParts'
 
 type Range = 'month' | '3m' | 'year' | 'all'
@@ -56,7 +56,7 @@ function Body({ club }: ClubCtx) {
   const name = personOf(club, sessions)
   const me = name(mid)
   const back = { to: `/g/${club.id}/thanh-vien`, label: 'Thành viên' }
-  if (loading) return null
+  if (loading) return <Loading />
 
   const since = range === 'month' ? monthStart() : range === '3m' ? monthStart(2) : range === 'year' ? `${new Date().getFullYear()}-01-01` : ''
   const st = clubStats(sessions, since)

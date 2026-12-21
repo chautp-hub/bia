@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { GoogleButton } from '../AccountCard'
 import { canCreateSession, useAccount } from '../data/account'
-import { backend } from '../data/store'
+import { backend, useMyMember } from '../data/store'
 import type { Chap, Club, Exempt, Rules } from '../data/types'
 import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup, pruneChap } from '../lib/bia'
 import { defaultSessionTitle, today } from '../lib/dates'
@@ -31,6 +31,7 @@ function Body({ club }: { club: Club }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const acc = useAccount()
+  const myMember = useMyMember(club.id)
 
   const toggle = (id: string) => {
     const next = picked.includes(id) ? picked.filter((x) => x !== id) : picked.length >= MAX_PLAYERS ? picked : [...picked, id]
@@ -55,7 +56,7 @@ function Body({ club }: { club: Club }) {
       const players = picked.map((id) => club.members.find((m) => m.id === id)!).filter(Boolean)
       const id = await backend.createSession(club.id, {
         date,
-        // Để trống thì tự đặt tên theo ngày của buổi: "Buổi ngày 11/12/2026 - thứ Sáu".
+        // Để trống thì tự đặt tên theo ngày của buổi: "Thứ Sáu 11/12".
         title: title.trim() || defaultSessionTitle(date),
         place: place.trim(),
         rules: { ...rules, ...(Object.keys(ex).length ? { exempt: ex } : {}), ...(chap.length ? { chap: pruneChap(chap, picked) } : {}) },
@@ -63,7 +64,7 @@ function Body({ club }: { club: Club }) {
         ...(club.defaults?.split || club.defaults?.mode ? { fee: { amount: 0, payer: null, split: club.defaults.split ?? 'equal', mode: club.defaults.mode ?? 'cash' } } : {}),
         groups: [newGroup('A', 'Bàn', players)],
         ended: false,
-      })
+      }, club.members.find((m) => m.id === myMember)?.name)
       nav(`/g/${club.id}/b/${id}`, { replace: true })
     } catch (x) {
       setErr((x as Error).message)

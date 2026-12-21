@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import type { Club, Player, Session } from '../data/types'
 import { clubStats, formatMoney, openBalances, payStatus, playBalance, type OpenBalance } from '../lib/bia'
-import { today, viDate } from '../lib/dates'
+import { titleHasDate, today, viDate } from '../lib/dates'
 import { Avatar, Balance, Card, Empty, Row, Section } from '../ui'
 import { AddSessionButton, Balls, monthStart, PayBadge, personOf, played, Stat, useCreator } from './parts'
 
@@ -9,10 +9,16 @@ type Who = (id: string) => Pick<Player, 'name' | 'color'>
 
 const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`.replace('-', '−'))
 
-/** Dòng "Tạo bởi …" (tên · gmail). Buổi cũ không rõ người tạo thì không hiện. */
+/**
+ * Dòng "Tạo bởi …": tên người tạo, không hiện gmail cho cả nhóm thấy. Tên chỉ là gmail (Google không có tên)
+ * thì ghi "chủ nhóm" nếu đúng là chủ nhóm, không thì bỏ dòng này. Buổi cũ không rõ người tạo thì không hiện.
+ */
 function Creator({ s, club, dark }: { s: Session; club: Club; dark?: boolean }) {
   const c = useCreator(s, club)
-  if (!c) return null
+  const name = c?.name.includes('@') ? '' : (c?.name ?? '')
+  const owner = s.createdBy === club.createdBy
+  const who = name && owner ? `${name} (chủ nhóm)` : name || (owner ? 'chủ nhóm' : '')
+  if (!c || !who) return null
   return (
     <span className={`flex min-w-0 items-center gap-1.5 text-[0.7647rem] ${dark ? 'text-white/75' : 'text-muted'}`}>
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0">
@@ -20,9 +26,7 @@ function Creator({ s, club, dark }: { s: Session; club: Club; dark?: boolean }) 
         <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
       </svg>
       <span className="truncate">
-        Tạo bởi <b className={dark ? 'font-semibold text-white' : 'font-semibold text-ink'}>{c.name || c.email}</b>
-        {/* Google không có tên thì tên chính là gmail: không lặp lại. */}
-        {c.email && c.name && c.name !== c.email ? ` · ${c.email}` : ''}
+        Tạo bởi <b className={dark ? 'font-semibold text-white' : 'font-semibold text-ink'}>{who}</b>
       </span>
     </span>
   )
@@ -34,7 +38,7 @@ function Playing({ club, s }: { club: Club; s: Session }) {
   const bal = playBalance(s)
   const order = [...g.players].sort((a, b) => (bal[b.id] ?? 0) - (bal[a.id] ?? 0))
   const n = played(s)
-  const sub = [s.title.includes(viDate(s.date)) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
+  const sub = [titleHasDate(s.title, s.date) ? '' : viDate(s.date), s.place].filter(Boolean).join(' · ')
   return (
     <Link to={`/g/${club.id}/b/${s.id}`} className="flex flex-col gap-2 rounded-lg border border-edge bg-card px-3.5 py-3 text-ink no-underline">
       <span className="flex items-center gap-2">
@@ -45,7 +49,7 @@ function Playing({ club, s }: { club: Club; s: Session }) {
           </span>
           ĐANG CHƠI
         </span>
-        <span className="min-w-0 flex-1 truncate text-[1.0588rem] leading-snug font-bold">{s.title}</span>
+        <span className="min-w-0 flex-1 text-[1.0588rem] leading-snug font-bold">{s.title}</span>
         <span className="shrink-0 text-[0.7647rem] text-muted">
           <b className="text-ink">ván {n + 1}</b>
         </span>
@@ -89,7 +93,7 @@ function LastSession({ club, s, name }: { club: Club; s: Session; name: Who }) {
             <span className="text-[0.6471rem] font-semibold opacity-80">TH {Number(m)}</span>
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-[1.0588rem] leading-snug font-bold">{s.title}</span>
+            <span className="text-[1.0588rem] leading-snug font-bold">{s.title}</span>
             <span className="flex min-w-0 items-center gap-1.5">
               <Balls people={people} max={6} />
               <span className="truncate text-[0.7647rem] text-muted">
@@ -136,7 +140,7 @@ function Balances({ club, list, name }: { club: Club; list: OpenBalance[]; name:
             <div key={d.id} className="flex items-center gap-2 border-b border-hairline px-3 py-2 last:border-b-0">
               <Avatar p={name(d.id)} size={28} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[0.9412rem] font-medium">{name(d.id).name}</span>
+                <span className="text-[0.9412rem] leading-snug font-medium">{name(d.id).name}</span>
                 <span className="text-[0.7059rem] text-muted">
                   từ {viDate(d.since).slice(0, 5)} · {d.sessions} buổi{money(d.money)}
                 </span>
@@ -207,7 +211,7 @@ export function TongQuan({ club, sessions }: { club: Club; sessions: Session[] }
                 <b className="w-5 text-center">{p ? i + 1 : '–'}</b>
                 <Avatar p={name(id)} size={28} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-medium">{name(id).name}</span>
+                  <span className="leading-snug font-medium">{name(id).name}</span>
                   <span className="text-[0.7059rem] text-muted">{p ? `${p.games} ván · thắng ${p.wins}` : 'chưa chơi tháng này'}</span>
                 </span>
                 {p ? <Balance v={p.balance} /> : <span className="text-[0.8235rem] text-muted">—</span>}

@@ -290,10 +290,10 @@ export function Van({ s, g, club }: { s: Session; g: Group; club: Club }) {
             </span>
             {own && (
             <span className="flex gap-1">
-              <button aria-label={`Đưa ${name(id)} lên`} disabled={i === 0} onClick={() => run((x) => swap(x, i, i - 1))} className="size-9 rounded-md border border-edge-strong bg-card text-[0.75rem] disabled:opacity-35">
+              <button aria-label={`Đưa ${name(id)} lên`} disabled={i === 0} onClick={() => run((x) => swap(x, i, i - 1))} className="size-11 rounded-md border border-edge-strong bg-card text-[0.8235rem] disabled:opacity-35">
                 ▲
               </button>
-              <button aria-label={`Đưa ${name(id)} xuống`} disabled={i === game.order.length - 1} onClick={() => run((x) => swap(x, i, i + 1))} className="size-9 rounded-md border border-edge-strong bg-card text-[0.75rem] disabled:opacity-35">
+              <button aria-label={`Đưa ${name(id)} xuống`} disabled={i === game.order.length - 1} onClick={() => run((x) => swap(x, i, i + 1))} className="size-11 rounded-md border border-edge-strong bg-card text-[0.8235rem] disabled:opacity-35">
                 ▼
               </button>
             </span>

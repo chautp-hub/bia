@@ -4,9 +4,9 @@ import { GoogleButton } from '../AccountCard'
 import { useAccount } from '../data/account'
 import { useClub, useInvite, useUid } from '../data/store'
 import type { Club } from '../data/types'
-import { invitePath, inviteText } from '../lib/invite'
+import { invitePath } from '../lib/invite'
 import { useScreen } from '../navHistory'
-import { Empty } from '../ui'
+import { Empty, Loading } from '../ui'
 
 /** Nhớ tab đang xem ở trang nhóm (trong phiên trình duyệt) để các trang con quay lại đúng tab đó. */
 const tabKey = (code: string) => `bia.tab.${code}`
@@ -45,7 +45,7 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
   const acc = useAccount()
   const isAdmin = !!uid && !!club?.admins.includes(uid)
   const invite = useInvite(club, isAdmin)
-  if (loading) return null
+  if (loading) return <Loading />
   // Nhóm có mã mời riêng mà máy này chưa vào (hoặc đã bị xoá khỏi nhóm): không đọc được gì.
   if (!club && (error === 'locked' || error === 'denied'))
     return (
@@ -87,7 +87,7 @@ export function InviteButton({ code }: { code: string }) {
   }
   return (
     <button onClick={share} className="hit rounded-md bg-felt-2 px-2.5 py-1 text-[0.7647rem] font-semibold text-white">
-      {copied ? 'Đã chép link mời' : `Mã mời ${inviteText(code)}`}
+      {copied ? 'Đã chép link mời' : 'Chép link mời'}
     </button>
   )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { EditLog, Session } from '../data/types'
-import { viDate } from '../lib/dates'
+import { titleHasDate, viDate } from '../lib/dates'
 import { fullTime, hhmm, logText, logTitle, logWho, shortTime } from '../lib/logs'
 import { Card, Empty, Section } from '../ui'
 
@@ -12,7 +12,7 @@ export function Logs({ s, clubName }: { s: Session; clubName: string }) {
   const [open, setOpen] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
   const logs = (s.logs ?? []).map((l, i) => ({ l, i })).reverse()
-  const session = [s.title.includes(viDate(s.date)) ? s.title : `${s.title} (${viDate(s.date)})`, clubName].join(' · ')
+  const session = [titleHasDate(s.title, s.date) ? s.title : `${s.title} (${viDate(s.date)})`, clubName].join(' · ')
   const cur = open === null ? undefined : s.logs?.[open]
 
   if (cur) {

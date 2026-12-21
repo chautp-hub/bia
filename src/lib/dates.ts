@@ -15,5 +15,11 @@ export function weekday(iso: string): string {
   return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
 }
 
-/** Tên buổi khi người dùng để trống: "Buổi ngày 11/12/2026 - thứ Sáu". */
-export const defaultSessionTitle = (iso: string) => `Buổi ngày ${viDate(iso)} - ${weekday(iso)}`
+/** Tên buổi khi người dùng để trống, ngắn cho vừa một dòng: "Thứ Sáu 11/12". */
+export const defaultSessionTitle = (iso: string) => {
+  const w = weekday(iso)
+  return `${w[0].toUpperCase()}${w.slice(1)} ${viDate(iso).slice(0, 5)}`
+}
+
+/** Tên buổi đã có ngày (dd/mm hoặc dd/mm/yyyy) thì không ghi ngày lần nữa. */
+export const titleHasDate = (title: string, iso: string) => title.includes(viDate(iso).slice(0, 5))

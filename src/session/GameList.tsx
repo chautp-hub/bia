@@ -10,6 +10,9 @@ import { Balance, Card, Section } from '../ui'
 const key = (res: NonNullable<Group['games'][number]['res']>) => JSON.stringify(Object.keys(res).sort().map((id) => [id, res[id]]))
 const same = (a: Group['games'][number] | undefined, b: Group['games'][number]) => !!a?.res && !!b.res && key(a.res) === key(b.res)
 
+/** Số ván mới nhất hiện sẵn; các ván cũ hơn bấm "Xem cả" mới hiện, cho màn Chơi Live khỏi dài. */
+const SHOWN = 3
+
 /**
  * Các ván đã lưu, ván mới nhất trên cùng. Nằm dưới tab Chơi Live.
  * Chỉ sửa được ván gần nhất (người ghi ván đó hoặc người tạo buổi), không ai xoá được.
@@ -18,6 +21,7 @@ const same = (a: Group['games'][number] | undefined, b: Group['games'][number]) 
 export function GameList({ s, g, club, onEdit }: { s: Session; g: Group; club: Club; onEdit: (i: number) => void }) {
   const [asking, setAsking] = useState<number | null>(null)
   const [err, setErr] = useState('')
+  const [all, setAll] = useState(false)
   // Buổi đã chơi xong thì không sửa ván; muốn sửa phải mở lại buổi. Chủ nhóm sửa lúc nào cũng được.
   const boss = useOwnsClub(club)
   const play = (useCanPlay(s) && !s.ended) || boss
@@ -36,7 +40,7 @@ export function GameList({ s, g, club, onEdit }: { s: Session; g: Group; club: C
   return (
     <Section title="Các ván đã chơi" right={`${done.length} ván · mới nhất trên cùng`}>
       {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-danger">Không xoá được ván: {err}</p>}
-      {done.map(({ x, i }) => {
+      {(all ? done : done.slice(0, SHOWN)).map(({ x, i }) => {
         const res = x.res!
         const rules = gameRules(s, x)
         const d = scoreGame(x.order, res, rules)
@@ -101,6 +105,11 @@ export function GameList({ s, g, club, onEdit }: { s: Session; g: Group; club: C
           </Card>
         )
       })}
+      {!all && done.length > SHOWN && (
+        <button type="button" onClick={() => setAll(true)} className="btn-secondary">
+          Xem cả {done.length} ván
+        </button>
+      )}
     </Section>
   )
 }
