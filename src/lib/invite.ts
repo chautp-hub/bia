@@ -17,5 +17,14 @@ export function invitePath(text: string): string | null {
   return null
 }
 
+/**
+ * Link mời người dùng dán vào app đã cài (app trên màn hình chính iPhone không mở được link từ tin nhắn):
+ * trả về đường dẫn vào nhóm, null nếu không phải link mời. Chỉ nhận link (`/moi/{mã}` hoặc `/g/{mã nhóm}`), không nhận mã gõ tay.
+ */
+export function linkPath(text: string): string | null {
+  const m = /\/(moi\/[A-Za-z0-9]+|g\/\d+)\b/.exec(text)
+  return m ? invitePath(m[1].slice(m[1].indexOf('/') + 1)) : null
+}
+
 /** Mã hiện cho người đọc: ABCDE-FGHJK; mã 6 số để nguyên. */
 export const inviteText = (code: string) => (code.length === INVITE_LEN ? `${code.slice(0, 5)}-${code.slice(5)}` : code)

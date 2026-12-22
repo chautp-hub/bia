@@ -12,6 +12,9 @@ function useInstall() {
   return { env, canPrompt }
 }
 
+/** Đang chạy như app đã cài lên màn hình chính. */
+export const useStandalone = () => useInstall().env === 'standalone'
+
 /** Có nên mời cài app không: chưa cài, và (máy tính thì chỉ khi trình duyệt cho cài một lần). */
 function useShouldOfferInstall() {
   const { env, canPrompt } = useInstall()
@@ -160,6 +163,9 @@ export function InstallSheet({ onClose }: { onClose: () => void }) {
       </>,
       <>
         Bấm <b>Thêm</b>. Từ giờ mở app bằng biểu tượng lá bài và bi số 1.
+      </>,
+      <>
+        App trên màn hình chính chưa biết các nhóm đã vào ở đây: mở app, chép lại <b>link mời</b> chủ nhóm gửi rồi dán vào ô ở trang đầu.
       </>,
     ]
   } else {
