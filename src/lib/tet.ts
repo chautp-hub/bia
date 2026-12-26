@@ -1,5 +1,5 @@
 /**
- * Lời chúc ở đầu trang chủ khi bật theme Tết: trước Tết thì "chuẩn bị đón Tết", từ mùng 1 tới hết tháng Giêng
+ * Lời chúc ở đầu trang chủ khi bật theme Tết: trước Tết thì "vui chơi đón Tết", từ mùng 1 tới hết tháng Giêng
  * (30 ngày) thì "chúc mừng năm mới". Super Admin tắt theme sau Tết thì đầu trang về lại như thường.
  */
 
@@ -34,5 +34,5 @@ export function tetGreeting(today: string): string {
   if (TET[y] && today >= TET[y] && today < addDays(TET[y], AFTER_DAYS)) return `Chúc mừng năm mới ${canChi(y)} ${y}, an khang thịnh vượng!`
   // Còn lại: chờ Tết sắp tới (Tết năm nay nếu chưa tới, không thì Tết năm sau).
   const next = TET[y] && today < TET[y] ? y : y + 1
-  return TET[next] ? `Vui chơi chuẩn bị đón Tết ${canChi(next)} ${next}!` : 'Vui chơi chuẩn bị đón Tết!'
+  return TET[next] ? `Vui chơi đón Tết ${canChi(next)} ${next}!` : 'Vui chơi đón Tết!'
 }
