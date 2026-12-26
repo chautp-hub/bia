@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ownsEntry, useAccount, useOwnsClub } from '../data/account'
 import { updateSession, useCanPlay, useEditor } from '../data/store'
 import type { Club, Group, Session } from '../data/types'
-import { chapCuts, clearsTable, gameRules, lossOf, scoreGame, victimOf, winBonus, winnerOf } from '../lib/bia'
+import { chapCuts, chapMoreNotes, clearsTable, gameRules, lossOf, scoreGame, victimOf, winBonusFrom, winnerOf, winNote } from '../lib/bia'
 import { deleteGameLogged, hhmm, isLatest } from '../lib/logs'
 import { Balance, Card, Section } from '../ui'
 
@@ -46,7 +46,6 @@ export function GameList({ s, g, club, onEdit }: { s: Session; g: Group; club: C
         const d = scoreGame(x.order, res, rules)
         const w = winnerOf(x.order, res)
         const clear = clearsTable(res, w, rules)
-        const bonus = winBonus(rules)
         const dup = same(g.games[i - 1], x)
         // Ván gần nhất: người ghi ván đó hoặc người tạo buổi sửa được. Chủ nhóm sửa, xoá được mọi ván.
         const latest = isLatest(g, i)
@@ -63,7 +62,7 @@ export function GameList({ s, g, club, onEdit }: { s: Session; g: Group; club: C
             </div>
             {x.order.map((id, k) => {
               const r = res[id]
-              const notes = [r.n === 0 ? (bonus ? `mỗi người +${bonus}` : '') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)}` : clear ? `${r.n} lá, mất ${lossOf(r, rules, true, id, w)}` : `${r.n} lá`, r.n !== 0 && bonus ? `thắng ván −${bonus}` : '', r.c ? `lỗ 10 chung ×${r.c}` : '', r.r ? `đền ${name(victimOf(x.order, id))} ×${r.r}` : '', ...Object.entries(chapCuts(x.order, res, rules, id)).map(([q, k]) => `chấp ${name(q)} ${[k.c ? `−${k.c} chung` : '', k.r ? `−${k.r} riêng` : ''].filter(Boolean).join(', ')}`)].filter(Boolean)
+              const notes = [r.n === 0 ? winNote(x.order, rules, w) : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)}` : clear ? `${r.n} lá, mất ${lossOf(r, rules, true, id, w)}` : `${r.n} lá`, r.n !== 0 && winBonusFrom(rules, w, id) ? `thắng ván −${winBonusFrom(rules, w, id)}` : '', ...(r.n !== 0 ? chapMoreNotes(rules, w, id, r, clear, name) : []), r.c ? `lỗ 10 chung ×${r.c}` : '', r.r ? `đền ${name(victimOf(x.order, id))} ×${r.r}` : '', ...Object.entries(chapCuts(x.order, res, rules, id)).map(([q, k]) => `chấp ${name(q)} ${[k.c ? `−${k.c} chung` : '', k.r ? `−${k.r} riêng` : ''].filter(Boolean).join(', ')}`)].filter(Boolean)
               return (
                 <div key={id} className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-1 text-[0.8824rem]">
                   <span className="display font-bold text-muted">{k + 1}</span>

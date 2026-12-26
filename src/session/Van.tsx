@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { currentAccount, useOwnsClub } from '../data/account'
 import { updateGroup, updateSession, useCanPlay, useEditor } from '../data/store'
 import type { Club, DraftResult, Group, Session } from '../data/types'
-import { AlreadySaved, chapCuts, chapOf, chapSplit, checkDraft, clearsTable, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, winBonus, withChapLa } from '../lib/bia'
+import { AlreadySaved, chapCuts, chapMoreNotes, hasChap, winBonusFrom, winNote, chapOf, chapSplit, checkDraft, clearsTable, emptyDraft, exemptText, GameChanged, MAX_MOM_CARDS, finishGame, lossOf, MIN_PLAYERS, scoreGame, setCards, swap, tieGroups, tidyChap, toggleClear, toggleMom, toResults, victimOf, withChapLa } from '../lib/bia'
 import { Avatar, Balance, Card, Chip, Empty, Row, SaveBar, Section, Stepper, Title } from '../ui'
 import { editGameLogged } from '../lib/logs'
 import { GameList } from './GameList'
@@ -202,9 +202,8 @@ export function Van({ s, g, club }: { s: Session; g: Group; club: Club }) {
                 const w = order.find((x) => all[x].n === 0) ?? ''
                 const clear = clearsTable(all, w, rules)
                 const k = rules.clearMul ?? 1
-                const bonus = winBonus(rules)
                 const notes = [
-                  r.n === 0 ? (clear ? `thắng, dọn bàn ×${k}` : 'thắng') + (bonus ? `, mỗi người +${bonus}` : '') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)} lá` : clear && rules.exempt?.[id]?.clear ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id, w)} lá` : `${r.n} lá`, r.n !== 0 && bonus ? `thắng ván −${bonus}` : '', r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(order, id))} ×${r.r}` : '', ...Object.entries(chapCuts(order, all, rules, id)).map(([q, x]) => `chấp ${name(q)} ${[x.c ? `−${x.c} lỗ chung` : '', x.r ? `−${x.r} lỗ riêng` : ''].filter(Boolean).join(', ')}`)].filter(Boolean)
+                  r.n === 0 ? (clear ? `thắng, dọn bàn ×${k}` : 'thắng') + (winNote(order, rules, w) ? `, ${winNote(order, rules, w)}` : '') : r.m ? `móm, mất ${lossOf(r, rules, clear, id, w)} lá` : clear && (rules.exempt?.[id]?.clear || hasChap(rules, 'clear', w, id)) ? `${r.n} lá, không nhân dọn bàn` : clear ? `${r.n} lá ×${k} = ${lossOf(r, rules, true, id, w)} lá` : `${r.n} lá`, r.n !== 0 && winBonusFrom(rules, w, id) ? `thắng ván −${winBonusFrom(rules, w, id)}` : '', ...(r.n !== 0 && w ? chapMoreNotes(rules, w, id, r, clear, name) : []), r.c ? `ăn ${r.c} lỗ 10 chung` : '', r.r ? `đền ${name(victimOf(order, id))} ×${r.r}` : '', ...Object.entries(chapCuts(order, all, rules, id)).map(([q, x]) => `chấp ${name(q)} ${[x.c ? `−${x.c} lỗ chung` : '', x.r ? `−${x.r} lỗ riêng` : ''].filter(Boolean).join(', ')}`)].filter(Boolean)
                 return (
                   <Row key={id}>
                     <Avatar p={player(id)} size={28} />
