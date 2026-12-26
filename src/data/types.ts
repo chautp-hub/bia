@@ -114,7 +114,16 @@ export interface Club {
   blocked?: string[]
   /** Thành viên đã có ít nhất một tài khoản chọn "tôi là người này" (để người sau biết). */
   claimed?: string[]
+  /** Đã xoá (chủ nhóm hoặc Super Admin bấm Xoá nhóm): ẩn với mọi người, chờ Super Admin khôi phục hoặc xoá hẳn. */
+  deletedAt?: number
+  deletedBy?: string
   updatedAt: number
+}
+
+/** Cấu hình chung của cả app (`config/app`): ai cũng đọc, chỉ Super Admin sửa. */
+export interface AppConfig {
+  /** Theme Tết cho mọi người dùng. */
+  tet?: boolean
 }
 
 /**

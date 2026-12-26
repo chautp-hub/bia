@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { backend, newId } from '../data/store'
+import { Link, useNavigate } from 'react-router'
+import { useOwnsClub } from '../data/account'
+import { backend, forget, newId } from '../data/store'
 import type { Club, Session } from '../data/types'
 import { backupFileName, makeBackup, parseBackup, planRestore, type Backup, type RestorePlan } from '../lib/backup'
 import { clubTotals, memberInUse, newMember } from '../lib/bia'
@@ -8,6 +9,48 @@ import { today } from '../lib/dates'
 import { inviteText } from '../lib/invite'
 import { Avatar, Card, inputCls, Row, Section } from '../ui'
 import { JoinsSection, MeCard, useNguoiVaoNhom } from './NguoiVaoNhom'
+
+/**
+ * Xoá nhóm (chủ nhóm hoặc Super Admin): chỉ đánh dấu đã xoá, nhóm ẩn với mọi thành viên.
+ * Super Admin quyết định xoá hẳn hay khôi phục ở trang Tất cả nhóm.
+ */
+function DeleteClubSection({ club }: { club: Club }) {
+  const nav = useNavigate()
+  const [ask, setAsk] = useState(false)
+  const [err, setErr] = useState('')
+  const remove = () => {
+    setErr('')
+    backend
+      .deleteClub(club.id)
+      .then(() => {
+        forget(club.id)
+        void nav('/', { replace: true })
+      })
+      .catch((e: Error) => setErr(e.message))
+  }
+  return (
+    <Section title="Xoá nhóm">
+      {ask ? (
+        <div className="flex flex-col gap-2.5 rounded-lg bg-amber-soft p-3">
+          <span className="text-[0.8235rem] text-amber-ink">Xoá nhóm {club.name}? Nhóm sẽ bị ẩn với mọi thành viên, kể cả bạn. Muốn lấy lại thì nhờ Super Admin của app khôi phục.</span>
+          <div className="flex gap-2">
+            <button type="button" className="btn-secondary flex-1" onClick={() => setAsk(false)}>
+              Không xoá
+            </button>
+            <button type="button" className="btn-primary flex-1 bg-danger!" onClick={remove}>
+              Xoá nhóm
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="btn-secondary text-danger!" onClick={() => setAsk(true)}>
+          Xoá nhóm
+        </button>
+      )}
+      {err && <p className="m-0 text-[0.8235rem] text-danger">{err}</p>}
+    </Section>
+  )
+}
 
 /**
  * Sao lưu (Backup): tải file JSON gồm thông tin nhóm, thành viên và mọi buổi chơi.
@@ -167,6 +210,7 @@ function InviteSection({ club, invite }: { club: Club; invite: string | null }) 
 /** Thành viên nhóm: ai cũng xem; chủ nhóm sửa tên nhóm, thêm, sửa, bỏ người. */
 export function ThanhVien({ club, isAdmin, invite, sessions }: { club: Club; isAdmin: boolean; invite: string | null; sessions: Session[] }) {
   const me = useNguoiVaoNhom()
+  const owns = useOwnsClub(club)
   const [add, setAdd] = useState('')
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [clubName, setClubName] = useState<string | null>(null)
@@ -305,6 +349,7 @@ export function ThanhVien({ club, isAdmin, invite, sessions }: { club: Club; isA
 
         {isAdmin && <JoinsSection club={club} myUid={me.uid} />}
         {isAdmin && <BackupSection club={club} sessions={sessions} />}
+        {owns && !club.deletedAt && <DeleteClubSection club={club} />}
     </>
   )
 }

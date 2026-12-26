@@ -2,11 +2,11 @@ import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { auth, db, firebaseEnabled } from '../lib/firebase'
-import { currentAccount, ownsClub, ownsSession, useAccount } from './account'
+import { currentAccount, isSuperAdmin, ownsClub, ownsSession, useAccount } from './account'
 import { claimedOf, deviceLabel, whoOf } from '../lib/bia'
 import { newInviteKey } from '../lib/invite'
 import { markChosen } from './push'
-import type { Club, EditLog, Group, Join, Player, Session } from './types'
+import type { AppConfig, Club, EditLog, Group, Join, Player, Session } from './types'
 
 /**
  * Tài khoản Google đang dùng, để ghi vào buổi là người tạo. Chưa đăng nhập hoặc không có email thì không ghi.
@@ -43,6 +43,18 @@ export interface Backend {
   /** Chủ nhóm tạo (hoặc đổi) mã mời riêng; mã cũ, kể cả mã nhóm 6 số, hết dùng để vào nhóm được. */
   newInvite(code: string): Promise<void>
   watchClub(code: string, cb: (c: Club | null, err?: string) => void): () => void
+  /** Chủ nhóm hoặc Super Admin xoá nhóm: chỉ đánh dấu đã xoá, chờ Super Admin xoá hẳn hoặc khôi phục. */
+  deleteClub(code: string): Promise<void>
+  /** Super Admin: mọi nhóm, kể cả nhóm đã xoá. */
+  listClubs(): Promise<Club[]>
+  /** Super Admin khôi phục nhóm đã xoá. */
+  restoreClub(code: string): Promise<void>
+  /** Super Admin xoá hẳn nhóm cùng mọi buổi chơi, máy đã vào, mã mời. Không lấy lại được. */
+  purgeClub(code: string): Promise<void>
+  /** Cấu hình chung của app (theme Tết). */
+  watchConfig(cb: (c: AppConfig) => void): () => void
+  /** Super Admin sửa cấu hình chung. */
+  setConfig(c: AppConfig): Promise<void>
   mutateClub(code: string, fn: (c: Club) => Club): Promise<void>
   watchSessions(code: string, cb: (s: Session[], err?: string) => void): () => void
   watchSession(code: string, id: string, cb: (s: Session | null, err?: string) => void): () => void
@@ -160,7 +172,8 @@ const firebaseBackend: Backend = {
     if (!snap) return 'locked'
     if (!snap.exists()) return 'missing'
     if (((snap.data().blocked as string[] | undefined) ?? []).includes(uid)) return 'blocked'
-    if (!(snap.data().uids as string[]).includes(uid)) await updateDoc(clubRef(code), { uids: arrayUnion(uid) })
+    // Super Admin xem mọi nhóm mà không tự thêm mình vào nhóm.
+    if (!(snap.data().uids as string[]).includes(uid) && !isSuperAdmin(currentAccount())) await updateDoc(clubRef(code), { uids: arrayUnion(uid) })
     return 'ok'
   },
   async joinByInvite(key) {
@@ -286,6 +299,45 @@ const firebaseBackend: Backend = {
       ),
     )
   },
+  async deleteClub(code) {
+    const uid = await firebaseUid()
+    await updateDoc(clubRef(code), { deletedAt: Date.now(), deletedBy: uid })
+  },
+  async listClubs() {
+    await firebaseUid()
+    return (await getDocs(collection(db!, 'clubs'))).docs.map((d) => ({ ...(d.data() as Omit<Club, 'id'>), id: d.id }))
+  },
+  async restoreClub(code) {
+    await updateDoc(clubRef(code), { deletedAt: deleteField(), deletedBy: deleteField() })
+  },
+  async purgeClub(code) {
+    // Xoá các tài liệu con trước (mỗi lần tối đa 400), rồi mã mời, cuối cùng là nhóm.
+    for (const sub of ['sessions', 'joins', 'keys']) {
+      const docs = (await getDocs(collection(db!, 'clubs', code, sub))).docs
+      for (let i = 0; i < docs.length; i += 400) {
+        const b = writeBatch(db!)
+        docs.slice(i, i + 400).forEach((d) => b.delete(d.ref))
+        await b.commit()
+      }
+    }
+    const key = (await getDoc(keyRef(code))).data()?.key as string | undefined
+    const b = writeBatch(db!)
+    if (key) b.delete(inviteRef(key))
+    b.delete(keyRef(code))
+    b.delete(clubRef(code))
+    await b.commit()
+  },
+  watchConfig(cb) {
+    return onSnapshot(
+      doc(db!, 'config', 'app'),
+      (s) => cb((s.data() ?? {}) as AppConfig),
+      () => cb({}),
+    )
+  },
+  async setConfig(c) {
+    await firebaseUid()
+    await setDoc(doc(db!, 'config', 'app'), c)
+  },
   async mutateClub(code, fn) {
     await runTransaction(db!, async (tx) => {
       const snap = await tx.get(clubRef(code))
@@ -348,6 +400,7 @@ interface LocalData {
   joins?: Record<string, Join>
   /** Mã mời riêng của từng nhóm, khoá là mã nhóm. */
   invites?: Record<string, string>
+  config?: AppConfig
 }
 const listeners = new Set<() => void>()
 const read = (): LocalData => {
@@ -387,7 +440,7 @@ const localBackend: Backend = {
   },
   async joinClub(code) {
     const c = read().clubs[code]
-    return !c ? 'missing' : c.locked && !c.uids.includes('local') ? 'locked' : (c.blocked ?? []).includes('local') ? 'blocked' : 'ok'
+    return !c || c.deletedAt ? 'missing' : c.locked && !c.uids.includes('local') ? 'locked' : (c.blocked ?? []).includes('local') ? 'blocked' : 'ok'
   },
   async joinByInvite(key) {
     const d = read()
@@ -399,6 +452,36 @@ const localBackend: Backend = {
     return code
   },
   watchInvite: (code, cb) => listen(() => cb(read().invites?.[code] ?? null)),
+  async deleteClub(code) {
+    const d = read()
+    d.clubs[code] = { ...d.clubs[code], deletedAt: Date.now(), deletedBy: 'local' }
+    write(d)
+  },
+  async listClubs() {
+    return Object.values(read().clubs)
+  },
+  async restoreClub(code) {
+    const d = read()
+    const { deletedAt: _a, deletedBy: _b, ...c } = d.clubs[code]
+    void _a
+    void _b
+    d.clubs[code] = c
+    write(d)
+  },
+  async purgeClub(code) {
+    const d = read()
+    delete d.clubs[code]
+    for (const k of Object.keys(d.sessions)) if (k.startsWith(code + '/')) delete d.sessions[k]
+    for (const k of Object.keys(d.joins ?? {})) if (k.startsWith(code + '/')) delete d.joins![k]
+    if (d.invites) delete d.invites[code]
+    write(d)
+  },
+  watchConfig: (cb) => listen(() => cb(read().config ?? {})),
+  async setConfig(c) {
+    const d = read()
+    d.config = c
+    write(d)
+  },
   async newInvite(code) {
     const d = read()
     d.invites = { ...d.invites, [code]: newInviteKey() }
@@ -545,6 +628,12 @@ export const backend: Backend = {
   watchInvite: (code, cb) => raw.watchInvite(code, cb),
   newInvite: (code) => track(() => raw.newInvite(code)),
   watchClub: (code, cb) => raw.watchClub(code, cb),
+  deleteClub: (code) => track(() => raw.deleteClub(code)),
+  listClubs: () => raw.listClubs(),
+  restoreClub: (code) => track(() => raw.restoreClub(code)),
+  purgeClub: (code) => track(() => raw.purgeClub(code)),
+  watchConfig: (cb) => raw.watchConfig(cb),
+  setConfig: (c) => track(() => raw.setConfig(c)),
   mutateClub: (code, fn) => track(() => raw.mutateClub(code, fn)),
   watchSessions: (code, cb) => raw.watchSessions(code, cb),
   watchSession: (code, id, cb) => raw.watchSession(code, id, cb),
@@ -714,6 +803,14 @@ export function recentClubs(): Recent[] {
     return JSON.parse(localStorage.getItem(RECENT) ?? '[]')
   } catch {
     return []
+  }
+}
+/** Bỏ nhóm khỏi danh sách nhóm đã vào trên máy này (ví dụ vừa xoá nhóm). */
+export function forget(id: string) {
+  try {
+    localStorage.setItem(RECENT, JSON.stringify(recentClubs().filter((r) => r.id !== id)))
+  } catch {
+    /* không lưu được thì thôi */
   }
 }
 export function remember(id: string, name: string) {
