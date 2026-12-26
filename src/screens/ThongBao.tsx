@@ -3,6 +3,7 @@ import { signInGoogle, useAccount } from '../data/account'
 import { autoPush, disablePush, enablePush, testPush, usePushSettings, usePushState, type PushState } from '../data/push'
 import { InstallSheet } from '../InstallGuide'
 import { DEBT_HOUR_MAX, DEBT_HOUR_MIN, hoursText, MAX_DEBT_TIMES, PUSH_GROUPS } from '../lib/notify'
+import { setTet, useTet } from '../theme'
 import { Card, Row, Section } from '../ui'
 import { FeltHeader } from './ClubParts'
 
@@ -97,13 +98,17 @@ function DebtHours({ hours, onChange }: { hours: number[]; onChange: (h: number[
   )
 }
 
-/** Trang Thông báo: bật / tắt trên máy này, gửi thử, công tắc từng loại. */
+/** Tiêu đề lớn của trang Setting, trên các mục nhỏ (Buổi chơi, Thanh toán…). */
+const H2 = 'display m-0 px-0.5 text-[1.4118rem] font-bold'
+
+/** Trang Setting: theme Tết (trên máy này); thông báo: bật / tắt trên máy này, gửi thử, công tắc từng loại. */
 export function ThongBaoScreen() {
   const state = usePushState()
   const { settings, save } = usePushSettings()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const blocked = blockedText(state)
+  const tet = useTet()
   const run = async (work: () => Promise<string | null>) => {
     setBusy(true)
     setMsg(null)
@@ -124,8 +129,20 @@ export function ThongBaoScreen() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title="Thông báo" sub="Áp dụng cho mọi nhóm" />
+      <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title="Setting" sub="Áp dụng cho mọi nhóm" />
       <main className="flex flex-col gap-4 px-5 pt-4 pb-10">
+        <h2 className={H2}>Giao diện</h2>
+        <Card>
+          <Row>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span>Theme Tết</span>
+              <span className="text-[0.7647rem] text-muted">Đỏ son, vàng và cành mai. Chỉ đổi trên máy này.</span>
+            </span>
+            <Switch on={tet} label="Theme Tết" onChange={setTet} />
+          </Row>
+        </Card>
+
+        <h2 className={`${H2} mt-3`}>Thông báo</h2>
         {state === 'off-app' ? (
           <p className="m-0 text-[0.8235rem] text-muted">Bản chạy thử trên máy này không có thông báo đẩy.</p>
         ) : (
