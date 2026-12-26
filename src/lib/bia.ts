@@ -1,4 +1,4 @@
-import type { Chap, DraftResult, Exempt, Game, Group, Join, PaperTable, Player, Result, Rules, Session } from '../data/types'
+import type { Chap, ChapKind, ChapRule, DraftResult, Exempt, Game, Group, Join, PaperTable, Player, Result, Rules, Session } from '../data/types'
 
 /**
  * Luật bi-a bài của nhóm. Mọi hàm ở đây là hàm thuần, có test trong bia.test.ts.
@@ -50,6 +50,25 @@ export function withChap(rules: Rules, list: Chap[] | undefined): Rules {
 
 /** Bỏ các cặp có người không còn chơi. */
 export const pruneChap = (list: Chap[], players: string[]): Chap[] => list.filter((x) => players.includes(x.from) && players.includes(x.to))
+
+/** `from` có chấp `to` luật `kind` không (luật chấp móm, dọn bàn, thắng cộng lá). */
+export const hasChap = (rules: Rules, kind: ChapKind, from: string, to: string) => !!rules.chapMore?.some((x) => x.kind === kind && x.from === from && x.to === to)
+
+/** Thêm "from chấp to" luật `kind`. Tự chấp mình hoặc đã có đúng chiều đó thì giữ nguyên; chiều ngược lại vẫn thêm được. */
+export function addChapRule(list: ChapRule[], from: string, to: string, kind: ChapKind): ChapRule[] {
+  if (from === to || list.some((x) => x.kind === kind && x.from === from && x.to === to)) return list
+  return [...list, { from, to, kind }]
+}
+
+/** Gắn danh sách chấp móm, dọn bàn, thắng cộng lá vào luật; rỗng thì bỏ hẳn trường. */
+export function withChapMore(rules: Rules, list: ChapRule[] | undefined): Rules {
+  const { chapMore: _old, ...rest } = rules
+  void _old
+  return list?.length ? { ...rest, chapMore: list } : rest
+}
+
+/** Bỏ luật chấp móm, dọn bàn, thắng cộng lá của người không còn chơi. */
+export const pruneChapMore = (list: ChapRule[], players: string[]): ChapRule[] => list.filter((x) => players.includes(x.from) && players.includes(x.to))
 
 /*
  * Tính lá chấp khi ghi ván (chỉ ván có `rules.chapLa`, xem `withChapLa`). "A chấp B k lỗ": khi A ăn lỗ 10, B được trừ k lỗ.
@@ -176,8 +195,10 @@ export function victimOf(order: string[], p: string): string {
 export function lossOf(r: Result, rules: Rules, clear = false, id?: string, winner?: string): number {
   const ex = id ? rules.exempt?.[id] : undefined
   const wx = winner ? rules.exempt?.[winner] : undefined
-  if (clear && !ex?.clear && !wx?.clear) return r.n * (rules.clearMul ?? 1)
-  return r.m && !ex?.mom && !wx?.mom ? r.n * momMul(rules) : r.n
+  // Người thắng chấp người này móm / dọn bàn thì không nhân hệ số đó.
+  const chap = (k: ChapKind) => !!id && !!winner && hasChap(rules, k, winner, id)
+  if (clear && !ex?.clear && !wx?.clear && !chap('clear')) return r.n * (rules.clearMul ?? 1)
+  return r.m && !ex?.mom && !wx?.mom && !chap('mom') ? r.n * momMul(rules) : r.n
 }
 
 /** Người thắng có được tính dọn bàn không: phải bấm Dọn bàn và không được miễn dọn bàn. */
@@ -190,6 +211,27 @@ export const MAX_MOM_CARDS = 52
 
 /** Thắng ván cộng mấy lá (luật `winBonus`), 0 nếu không đặt. */
 export const winBonus = (r: Rules) => r.winBonus ?? 0
+/** Phần thắng ván cộng lá mà `p` phải trả người thắng `w`: 0 nếu `w` chấp `p` luật thắng cộng lá. */
+export const winBonusFrom = (r: Rules, w: string, p: string) => (hasChap(r, 'win', w, p) ? 0 : winBonus(r))
+
+/** Ghi chú của người thắng về phần thắng ván cộng lá: "mỗi người +2", hoặc "2 người +2" khi có người được chấp. Không đặt luật thì rỗng. */
+export function winNote(order: string[], rules: Rules, w: string): string {
+  const bonus = winBonus(rules)
+  if (!bonus) return ''
+  const payers = order.filter((p) => p !== w && winBonusFrom(rules, w, p)).length
+  return payers === order.length - 1 ? `mỗi người +${bonus}` : payers ? `${payers} người +${bonus}` : ''
+}
+
+/** Các luật chấp móm, dọn bàn, thắng cộng lá có tác dụng với người thua `p` ở ván này, để ghi chú: "Châu chấp móm". */
+export function chapMoreNotes(rules: Rules, w: string, p: string, r: Result, clear: boolean, name: (id: string) => string): string[] {
+  const out: string[] = []
+  // Chỉ ghi khi luật chấp làm đổi số lá (hệ số lớn hơn 1). Dọn bàn mà vẫn nhân hệ số dọn bàn thì người móm tính theo dọn bàn, chấp móm không đổi gì.
+  const clearCounts = clear && !rules.exempt?.[p]?.clear && !rules.exempt?.[w]?.clear && !hasChap(rules, 'clear', w, p)
+  if (r.m && momMul(rules) > 1 && !clearCounts && hasChap(rules, 'mom', w, p)) out.push(`${name(w)} chấp móm`)
+  if (clear && (rules.clearMul ?? 1) > 1 && hasChap(rules, 'clear', w, p)) out.push(`${name(w)} chấp dọn bàn`)
+  if (winBonus(rules) && hasChap(rules, 'win', w, p)) out.push(`${name(w)} chấp thắng cộng lá`)
+  return out
+}
 
 /** Số lá âm dương của từng người trong một ván. Tổng luôn bằng 0. */
 export function scoreGame(order: string[], res: Record<string, Result>, rules: Rules): Record<string, number> {
@@ -200,7 +242,7 @@ export function scoreGame(order: string[], res: Record<string, Result>, rules: R
   for (const p of order) {
     if (p === w) continue
     // Tính xong lá của ván thì cộng luật thắng ván: mỗi người không thắng mất thêm winBonus lá cho người thắng.
-    const loss = lossOf(res[p], rules, clear, p, w) + winBonus(rules)
+    const loss = lossOf(res[p], rules, clear, p, w) + winBonusFrom(rules, w, p)
     d[p] -= loss
     d[w] += loss
   }

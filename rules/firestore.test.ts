@@ -154,6 +154,10 @@ describe('buổi chơi', () => {
     await assertSucceeds(setDoc(ref, session('admin', { rules: { ...rules, chap: [{ from: 'c', to: 'j', n: 2 }] } })))
     await assertFails(setDoc(ref, session('admin', { rules: { ...rules, chap: 'c chấp j' } })))
     await assertFails(setDoc(ref, session('admin', { rules: { ...rules, chap: Array.from({ length: 16 }, (_, i) => ({ from: 'a' + i, to: 'b', n: 1 })) } })))
+    // Chấp móm, dọn bàn, thắng cộng lá.
+    await assertSucceeds(setDoc(ref, session('admin', { rules: { ...rules, chapMore: [{ from: 'c', to: 'j', kind: 'mom' }, { from: 'j', to: 'c', kind: 'mom' }] } })))
+    await assertFails(setDoc(ref, session('admin', { rules: { ...rules, chapMore: 'c chấp j móm' } })))
+    await assertFails(setDoc(ref, session('admin', { rules: { ...rules, chapMore: Array.from({ length: 91 }, (_, i) => ({ from: 'a' + i, to: 'b', kind: 'win' })) } })))
   })
   it('tiền bàn: số tiền nguyên, cách chia hợp lệ', async () => {
     const ok = { amount: 200000, payer: 't', split: 'equal' }

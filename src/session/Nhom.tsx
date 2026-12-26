@@ -3,9 +3,9 @@ import { Link, useNavigate } from 'react-router'
 import { useOwnsSession } from '../data/account'
 import { backend, updateGroup, updateSession, useCanPlay } from '../data/store'
 import type { Club, Group, Player, Session } from '../data/types'
-import { addPlayer, changeRules, currentGame, exemptText, flipExempt, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, pruneChap, removePlayer, rulesLocked, totals, withChap } from '../lib/bia'
+import { addPlayer, changeRules, currentGame, exemptText, flipExempt, hasPlayed, MAX_PLAYERS, MIN_PLAYERS, pruneChap, pruneChapMore, removePlayer, rulesLocked, totals, winBonus, withChap, withChapMore } from '../lib/bia'
 import { Avatar, Card, Row, Section } from '../ui'
-import { ChapCard } from './Chap'
+import { ChapCard, ChapMoreCards } from './Chap'
 import { ExemptButton, ExemptPanel } from './Exempt'
 import { RulesForm } from './RulesForm'
 
@@ -130,7 +130,7 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
           <RulesForm
             value={s.rules}
             disabled={!edit}
-            onChange={(rules) => catchErr(updateSession(s, (x) => changeRules(x, withChap({ ...rules, ...(x.rules.exempt ? { exempt: x.rules.exempt } : {}) }, x.rules.chap))))}
+            onChange={(rules) => catchErr(updateSession(s, (x) => changeRules(x, withChapMore(withChap({ ...rules, ...(x.rules.exempt ? { exempt: x.rules.exempt } : {}) }, x.rules.chap), x.rules.chapMore))))}
             rate={s.rate}
             onRate={own ? (rate) => catchErr(updateSession(s, (x) => ({ ...x, rate }))) : undefined}
           />
@@ -149,6 +149,14 @@ export function Nhom({ s, g, club }: { s: Session; g: Group; club: Club }) {
         readOnly={!edit}
         right={s.ended ? 'buổi đã xong' : !own ? 'chỉ xem' : rLocked ? `sửa thì áp từ ván ${gi + 1}` : undefined}
         onChange={(chap) => catchErr(updateSession(s, (x) => changeRules(x, withChap(x.rules, chap))))}
+      />
+      <ChapMoreCards
+        players={g.players}
+        value={pruneChapMore(s.rules.chapMore ?? [], g.players.map((p) => p.id))}
+        readOnly={!edit}
+        right={s.ended ? 'buổi đã xong' : !own ? 'chỉ xem' : rLocked ? `sửa thì áp từ ván ${gi + 1}` : undefined}
+        bonus={winBonus(s.rules)}
+        onChange={(list) => catchErr(updateSession(s, (x) => changeRules(x, withChapMore(x.rules, list))))}
       />
 
       {own && (

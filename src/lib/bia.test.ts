@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Group, Result, Rules, Session } from '../data/types'
-import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, memberDetail, memberDebt, deviceLabel, claimedOf, guessMember, paperTables, paperCount, putPaperTable, dropPaperTable, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, openBalances, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa } from './bia'
+import type { ChapRule, Group, Result, Rules, Session } from '../data/types'
+import { AlreadySaved, accountantMoves, changeRules, deleteGame, clubStats, toggleClear, toResults, feeInLa, feeLa, addPlayer, checkDraft, clubTotals, combinePay, currentGame, feeMoney, feeShares, feeSplit, feePeople, memberDetail, memberDebt, deviceLabel, claimedOf, guessMember, paperTables, paperCount, putPaperTable, dropPaperTable, topWinners, paperOf, playBalance, setPaid, DEFAULT_RULES, newGroup, finishGame, nextOrder, payStatus, removePlayer, togglePaid, rulesLocked, scoreGame, addChap, chapTaken, setChapN, pruneChap, withChap, serviceShares, openBalances, memberInUse, setCards, settle, swap, tieGroups, toggleMom, totals, editGame, GameChanged, victimOf, chapSplit, tidyChap, withChapLa, withChapMore, addChapRule, pruneChapMore, chapMoreNotes } from './bia'
 
 const R = (n: number, m = false, c = 0, r = 0): Result => ({ n, m, c, r })
 const RULES: Rules = { cards: 5, momFirst: true, momDouble: false }
@@ -830,5 +830,62 @@ describe('người vào nhóm', () => {
     expect(guessMember(members, 'châu tp')).toBe('c')
     expect(guessMember(members, 'Lan')).toBeNull()
     expect(guessMember(members, undefined)).toBeNull()
+  })
+})
+
+describe('luật chấp móm, dọn bàn, thắng cộng lá', () => {
+  // Chia 9 lá, móm ×2, dọn bàn ×3, thắng ván cộng 2 lá. a thắng.
+  const base: Rules = { cards: 9, momFirst: true, momDouble: true, momMul: 2, clearMul: 3, winBonus: 2 }
+  const order = ['a', 'b', 'c']
+  const rules = (list: ChapRule[]) => withChapMore(base, list)
+
+  it('chấp móm: người thắng chấp ai thì người đó móm không nhân hệ số; người khác vẫn nhân', () => {
+    const res = { a: R(0), b: R(9, true), c: R(9, true) }
+    expect(scoreGame(order, res, base)).toEqual({ a: 40, b: -20, c: -20 })
+    expect(scoreGame(order, res, rules([{ from: 'a', to: 'b', kind: 'mom' }]))).toEqual({ a: 31, b: -11, c: -20 })
+  })
+  it('chỉ có tác dụng khi người chấp thắng ván', () => {
+    const res = { a: R(9, true), b: R(0), c: R(3) }
+    expect(scoreGame(order, res, rules([{ from: 'b', to: 'a', kind: 'mom' }]))).toEqual({ a: -11, b: 16, c: -5 })
+    expect(scoreGame(order, res, rules([{ from: 'c', to: 'a', kind: 'mom' }]))).toEqual({ a: -20, b: 25, c: -5 })
+  })
+  it('chấp dọn bàn: lá không nhân hệ số dọn bàn; người đó móm thì tính móm như thường', () => {
+    const res = { a: { ...R(0), d: true }, b: R(4), c: R(9, true) }
+    expect(scoreGame(order, res, base)).toEqual({ a: 43, b: -14, c: -29 })
+    expect(scoreGame(order, res, rules([{ from: 'a', to: 'b', kind: 'clear' }]))).toEqual({ a: 35, b: -6, c: -29 })
+    expect(scoreGame(order, res, rules([{ from: 'a', to: 'c', kind: 'clear' }]))).toEqual({ a: 34, b: -14, c: -20 })
+    expect(scoreGame(order, res, rules([{ from: 'a', to: 'c', kind: 'clear' }, { from: 'a', to: 'c', kind: 'mom' }]))).toEqual({ a: 25, b: -14, c: -11 })
+  })
+  it('chấp thắng cộng lá: người được chấp không trả phần thắng cộng', () => {
+    const res = { a: R(0), b: R(3), c: R(1) }
+    expect(scoreGame(order, res, rules([{ from: 'a', to: 'b', kind: 'win' }]))).toEqual({ a: 6, b: -3, c: -3 })
+  })
+  it('chấp qua lại hai chiều: giữa hai người không tính luật đó, ai thắng cũng vậy', () => {
+    const list: ChapRule[] = [{ from: 'a', to: 'b', kind: 'mom' }, { from: 'b', to: 'a', kind: 'mom' }]
+    expect(scoreGame(order, { a: R(0), b: R(9, true), c: R(2) }, rules(list))).toEqual({ a: 15, b: -11, c: -4 })
+    expect(scoreGame(order, { a: R(9, true), b: R(0), c: R(2) }, rules(list))).toEqual({ a: -11, b: 15, c: -4 })
+  })
+  it('thêm, bỏ luật: không tự chấp mình, không thêm trùng; cho đặt cả chiều ngược lại; bỏ người thì bỏ luật của người đó', () => {
+    let list = addChapRule([], 'a', 'b', 'mom')
+    expect(addChapRule(list, 'a', 'b', 'mom')).toBe(list)
+    expect(addChapRule(list, 'a', 'a', 'mom')).toBe(list)
+    list = addChapRule(list, 'b', 'a', 'mom')
+    list = addChapRule(list, 'a', 'b', 'win')
+    expect(list).toHaveLength(3)
+    expect(pruneChapMore(list, ['a', 'c'])).toEqual([])
+    expect(withChapMore(base, [])).toEqual(base)
+  })
+})
+
+describe('ghi chú luật chấp ở ván đã lưu', () => {
+  const base: Rules = { cards: 9, momFirst: true, momDouble: true, momMul: 2, clearMul: 3, winBonus: 2 }
+  const name = (id: string) => id.toUpperCase()
+  it('chỉ ghi luật chấp làm đổi số lá', () => {
+    const rules = withChapMore(base, [{ from: 'a', to: 'b', kind: 'mom' }, { from: 'a', to: 'c', kind: 'clear' }, { from: 'a', to: 'c', kind: 'win' }])
+    expect(chapMoreNotes(rules, 'a', 'b', R(9, true), false, name)).toEqual(['A chấp móm'])
+    // Dọn bàn: người móm tính theo dọn bàn, chấp móm không đổi gì.
+    expect(chapMoreNotes(rules, 'a', 'b', R(9, true), true, name)).toEqual([])
+    expect(chapMoreNotes(rules, 'a', 'c', R(4), true, name)).toEqual(['A chấp dọn bàn', 'A chấp thắng cộng lá'])
+    expect(chapMoreNotes(withChapMore({ ...base, momMul: 1 }, [{ from: 'a', to: 'b', kind: 'mom' }]), 'a', 'b', R(9, true), false, name)).toEqual([])
   })
 })

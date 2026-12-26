@@ -67,8 +67,22 @@ export interface Rules {
   exempt?: Record<string, Exempt>
   /** Luật chấp: `from` chấp `to` `n` lỗ 10. Mỗi cặp người chỉ có một chiều. */
   chap?: Chap[]
+  /** Luật chấp móm, dọn bàn, thắng cộng lá (`ChapRule`). Đặt được cả hai chiều. */
+  chapMore?: ChapRule[]
   /** Chỉ có ở luật lưu kèm ván: ván ghi từ khi app trừ lá chấp. Ván lưu trước đó giữ nguyên số lá cũ, không trừ chấp. */
   chapLa?: boolean
+}
+
+/**
+ * "`from` chấp `to`" một luật, chỉ có tác dụng khi `from` thắng ván:
+ * `mom` thì `to` móm không nhân hệ số móm; `clear` thì lá của `to` không nhân hệ số dọn bàn; `win` thì `to` không trả phần thắng ván cộng lá.
+ * Hai người chấp qua lại cùng một luật thì giữa hai người không tính luật đó.
+ */
+export type ChapKind = 'mom' | 'clear' | 'win'
+export interface ChapRule {
+  from: string
+  to: string
+  kind: ChapKind
 }
 
 export interface Chap {

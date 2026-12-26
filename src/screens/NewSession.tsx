@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router'
 import { GoogleButton } from '../AccountCard'
 import { canCreateSession, useAccount } from '../data/account'
 import { backend, useMyMember } from '../data/store'
-import type { Chap, Club, Exempt, Rules } from '../data/types'
-import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup, pruneChap } from '../lib/bia'
+import type { Chap, ChapRule, Club, Exempt, Rules } from '../data/types'
+import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS, newGroup, pruneChap, pruneChapMore, winBonus } from '../lib/bia'
 import { defaultSessionTitle, today } from '../lib/dates'
-import { ChapCard } from '../session/Chap'
+import { ChapCard, ChapMoreCards } from '../session/Chap'
 import { ExemptButton, ExemptPanel } from '../session/Exempt'
 import { RulesForm } from '../session/RulesForm'
 import { Avatar, Card, Empty, Field, inputCls, Row, Section } from '../ui'
@@ -28,6 +28,7 @@ function Body({ club }: { club: Club }) {
   const [opened, setOpened] = useState<string | null>(null)
   /** Luật chấp giữa những người đã chọn. */
   const [chap, setChap] = useState<Chap[]>([])
+  const [chapMore, setChapMore] = useState<ChapRule[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const acc = useAccount()
@@ -38,6 +39,7 @@ function Body({ club }: { club: Club }) {
     setPicked(next)
     // Bỏ người khỏi danh sách chơi thì bỏ luôn các cặp chấp của người đó.
     setChap((cur) => pruneChap(cur, next))
+    setChapMore((cur) => pruneChapMore(cur, next))
   }
 
   async function create(e: React.FormEvent) {
@@ -59,7 +61,7 @@ function Body({ club }: { club: Club }) {
         // Để trống thì tự đặt tên theo ngày của buổi: "Thứ Sáu 11/12".
         title: title.trim() || defaultSessionTitle(date),
         place: place.trim(),
-        rules: { ...rules, ...(Object.keys(ex).length ? { exempt: ex } : {}), ...(chap.length ? { chap: pruneChap(chap, picked) } : {}) },
+        rules: { ...rules, ...(Object.keys(ex).length ? { exempt: ex } : {}), ...(chap.length ? { chap: pruneChap(chap, picked) } : {}), ...(chapMore.length ? { chapMore: pruneChapMore(chapMore, picked) } : {}) },
         ...(rate ? { rate } : {}),
         ...(club.defaults?.split || club.defaults?.mode ? { fee: { amount: 0, payer: null, split: club.defaults.split ?? 'equal', mode: club.defaults.mode ?? 'cash' } } : {}),
         groups: [newGroup('A', 'Bàn', players)],
@@ -162,6 +164,7 @@ function Body({ club }: { club: Club }) {
         </Section>
 
         {picked.length >= MIN_PLAYERS && <ChapCard players={picked.map((id) => club.members.find((m) => m.id === id)!).filter(Boolean)} value={chap} onChange={setChap} />}
+        {picked.length >= MIN_PLAYERS && <ChapMoreCards players={picked.map((id) => club.members.find((m) => m.id === id)!).filter(Boolean)} value={chapMore} onChange={setChapMore} bonus={winBonus(rules)} />}
 
         {err && <p className="m-0 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">{err}</p>}
         <button className="btn-primary" disabled={busy || club.members.length === 0}>
