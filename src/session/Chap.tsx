@@ -8,6 +8,7 @@ import { Avatar, Card, Field, inputCls, Section, Stepper } from '../ui'
  * `players` là người đang chơi (theo thứ tự đánh). `readOnly`: chỉ xem (không phải người tạo buổi, hoặc buổi đã xong). `right`: ghi chú góc phải tiêu đề.
  */
 export function ChapCard({ players, value, onChange, readOnly, right }: { players: Player[]; value: Chap[]; onChange: (v: Chap[]) => void; readOnly?: boolean; right?: string }) {
+  const [open, setOpen] = useState(false)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [n, setN] = useState(1)
@@ -63,7 +64,12 @@ export function ChapCard({ players, value, onChange, readOnly, right }: { player
         </Card>
       )}
       {readOnly && !value.length && <Card className="px-4 py-3 text-[0.8824rem] text-muted">Chưa có luật chấp lỗ 10.</Card>}
-      {!readOnly && players.length >= 2 && (
+      {!readOnly && players.length >= 2 && !open && (
+        <button type="button" className="btn-secondary" onClick={() => setOpen(true)}>
+          + Thêm luật chấp lỗ 10
+        </button>
+      )}
+      {!readOnly && players.length >= 2 && open && (
       <>
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex items-end gap-2">
@@ -117,9 +123,21 @@ export function ChapCard({ players, value, onChange, readOnly, right }: { player
             <Stepper label="số lỗ 10 chấp" min={1} max={MAX_CHAP} value={n} onChange={(v) => setN(v ?? 1)} />
           </div>
         </div>
-        <button type="button" className="btn-secondary" onClick={add}>
-          + Thêm luật chấp lỗ 10
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn-secondary flex-1"
+            onClick={() => {
+              setOpen(false)
+              setMsg(null)
+            }}
+          >
+            Xong
+          </button>
+          <button type="button" className="btn-primary flex-1" onClick={add}>
+            + Thêm
+          </button>
+        </div>
         {msg && (
           <p role="status" className={`m-0 text-[0.8235rem] ${msg.ok ? 'text-go' : 'text-danger'}`}>
             {msg.text}
