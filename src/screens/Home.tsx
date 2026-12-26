@@ -7,7 +7,10 @@ import { useScreen } from '../navHistory'
 import { ClubCard, useClubSummaries } from './ClubCard'
 import { InstallRow, useStandalone } from '../InstallGuide'
 import { firebaseEnabled } from '../lib/firebase'
+import { today } from '../lib/dates'
 import { linkPath } from '../lib/invite'
+import { tetGreeting } from '../lib/tet'
+import { useTet } from '../theme'
 import { Avatar, Empty, inputCls, PlayingCard, Section } from '../ui'
 
 /** Hai lá bài xoè và hai viên bi trên mặt nỉ. */
@@ -69,6 +72,7 @@ export function Home() {
   const uid = useUid()
   const sums = useClubSummaries(recent)
   const standalone = useStandalone()
+  const tet = useTet()
   // Ghi Trang chủ vào lịch sử để màn sau quay lại đúng tên "Các nhóm".
   useScreen('Các nhóm')
 
@@ -81,7 +85,7 @@ export function Home() {
         <div className="flex items-end gap-3">
           <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="display m-0 text-[2.2rem] leading-none font-bold">Sổ tay Bi-a</h1>
-            <p className="m-0 mt-1.5 text-[0.8824rem] text-[#cfe3d7]">Tự xếp thứ tự đánh, tự cộng lá cho cả nhóm.</p>
+            <p className={`m-0 mt-1.5 text-[0.8824rem] ${tet ? 'font-medium text-[#ffe3a1]' : 'text-[#cfe3d7]'}`}>{tet ? tetGreeting(today()) : 'Tự xếp thứ tự đánh, tự cộng lá cho cả nhóm.'}</p>
           </div>
           <HeaderArt />
         </div>
