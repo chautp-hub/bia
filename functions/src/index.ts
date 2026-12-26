@@ -39,9 +39,11 @@ interface Device {
   at: number
 }
 
+/** Nhóm theo mã; nhóm đã xoá (chờ Super Admin xoá hẳn hoặc khôi phục) coi như không có: không gửi thông báo. */
 const clubOf = async (code: string) => {
   const s = await db.doc(`clubs/${code}`).get()
-  return s.exists ? ({ ...(s.data() as Omit<Club, 'id'>), id: code } as Club) : null
+  const club = s.exists ? ({ ...(s.data() as Omit<Club, 'id'>), id: code } as Club) : null
+  return club && !club.deletedAt ? club : null
 }
 
 /** Một tài khoản nhận trên tối đa mấy máy. */
@@ -126,7 +128,7 @@ export const baoLuatNhom = onDocumentUpdated('clubs/{code}', async (e) => {
   const before = e.data?.before.exists ? ({ ...(e.data.before.data() as Club), id: e.params.code } as Club) : null
   const after = e.data?.after.exists ? ({ ...(e.data.after.data() as Club), id: e.params.code } as Club) : null
   const p = rulesPush(before, after)
-  if (p && after) await deliver(after, [p])
+  if (p && after && !after.deletedAt) await deliver(after, [p])
 })
 
 /** 7: thành viên mới (một tài khoản vừa chọn "tôi là ai"). */
@@ -158,7 +160,7 @@ export const nhacNo = onSchedule({ schedule: `0 ${DEBT_HOUR_MIN}-${DEBT_HOUR_MAX
   const items = new Map<string, Parameters<typeof debtPush>[0]>()
   for (const c of (await db.collection('clubs').get()).docs) {
     const club = { ...(c.data() as Omit<Club, 'id'>), id: c.id } as Club
-    if (!club.uids.some((u) => want.has(u))) continue
+    if (club.deletedAt || !club.uids.some((u) => want.has(u))) continue
     const joins = (await db.collection(`clubs/${c.id}/joins`).get()).docs.map((d) => d.data() as Join).filter((j) => want.has(j.uid) && j.member && !j.removedAt && club.uids.includes(j.uid))
     if (!joins.length) continue
     const sessions = (await db.collection(`clubs/${c.id}/sessions`).get()).docs.map((d) => ({ ...(d.data() as Session), id: d.id }) as Session)

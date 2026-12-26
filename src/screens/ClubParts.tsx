@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { GoogleButton } from '../AccountCard'
-import { useAccount } from '../data/account'
+import { isSuperAdmin, useAccount } from '../data/account'
 import { useClub, useInvite, useUid } from '../data/store'
 import type { Club } from '../data/types'
 import { invitePath } from '../lib/invite'
@@ -43,7 +43,8 @@ export function ClubLoader({ children }: { children: (ctx: ClubCtx) => ReactNode
   const { club, loading, error } = useClub(code)
   const uid = useUid()
   const acc = useAccount()
-  const isAdmin = !!uid && !!club?.admins.includes(uid)
+  // Super Admin có quyền như chủ nhóm ở mọi nhóm.
+  const isAdmin = (!!uid && !!club?.admins.includes(uid)) || (!!club && isSuperAdmin(acc))
   const invite = useInvite(club, isAdmin)
   if (loading) return <Loading />
   // Nhóm có mã mời riêng mà máy này chưa vào (hoặc đã bị xoá khỏi nhóm): không đọc được gì.

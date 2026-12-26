@@ -4,7 +4,7 @@
  * GitHub Actions chạy file này cho mọi PR.
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, runTransaction, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import { arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, runTransaction, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import type { DraftResult, Rules, Session } from '../src/data/types'
@@ -472,6 +472,80 @@ describe('mã mời riêng', () => {
         tx.set(doc(f, 'clubs', '654321', 'private', 'invite'), { key: KEY })
       }),
     )
+  })
+})
+
+describe('Super Admin', () => {
+  /** Tài khoản Google của Super Admin (email đã xác minh). */
+  const sa = (verified = true, email = 'chautp@gmail.com') =>
+    env.authenticatedContext('sa', { email, email_verified: verified, firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['sa-g'] } } }).firestore()
+  const lockClub = () =>
+    env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'clubs', CODE), { ...club('admin'), locked: true })
+      await setDoc(doc(c.firestore(), 'clubs', CODE, 'private', 'invite'), { key: 'ABCDEFGHJK' })
+      await setDoc(doc(c.firestore(), 'invites', 'ABCDEFGHJK'), { club: CODE })
+      await setDoc(doc(c.firestore(), 'clubs', CODE, 'keys', 'khach'), { key: 'ABCDEFGHJK' })
+      await setDoc(doc(c.firestore(), 'clubs', CODE, 'joins', 'khach'), { uid: 'khach', google: false, device: 'iPhone', joinedAt: 1, seenAt: 1, member: null })
+    })
+
+  it('xem, sửa mọi nhóm kể cả nhóm có mã riêng mình chưa vào; liệt kê được mọi nhóm', async () => {
+    await lockClub()
+    await assertSucceeds(getDoc(doc(sa(), 'clubs', CODE)))
+    await assertSucceeds(getDocs(collection(sa(), 'clubs')))
+    await assertSucceeds(updateDoc(doc(sa(), 'clubs', CODE), { name: 'Đổi tên' }))
+    await assertSucceeds(getDoc(doc(sa(), 'clubs', CODE, 'private', 'invite')))
+    await assertSucceeds(getDocs(collection(sa(), 'clubs', CODE, 'joins')))
+    await assertSucceeds(getDocs(collection(sa(), 'clubs', CODE, 'sessions')))
+    await assertFails(updateDoc(doc(sa(), 'clubs', CODE), { createdBy: 'sa' }))
+  })
+  it('email chưa xác minh hay email khác thì không phải Super Admin', async () => {
+    await lockClub()
+    await assertFails(getDoc(doc(sa(false), 'clubs', CODE)))
+    await assertFails(getDocs(collection(sa(true, 'chautp@gmail.co'), 'clubs')))
+    await assertFails(getDocs(collection(gdb('u1'), 'clubs')))
+  })
+  it('sửa, xoá ván và buổi của mọi nhóm như chủ nhóm', async () => {
+    let g = newGroup('A', 'Bàn', [{ id: 'm1', name: 'Tùng', color: '#000' }, { id: 'm2', name: 'Hải', color: '#111' }])
+    const r = { cards: 9, momFirst: true, momDouble: false }
+    g = finishGame(g, { m1: { n: 0, m: false, c: 0, r: 0 }, m2: { n: 3, m: false, c: 0, r: 0 } }, r)
+    g = finishGame(g, { m1: { n: 2, m: false, c: 0, r: 0 }, m2: { n: 0, m: false, c: 0, r: 0 } }, r)
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'clubs', CODE, 'sessions', 's2'), session('admin', { groups: [g], ended: true, paid: ['m1'] })))
+    const log = { uid: 'sa', who: 'Châu', boss: true, at: 1, act: 'delete', kind: 'live', no: 1, before: 'x' }
+    await assertSucceeds(updateDoc(doc(sa(), 'clubs', CODE, 'sessions', 's2'), { groups: [{ ...g, games: g.games.slice(1) }], logs: [log] }))
+    await assertSucceeds(deleteDoc(doc(sa(), 'clubs', CODE, 'sessions', 's2')))
+  })
+  it('xoá nhóm: chủ nhóm chỉ đánh dấu xoá; nhóm ẩn với mọi người; chỉ Super Admin khôi phục hoặc xoá hẳn', async () => {
+    await updateDoc(doc(db('khach'), 'clubs', CODE), { uids: arrayUnion('khach') })
+    await assertFails(deleteDoc(doc(gdb('admin'), 'clubs', CODE)))
+    await assertFails(updateDoc(doc(db('khach'), 'clubs', CODE), { deletedAt: 5, deletedBy: 'khach' }))
+    await assertFails(updateDoc(doc(gdb('admin'), 'clubs', CODE), { deletedAt: 5, deletedBy: 'nguoi-khac' }))
+    await assertSucceeds(updateDoc(doc(gdb('admin'), 'clubs', CODE), { deletedAt: 5, deletedBy: 'admin' }))
+    // Đã xoá: thành viên, chủ nhóm không đọc, không ghi, không khôi phục được; không ai vào thêm được.
+    await assertFails(getDoc(doc(db('khach'), 'clubs', CODE)))
+    await assertFails(getDoc(doc(gdb('admin'), 'clubs', CODE)))
+    await assertFails(getDocs(collection(db('khach'), 'clubs', CODE, 'sessions')))
+    await assertFails(updateDoc(doc(gdb('admin'), 'clubs', CODE), { deletedAt: deleteField(), deletedBy: deleteField() }))
+    await assertFails(updateDoc(doc(db('moi'), 'clubs', CODE), { uids: arrayUnion('moi') }))
+    // Super Admin vẫn thấy, khôi phục được.
+    await assertSucceeds(getDoc(doc(sa(), 'clubs', CODE)))
+    await assertSucceeds(updateDoc(doc(sa(), 'clubs', CODE), { deletedAt: deleteField(), deletedBy: deleteField() }))
+    await assertSucceeds(getDoc(doc(db('khach'), 'clubs', CODE)))
+  })
+  it('xoá hẳn nhóm: chỉ Super Admin, xoá được cả mã mời, máy đã vào, buổi chơi', async () => {
+    await lockClub()
+    await assertFails(getDocs(collection(gdb('admin'), 'clubs', CODE, 'keys')))
+    const f = sa()
+    for (const sub of ['sessions', 'joins', 'keys']) for (const d of (await assertSucceeds(getDocs(collection(f, 'clubs', CODE, sub)))).docs) await assertSucceeds(deleteDoc(d.ref))
+    await assertSucceeds(deleteDoc(doc(f, 'clubs', CODE, 'private', 'invite')))
+    await assertSucceeds(deleteDoc(doc(f, 'invites', 'ABCDEFGHJK')))
+    await assertSucceeds(deleteDoc(doc(f, 'clubs', CODE)))
+  })
+  it('cấu hình chung (theme Tết): ai cũng đọc, chỉ Super Admin sửa, đúng dạng', async () => {
+    await assertSucceeds(getDoc(doc(db(null), 'config', 'app')))
+    await assertFails(setDoc(doc(gdb('admin'), 'config', 'app'), { tet: true }))
+    await assertSucceeds(setDoc(doc(sa(), 'config', 'app'), { tet: true }))
+    await assertFails(setDoc(doc(sa(), 'config', 'app'), { tet: 'co' }))
+    await assertFails(setDoc(doc(sa(), 'config', 'app'), { tet: true, khac: 1 }))
   })
 })
 

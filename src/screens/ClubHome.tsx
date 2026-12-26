@@ -6,12 +6,27 @@ import { ThanhVien } from '../club/ThanhVien'
 import { ThongKe } from '../club/ThongKe'
 import { TongQuan } from '../club/TongQuan'
 import { NguoiVaoNhomCtx } from '../club/NguoiVaoNhom'
-import { useMyJoin, useSessions } from '../data/store'
+import { backend, useMyJoin, useSessions } from '../data/store'
+import type { Club } from '../data/types'
 import { InstallPill } from '../InstallGuide'
 import { askedLater, WhoAmI } from '../club/NguoiVaoNhom'
 import { useState } from 'react'
 import { Empty } from '../ui'
 import { ClubLoader, FeltHeader, rememberClubTab, type ClubCtx } from './ClubParts'
+
+/** Super Admin mở nhóm đã xoá: báo và cho khôi phục ngay. */
+function DeletedNotice({ club }: { club: Club }) {
+  const [err, setErr] = useState('')
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-amber-soft p-3">
+      <span className="text-[0.8235rem] text-amber-ink">Nhóm này đã bị xoá ngày {new Date(club.deletedAt!).toLocaleDateString('vi-VN')}. Thành viên không thấy nhóm nữa, chỉ Super Admin xem được.</span>
+      <button type="button" className="btn-secondary h-11!" onClick={() => backend.restoreClub(club.id).catch((e: Error) => setErr(e.message))}>
+        Khôi phục nhóm
+      </button>
+      {err && <span className="text-[0.8235rem] text-danger">{err}</span>}
+    </div>
+  )
+}
 
 /** Trang nhóm: 5 tab ở đáy (Tổng quan, Buổi chơi, Luật, Thành viên, Thống kê). */
 function Body({ club, isAdmin, uid, invite }: ClubCtx) {
@@ -25,7 +40,7 @@ function Body({ club, isAdmin, uid, invite }: ClubCtx) {
   if (!current) return <Navigate to={`/g/${club.id}`} replace />
   rememberClubTab(club.id, current.to)
 
-  const owner = isAdmin ? 'Bạn là chủ nhóm' : club.ownerName ? `Chủ nhóm: ${club.ownerName}` : ''
+  const owner = uid && club.admins.includes(uid) ? 'Bạn là chủ nhóm' : club.ownerName ? `Chủ nhóm: ${club.ownerName}` : ''
   const header =
     current.to === ''
       ? { title: club.name, sub: [owner, `${club.members.length} thành viên`, `${sessions.length} buổi`].filter(Boolean).join(' · ') }
@@ -35,6 +50,7 @@ function Body({ club, isAdmin, uid, invite }: ClubCtx) {
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <FeltHeader back={{ to: '/', label: 'Các nhóm' }} title={header.title} code={invite ?? undefined} sub={header.sub} />
       <main className="flex flex-col gap-4 px-5 pt-4 pb-32">
+        {club.deletedAt && <DeletedNotice club={club} />}
         {error && <Empty title="Không tải được các buổi">{error === 'denied' ? 'Máy này chưa vào được nhóm, mở lại link mời nhé.' : error}</Empty>}
         {ask && me.join && !me.join.member ? (
           <WhoAmI club={club} onDone={() => setAsking(false)} />

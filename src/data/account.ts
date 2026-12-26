@@ -79,7 +79,17 @@ async function redirect(provider: GoogleAuthProvider) {
  * - Sửa, chơi, thanh toán, kết thúc, xoá: chỉ người tạo buổi đó. Người khác chỉ xem.
  */
 export const canCreateSession = (acc: Account | null) => !!acc?.google
-export const ownsSession = (acc: Account | null, s: { createdBy: string }) => !!acc?.google && acc.uid === s.createdBy
+/**
+ * Super Admin của cả app (khớp firestore.rules): làm được mọi việc với mọi nhóm, xem mọi nhóm,
+ * khôi phục hoặc xoá hẳn nhóm đã xoá, bật tắt theme Tết cho cả app.
+ */
+export const SUPER_ADMIN_EMAIL = 'chautp@gmail.com'
+export const isSuperAdmin = (acc: Account | null) => !!acc?.google && acc.email.toLowerCase() === SUPER_ADMIN_EMAIL
+export function useSuperAdmin() {
+  return isSuperAdmin(useAccount())
+}
+
+export const ownsSession = (acc: Account | null, s: { createdBy: string }) => (!!acc?.google && acc.uid === s.createdBy) || isSuperAdmin(acc)
 
 /**
  * Sửa, xoá được một ván / bảng chơi giấy đã lưu không: người tạo buổi được hết; người khác chỉ cái do chính mình lưu (`by`).
@@ -87,8 +97,8 @@ export const ownsSession = (acc: Account | null, s: { createdBy: string }) => !!
  */
 export const ownsEntry = (acc: Account | null, s: { createdBy: string }, by: string | undefined) => ownsSession(acc, s) || (!!by && !!acc && acc.uid === by)
 
-/** Tài khoản này là chủ nhóm (người tạo nhóm, đăng nhập Google): sửa, xoá được mọi ván, bảng giấy của mọi buổi, bất cứ lúc nào. */
-export const ownsClub = (acc: Account | null, club: { createdBy: string }) => !!acc?.google && acc.uid === club.createdBy
+/** Tài khoản này là chủ nhóm (người tạo nhóm, đăng nhập Google) hoặc Super Admin: sửa, xoá được mọi ván, bảng giấy của mọi buổi, bất cứ lúc nào. */
+export const ownsClub = (acc: Account | null, club: { createdBy: string }) => (!!acc?.google && acc.uid === club.createdBy) || isSuperAdmin(acc)
 
 /** Máy này có phải chủ nhóm không (`ownsClub`). */
 export function useOwnsClub(club: { createdBy: string }) {
