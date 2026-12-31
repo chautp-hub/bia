@@ -530,6 +530,14 @@ export interface PersonStat {
   serviceLa: number
   /** Tiền quy đổi của phí dịch vụ: số lá × quy đổi của buổi; buổi chưa đặt quy đổi thì đúng phần tiền. */
   serviceMoney: number
+  /** Lá người khác trả lại vì mình đứng ra trả quán, ở các buổi quy tiền bàn ra lá; `payerN` là số buổi đó. */
+  payerLa: number
+  payerN: number
+  /** Phần tiền bàn (quy ra lá) ở các buổi góp tiền mặt: đã góp bằng tiền nên không trừ vào lá; `cashN` là số buổi đó. */
+  cashLa: number
+  cashN: number
+  /** Số buổi đã đánh dấu thanh toán (có lá phải trả / nhận). */
+  settledN: number
 }
 
 export interface ClubStats {
@@ -540,13 +548,15 @@ export interface ClubStats {
   people: Record<string, PersonStat>
   /** Buổi một người thắng nhiều lá nhất. */
   best: { id: string; la: number; date: string } | null
+  /** Buổi quy tiền bàn ra lá mà chưa chọn người trả quán: lá bàn của mọi người bị trừ mà chưa có ai nhận. */
+  noPayer: { id: string; title: string; date: string; la: number }[]
 }
 
 /** Thống kê các buổi của nhóm, chỉ tính buổi từ ngày `since` (yyyy-mm-dd) trở đi nếu có. */
-const newStat = (): PersonStat => ({ games: 0, wins: 0, moms: 0, tens: 0, balance: 0, sessions: 0, feeLa: 0, clears: 0, settledLa: 0, serviceLa: 0, serviceMoney: 0 })
+const newStat = (): PersonStat => ({ games: 0, wins: 0, moms: 0, tens: 0, balance: 0, sessions: 0, feeLa: 0, clears: 0, settledLa: 0, serviceLa: 0, serviceMoney: 0, payerLa: 0, payerN: 0, cashLa: 0, cashN: 0, settledN: 0 })
 
 export function clubStats(sessions: Session[], since = ''): ClubStats {
-  const out: ClubStats = { sessions: 0, games: 0, fee: 0, people: {}, best: null }
+  const out: ClubStats = { sessions: 0, games: 0, fee: 0, people: {}, best: null, noPayer: [] }
   for (const s of sessions) {
     if (s.date < since) continue
     out.sessions++
@@ -581,14 +591,32 @@ export function clubStats(sessions: Session[], since = ''): ClubStats {
     for (const [id, v] of Object.entries(playBalance(s))) if (v > 0 && (!out.best || v > out.best.la)) out.best = { id, la: v, date: s.date }
     const la = feeLa(s)
     for (const id in la) (out.people[id] ??= newStat()).feeLa += la[id]
-    for (const [id, v] of Object.entries(serviceShares(s))) {
+    const service = Object.entries(serviceShares(s))
+    for (const [id, v] of service) {
       const p = (out.people[id] ??= newStat())
       p.serviceLa += v.la
       p.serviceMoney += v.money
+      if (!feeInLa(s) && v.la) {
+        p.cashLa += v.la
+        p.cashN++
+      }
+    }
+    if (feeInLa(s) && service.length) {
+      const total = Math.round(s.fee!.amount / s.rate!)
+      if (s.fee!.payer) {
+        const p = (out.people[s.fee!.payer] ??= newStat())
+        p.payerLa += total
+        p.payerN++
+      } else if (total) out.noPayer.push({ id: s.id, title: s.title, date: s.date, la: total })
     }
     if (s.ended) {
       const pay = payStatus(s)
-      for (const id of pay.paid) if (pay.balance[id]) (out.people[id] ??= newStat()).settledLa += pay.balance[id]
+      for (const id of pay.paid)
+        if (pay.balance[id]) {
+          const p = (out.people[id] ??= newStat())
+          p.settledLa += pay.balance[id]
+          p.settledN++
+        }
     }
   }
   return out

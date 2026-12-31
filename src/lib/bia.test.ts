@@ -417,6 +417,26 @@ describe('clubStats', () => {
     const st2 = clubStats([{ ...s1, rate: 10000 }, s3])
     expect(Object.values(st2.people).reduce((x, p) => x + p.serviceLa, 0)).toBe(16)
   })
+  it('chi tiết công nợ: lá được trả lại khi ứng tiền trả quán, phần góp tiền mặt; cộng lại khớp số còn lại', () => {
+    // Buổi 1 góp tiền mặt 90.000đ (9 lá) chia đều 3 người; buổi 2 quy ra lá 60.000đ (6 lá), Tùng trả quán.
+    const cash: Session = { ...s1, rate: 10000, fee: { amount: 90000, payer: 'h', split: 'equal', mode: 'cash' } }
+    const la: Session = { ...s2, rate: 10000, fee: { amount: 60000, payer: 't', split: 'equal', mode: 'la' }, paid: ['t', 'h'] }
+    const st = clubStats([cash, la])
+    const t = st.people.t
+    expect(t).toMatchObject({ serviceLa: 6, payerLa: 6, payerN: 1, cashLa: 3, cashN: 1 })
+    expect(st.people.h).toMatchObject({ serviceLa: 6, payerLa: 0, cashLa: 3, cashN: 1 })
+    for (const p of Object.values(st.people)) {
+      // Lãi lỗ + lá được trả lại + phần góp tiền mặt − đã thanh toán = lá chơi + lá bàn − đã thanh toán.
+      expect(p.balance - p.serviceLa + p.payerLa + p.cashLa - p.settledLa).toBe(p.balance + p.feeLa - p.settledLa)
+    }
+    expect(st.noPayer).toEqual([])
+  })
+  it('buổi quy ra lá mà chưa chọn người trả quán: báo số lá chưa có ai nhận', () => {
+    const la: Session = { ...s2, title: 'Buổi thiếu', rate: 10000, fee: { amount: 60000, payer: null, split: 'equal', mode: 'la' } }
+    const st = clubStats([s1, la])
+    expect(st.noPayer).toEqual([{ id: '2', title: 'Buổi thiếu', date: '2026-12-02', la: 6 }])
+    expect(Object.values(st.people).reduce((x, p) => x + p.feeLa, 0)).toBe(-6)
+  })
 })
 describe('luật chấp', () => {
   it('thêm cặp; cặp đã có (kể cả chiều ngược) hay cùng một người thì không thêm', () => {
