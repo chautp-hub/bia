@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { Club, Session } from '../data/types'
 import { clubStats, formatMoney, type PersonStat } from '../lib/bia'
 import { Card, Empty, Section, Segmented } from '../ui'
@@ -13,8 +14,8 @@ const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`.replace('-', '−'))
 /** `fmt`: cách hiện số khác mặc định (ví dụ tiền). */
 type Col = { h: string; v: (p: PersonStat) => number; sign?: boolean; strong?: boolean; w?: string; fmt?: (v: number) => string }
 
-/** Bảng từng người: tên (và số ván) rồi các cột số; cột `strong` tô xanh / cam theo dấu. `sum`: thêm dòng Tổng cộng ở cuối. */
-function PeopleTable({ rows, cols, name, sum }: { rows: [string, PersonStat][]; cols: Col[]; name: (id: string) => { name: string }; sum?: boolean }) {
+/** Bảng từng người: tên (và số ván) rồi các cột số; cột `strong` tô xanh / cam theo dấu. `sum`: thêm dòng cộng cả bảng ở cuối, tên dòng là `sum`. */
+function PeopleTable({ rows, cols, name, sum }: { rows: [string, PersonStat][]; cols: Col[]; name: (id: string) => { name: string }; sum?: string }) {
   const cell = (c: Col) => `${c.w ?? 'w-[2.5rem]'} shrink-0 text-right`
   return (
     <Card className="overflow-hidden">
@@ -45,7 +46,7 @@ function PeopleTable({ rows, cols, name, sum }: { rows: [string, PersonStat][]; 
       ))}
       {sum && (
         <div className="flex items-center gap-1.5 border-t-2 border-edge bg-paper/60 px-3 py-2.5">
-          <span className="flex-1 text-[0.9412rem] font-bold">Tổng cộng</span>
+          <span className="flex-1 text-[0.9412rem] font-bold">{sum}</span>
           {cols.map((c) => {
             const v = rows.reduce((n, [, p]) => n + c.v(p), 0)
             return (
@@ -60,16 +61,78 @@ function PeopleTable({ rows, cols, name, sum }: { rows: [string, PersonStat][]; 
   )
 }
 
+/** Lá còn phải trả (âm) hoặc còn được nhận (dương) ở các buổi chưa thanh toán xong. */
+const remain = (p: PersonStat) => p.balance + p.feeLa - p.settledLa
+/** Lãi lỗ: lá chơi trừ phần tiền bàn mình phải chịu. */
+const profit = (p: PersonStat) => p.balance - p.serviceLa
+
+/** Một dòng trong phần chi tiết công nợ. */
+function Line({ label, sub, v, strong, text }: { label: string; sub?: string; v?: number; strong?: boolean; text?: string }) {
+  const tone = v === undefined ? 'text-muted' : v > 0 ? 'text-go' : v < 0 ? 'text-amber-ink' : ''
+  return (
+    <div className={`flex items-start justify-between gap-3 border-b border-dashed border-edge py-1.5 text-[0.8235rem] last:border-b-0 ${strong ? 'font-bold' : ''}`}>
+      <span className="min-w-0">
+        {label}
+        {sub && <span className="block text-[0.7059rem] font-normal text-muted">{sub}</span>}
+      </span>
+      <span className={`shrink-0 tabular-nums ${tone}`}>{text ?? signed(v ?? 0)}</span>
+    </div>
+  )
+}
+
+/**
+ * Công nợ từng người: lá còn phải trả / còn được nhận. Bấm tên để xem từng khoản cộng lại ra số đó:
+ * lãi lỗ, lá được trả lại vì ứng tiền trả quán, phần tiền bàn đã góp bằng tiền mặt, phần đã thanh toán.
+ */
+function DebtList({ rows, name }: { rows: [string, PersonStat][]; name: (id: string) => { name: string } }) {
+  const [open, setOpen] = useState<string | null>(null)
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-end border-b border-hairline px-3 py-2 text-[0.6471rem] font-semibold text-muted">
+        <span className="flex-1">Người chơi</span>
+        <span>Còn lại</span>
+      </div>
+      {rows.map(([id, p]) => {
+        const r = remain(p)
+        const shown = open === id
+        return (
+          <div key={id} className="border-b border-hairline last:border-b-0">
+            <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : id)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[0.9412rem] leading-snug font-medium">
+                  {name(id).name} <span className="text-[0.7rem] text-muted">{shown ? '▴' : '▾'}</span>
+                </span>
+                <span className="text-[0.7059rem] text-muted">{r < 0 ? 'còn phải trả' : r > 0 ? 'còn được nhận' : 'đã xong'}</span>
+              </span>
+              <span className={`text-[0.8824rem] font-bold tabular-nums ${r > 0 ? 'text-go' : r < 0 ? 'text-amber-ink' : 'text-muted'}`}>{signed(r)}</span>
+            </button>
+            {shown && (
+              <div className="bg-paper/60 px-3 pt-1 pb-2.5">
+                <Line label="Lãi / lỗ" sub="lá chơi trừ tiền bàn phải chịu" v={profit(p)} />
+                {p.payerLa !== 0 && <Line label="Đã ứng tiền trả quán thay người khác" sub={`${p.payerN} buổi quy ra lá, người khác trả lại bằng lá`} v={p.payerLa} />}
+                {p.cashLa !== 0 && <Line label="Tiền bàn đã góp bằng tiền mặt" sub={`${p.cashN} buổi, không trừ vào lá`} v={p.cashLa} />}
+                {p.settledLa !== 0 && <Line label={p.settledLa > 0 ? 'Đã nhận khi thanh toán' : 'Đã trả khi thanh toán'} sub={`${p.settledN} buổi đã đánh dấu thanh toán`} v={-p.settledLa} />}
+                <Line strong label={r < 0 ? '= Còn phải trả' : r > 0 ? '= Còn được nhận' : '= Đã xong'} v={r} text={`${Math.abs(r)} lá`} />
+                {p.serviceMoney > 0 && <Line label="Tiền bàn phải chịu, quy ra tiền" text={formatMoney(p.serviceMoney)} />}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </Card>
+  )
+}
+
 /** Thống kê nhóm theo khoảng thời gian: tổng buổi, ván, tiền bàn; bảng phong độ, bảng tài chính. */
 export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] }) {
   const [range, setRange] = useState<Range>('month')
   const st = clubStats(sessions, range === 'month' ? monthStart() : range === '3m' ? monthStart(2) : '')
   const name = personOf(club, sessions)
-  const total = (p: PersonStat) => p.balance + p.feeLa
   const people = Object.entries(st.people)
   const byPlay = [...people].sort((a, b) => b[1].balance - a[1].balance)
-  const byTotal = [...people].sort((a, b) => total(b[1]) - total(a[1]))
-  const byService = [...people].sort((a, b) => b[1].serviceMoney - a[1].serviceMoney)
+  const byProfit = [...people].sort((a, b) => profit(b[1]) - profit(a[1]))
+  const byRemain = [...people].sort((a, b) => remain(b[1]) - remain(a[1]))
+  const lost = st.noPayer.reduce((n, x) => n + x.la, 0)
 
   return (
     <>
@@ -106,35 +169,36 @@ export function ThongKe({ club, sessions }: { club: Club; sessions: Session[] })
               ]}
             />
           </Section>
-          <Section title="Tài chính" right="bao gồm cả phân bổ tiền bàn">
+          <Section title="Lãi lỗ" right="đã trừ tiền bàn phải chịu">
             <PeopleTable
-              rows={byTotal}
+              rows={byProfit}
               name={name}
+              sum="Cả nhóm"
               cols={[
-                { h: 'Chơi', v: (p) => p.balance, sign: true },
-                { h: 'Bàn', v: (p) => p.feeLa, sign: true },
-                { h: 'Tổng', v: total, sign: true, strong: true },
-                { h: 'TT', v: (p) => p.settledLa, sign: true },
-                { h: 'Dư nợ', v: (p) => total(p) - p.settledLa, sign: true, strong: true },
+                { h: 'Lá chơi', v: (p) => p.balance, sign: true, w: 'w-[3.4rem]' },
+                { h: 'Tiền bàn', v: (p) => -p.serviceLa, sign: true, w: 'w-[3.4rem]' },
+                { h: 'Lãi / lỗ', v: profit, sign: true, strong: true, w: 'w-[3.6rem]' },
               ]}
             />
             <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
-              Chơi: lá chơi. Bàn: lá bàn. Tổng = Chơi + Bàn. TT (thanh toán): lá ở các buổi đã kết thúc và đã đánh dấu trả (âm) hoặc nhận (dương). Dư nợ = Tổng − TT, gồm cả buổi đang chơi. Tiền bàn góp tiền mặt không nằm trong bảng này.
+              Tiền bàn: phần tiền bàn mỗi người phải chịu ở mọi buổi, kể cả buổi góp tiền mặt, quy ra lá theo giá lá của buổi. Ai đứng ra trả quán thì vẫn chỉ tính phần của mình. Cả nhóm lỗ đúng bằng tiền bàn đã trả quán. Buổi chưa đặt giá lá thì tiền bàn không quy được ra lá.
             </p>
           </Section>
-          <Section title="Phí sử dụng dịch vụ" right="tiền bàn trả quán">
-            <PeopleTable
-              rows={byService}
-              name={name}
-              sum
-              cols={[
-                { h: 'Số lá', v: (p) => p.serviceLa },
-                { h: 'Tiền quy đổi', v: (p) => p.serviceMoney, w: 'w-[5.6rem]', fmt: formatMoney },
-              ]}
-            />
-            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">
-              Phần tiền bàn mỗi người phải chịu, theo cách chia của từng buổi; người trả quán cũng tính đúng phần của mình, không tính lá nhận lại. Mọi buổi đều quy ra lá theo quy đổi của buổi đó, kể cả buổi góp tiền mặt; tiền quy đổi = số lá × quy đổi. Buổi chưa đặt quy đổi thì chỉ cộng tiền, không có lá.
-            </p>
+          <Section title="Công nợ" right="bấm tên để xem chi tiết">
+            <DebtList rows={byRemain} name={name} />
+            {st.noPayer.length > 0 && (
+              <div className="flex flex-col gap-1 rounded-xl bg-amber-soft p-3 text-[0.8235rem] text-amber-ink">
+                <span>
+                  ⚠ {st.noPayer.length} buổi quy tiền bàn ra lá nhưng chưa chọn người trả quán: {lost} lá bàn chưa có ai nhận. Mở buổi, vào tab Kết quả để chọn người trả:
+                </span>
+                {st.noPayer.map((x) => (
+                  <Link key={x.id} to={`/g/${club.id}/b/${x.id}/bang-la`} className="font-semibold text-amber-ink">
+                    {x.title} · {x.la} lá ›
+                  </Link>
+                ))}
+              </div>
+            )}
+            <p className="m-0 px-0.5 text-[0.7647rem] text-muted">Còn lại: lá còn phải trả (âm) hoặc còn được nhận (dương) ở các buổi chưa thanh toán xong, kể cả buổi đang chơi.</p>
           </Section>
         </>
       )}
